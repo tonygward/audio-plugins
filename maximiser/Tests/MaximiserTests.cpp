@@ -1348,7 +1348,7 @@ public:
             expect (inside, "all controls inside the content area");
         }
 
-        beginTest ("MAX-09: Integrated LUFS sits right of the Release dial, alone, at every size");
+        beginTest ("audio-plugins#379: Link, Set Levels, then Integrated LUFS and Reset, between the faders, at every size");
         for (int width : { Max::EditorLayout::minWidth, Max::EditorLayout::defaultWidth, Max::EditorLayout::maxWidth })
         {
             SongsmithMaximiserAudioProcessor p;
@@ -1357,17 +1357,42 @@ public:
             const auto context = "at " + juce::String (width) + " px";
             auto& content = ed->getContent();
 
-            const auto dial = ed->getReleaseDialBounds();
             const auto value = ed->getIntegratedLabel().getBounds();
             const auto unit = ed->getIntegratedUnit().getBounds();
             const auto reset = ed->getLoudnessResetButton().getBounds();
-            expect (value.getX() >= dial.getRight(), context + ": the reading is right of the dial");
-            expect (value.getY() < dial.getBottom() && value.getBottom() > dial.getY(), context + ": level with the dial, not below it");
-            for (auto r : { value, unit, reset, ed->getIntegratedCaption().getBounds() })
-                expect (content.getLocalBounds().contains (r) && r.getX() >= Max::EditorLayout::controlsWidth,
-                        context + ": inside the loudness column");
+            const auto caption = ed->getIntegratedCaption().getBounds();
+            const auto link = ed->getLinkButton().getBounds();
+            const auto setLevels = ed->getSetLevelButton().getBounds();
+            const auto threshold = ed->getThresholdSlider().getBounds(), ceiling = ed->getCeilingSlider().getBounds();
+
+            // Top to bottom: Link, Set Levels, the Integrated LUFS caption, the reading, Reset.
+            expect (link.getBottom() <= setLevels.getY() && setLevels.getY() - link.getBottom() <= 16, context + ": Set Levels directly beneath Link");
+            expect (setLevels.getBottom() <= caption.getY(), context + ": Integrated LUFS beneath Set Levels");
+            expect (caption.getBottom() <= value.getY() && caption.getBottom() <= unit.getY(), context + ": the reading under its caption");
+            expect (value.getBottom() <= reset.getY() && unit.getBottom() <= reset.getY(), context + ": Reset under the reading");
+            expect (link.getY() < (threshold.getY() + threshold.getBottom()) / 2, context + ": Link sits high, in the top half of the faders");
+
+            // All in the space between the Threshold and Output Ceiling faders, sharing a centre line, clear of them.
+            const int centre = link.getCentreX();
+            for (auto r : { link, setLevels, caption, reset, value.getUnion (unit) })
+            {
+                expect (r.getX() >= threshold.getRight() - 16 && r.getRight() <= ceiling.getX() + 16, context + ": between the faders");
+                expect (std::abs (r.getCentreX() - centre) <= 2, context + ": on the group's centre line");
+                for (auto* other : { &ed->getThresholdLabel(), &ed->getCeilingLabel() })
+                    expect (! r.intersects (other->getBounds()), context + ": clear of the fader captions");
+                expect (content.getLocalBounds().contains (r) && r.getRight() <= Max::EditorLayout::controlsWidth, context + ": inside the controls");
+            }
+            for (auto r : { setLevels, caption, value, unit, reset })
+                expect (! r.intersects (threshold.reduced (16, 0)) && ! r.intersects (ceiling.reduced (16, 0)), context + ": clear of the fader tracks");
             expect (! value.intersects (unit) && ! value.intersects (reset), context + ": no overlap");
             expect (ed->getBypassButton().getBottom() < ed->getIntegratedCaption().getY(), context + ": clear of the title bar");
+
+            // No separate loudness column remains: nothing else sits between Release and the meter column.
+            const int releaseRight = ed->getReleaseDialBounds().getRight();
+            for (auto* child : content.getChildren())
+                if (child->isVisible() && child != &ed->getSetLevelDialog() && child->getX() > releaseRight + 40
+                    && child->getRight() <= Max::EditorLayout::controlsWidth && child->getY() > ed->getDitherBox().getBottom())
+                    expect (false, context + ": nothing in a column right of Release: " + child->getTitle() + " " + child->getName());
 
             // Only Integrated is shown, in LUFS.
             juce::StringArray texts;
@@ -1397,7 +1422,7 @@ public:
             expectEquals (out.getRight(), Max::EditorLayout::designWidth - 16, context + ": Output is at the far right edge");
             expectEquals (out.getWidth(), Songsmith::UI::OutputMeterDisplay::preferredWidth);
             expect (gr.getRight() < out.getX(), context + ": Gain Reduction is beside Output, on its left");
-            expect (gr.getX() >= Max::EditorLayout::controlsWidth + Max::EditorLayout::loudnessWidth, context + ": right of the loudness column");
+            expect (gr.getX() >= Max::EditorLayout::controlsWidth, context + ": right of the controls");
             expectEquals (gr.getBottom(), out.getBottom() - (int) Songsmith::UI::OutputMeterDisplay::bottomRow, context + ": bars end level");
 
             // Nothing else reaches into the column.
@@ -1406,7 +1431,7 @@ public:
                 if (child != &ed->getOutputMeter() && child != &ed->getReductionMeter() && child != &ed->getReductionLabel()
                     && child != &ed->getReductionValue() && child->isVisible() && child->getWidth() < Max::EditorLayout::designWidth)
                     expect (! child->getBounds().intersects (juce::Rectangle<int> (columnLeft, out.getY(), content.getWidth() - columnLeft, out.getHeight())),
-                            context + ": no control overlaps the meter column");
+                            context + ": no control overlaps the meter column: " + child->getTitle() + " " + child->getName() + " " + child->getBounds().toString());
         }
 
         beginTest ("SUI-23: the Output meter is fed per channel, after processing, and latches clipping");
@@ -2386,7 +2411,7 @@ public:
             }
         }
 
-        beginTest ("The editor: Dither | Oversampling sit at the top right, dropdowns are only as wide as their text, and nothing overlaps (songsmithstudio#21)");
+        beginTest ("The editor: Dither | Oversampling sit on a flat row under the title bar, right-aligned, dropdowns only as wide as their text, nothing overlaps (songsmithstudio#21, audio-plugins#379)");
         for (int width : { Max::EditorLayout::minWidth, Max::EditorLayout::defaultWidth, Max::EditorLayout::maxWidth })
         {
             SongsmithMaximiserAudioProcessor p;
@@ -2407,17 +2432,22 @@ public:
             {
                 const int fit = Songsmith::UI::Dropdown::widthFor (*box, box->getLookAndFeel().getComboBoxFont (*box));
                 expectEquals (box->getWidth(), fit, where + "as wide as its longest item plus the chevron and padding, and no wider");
-                expect (box->getRight() <= Max::EditorLayout::controlsWidth + Max::EditorLayout::loudnessWidth, where + "clear of the meter column");
+                expect (box->getRight() <= Max::EditorLayout::designWidth - 16, where + "inside the right margin");
             }
             expect (! os.getBounds().intersects (peak.getBounds()) && ! dither.getBounds().intersects (peak.getBounds()), where + "no overlap with Peak");
 
-            // songsmithstudio#21: the top right of the main control area, Oversampling the rightmost control of its row.
-            const int columnRight = Max::EditorLayout::controlsWidth + Max::EditorLayout::loudnessWidth;
-            expect (os.getRight() <= columnRight && os.getRight() >= columnRight - 16, where + "Oversampling is right-aligned to the main control area");
-            expect (os.getY() >= (int) Songsmith::UI::titleBarHeight && os.getBottom() < ed->getReleaseLabel().getY(),
-                    where + "the row is directly under the title bar, above the main row's captions");
-            expect (os.getY() < ed->getThresholdSlider().getY() && os.getY() < ed->getIntegratedCaption().getY(), where + "above the faders and the loudness reading");
+            // audio-plugins#379: a row of its own directly under the title bar (the EQ's second-row spacing), right-aligned
+            // with Bypass, Oversampling the rightmost control (songsmithstudio#21); the brushed faceplate starts below it.
+            const int columnRight = ed->getBypassButton().getRight();
+            const int rowTop = (int) Songsmith::UI::titleBarHeight, rowBottom = rowTop + Max::EditorLayout::optionsRowHeight;
+            expectEquals (os.getRight(), columnRight, where + "Oversampling is right-aligned with Bypass");
+            expect (os.getY() >= rowTop && os.getBottom() <= rowBottom, where + "the row is directly under the title bar");
+            expectEquals (os.getHeight(), Max::EditorLayout::optionsRowHeight - 6, where + "the EQ's row height");
             auto& content = ed->getContent();
+            for (auto* c : content.getChildren())
+                if (c != &os && c != &dither && c != &ed->getDitherLabel() && c->isVisible() && c != &ed->getSetLevelDialog()
+                    && c != (juce::Component*) &ed->getTitleHint() && c->getY() >= rowTop)
+                    expect (c->getY() >= rowBottom, where + "everything else starts below the row: " + c->getTitle() + " " + c->getName());
             for (auto* c : content.getChildren())
                 if (c != &os && c->isVisible() && c->getY() < os.getBottom() && c->getBottom() > os.getY()
                     && c->getX() > os.getRight() && c->getX() < columnRight)
@@ -2606,7 +2636,7 @@ public:
             auto ed = openEditor (p);
             auto& dialog = ed->getSetLevelDialog();
             expect (! dialog.isVisible(), "closed until asked");
-            expectEquals (ed->getSetLevelButton().getButtonText(), juce::String ("Set Level"));
+            expectEquals (ed->getSetLevelButton().getButtonText(), juce::String ("Set Levels"));   // audio-plugins#379: plural, as in the other plugins
             expectEquals (dialog.getTargetValue(), -14.0, "Target LUFS starts at -14");
             expectEquals (dialog.getTargetField().getText(), Max::SetLevel::minus() + "14.0 LUFS");
             expect (Songsmith::UI::SetLevelsDialog::fillAlpha < 1.0f && Songsmith::UI::SetLevelsDialog::fillAlpha >= 0.85f, "slightly see-through, still legible");
@@ -2614,7 +2644,7 @@ public:
             ed->beginListening();
             expect (dialog.isVisible() && dialog.getStage() == Stage::listening);
             expect (dialog.getEar().getState() == Songsmith::UI::ListeningEar::State::waitingForAudio, "waiting until sound arrives");
-            expect (dialog.getHeading().getText().startsWith ("Set Level"), dialog.getHeading().getText());
+            expect (dialog.getHeading().getText().startsWith ("Set Levels"), dialog.getHeading().getText());
             run (p, song, { 512 });
             expect (p.levelCapture.hasHeardSound(), "the capture heard the input");
             ed->cancelLevels();
@@ -2710,7 +2740,7 @@ public:
             ed->cancelLevels();
         }
 
-        beginTest ("Set Level sits under the Integrated LUFS reading, and the panel fits at every size");
+        beginTest ("Set Levels sits directly beneath Link, above the Integrated LUFS reading, and the panel fits at every size");
         for (int width : { Max::EditorLayout::minWidth, Max::EditorLayout::defaultWidth, Max::EditorLayout::maxWidth })
         {
             SongsmithMaximiserAudioProcessor p;
@@ -2718,9 +2748,8 @@ public:
             auto ed = openEditor (p);
             ed->setSize (width, Max::EditorLayout::heightFor (width));
             const auto b = ed->getSetLevelButton().getBounds();
-            expect (b.getX() >= Max::EditorLayout::controlsWidth && b.getRight() <= Max::EditorLayout::controlsWidth + Max::EditorLayout::loudnessWidth,
-                    "in the loudness column");
-            expect (b.getY() > ed->getLoudnessResetButton().getBottom(), "below the reading and Reset");
+            expect (b.getY() > ed->getLinkButton().getBounds().getBottom(), "below Link");
+            expect (b.getBottom() < ed->getIntegratedCaption().getY(), "above the reading and Reset");
             ed->beginListening();
             auto& dialog = ed->getSetLevelDialog();
             expect (ed->getContent().getLocalBounds().contains (dialog.getPanelBounds()), "the panel is inside the window");

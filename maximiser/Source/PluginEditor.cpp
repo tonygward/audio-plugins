@@ -11,7 +11,8 @@ namespace
     // editor and is never regenerated when the meters repaint.
     struct Grain : Songsmith::UI::BrushedGrain
     {
-        Grain() : BrushedGrain (juce::Rectangle<float>::leftTopRightBottom (10.0f, (float) Songsmith::UI::titleBarHeight + 2.0f,
+        Grain() : BrushedGrain (juce::Rectangle<float>::leftTopRightBottom (10.0f, (float) Songsmith::UI::titleBarHeight
+                                                                                    + (float) Max::EditorLayout::optionsRowHeight + 2.0f,
                                                                          (float) designW - 10.0f, (float) Max::EditorLayout::designHeight - 6.0f)) {}
     };
 }
@@ -140,14 +141,15 @@ SongsmithMaximiserAudioProcessorEditor::SongsmithMaximiserAudioProcessorEditor (
     oversamplingAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (proc.apvts, Max::oversamplingId, oversamplingBox);
     content.addAndMakeVisible (oversamplingBox);
 
-    // songsmithstudio#18: Set Level, the Analog Compressor's and Optical Leveller's dialog with a Target LUFS.
-    setLevelButton.setTitle ("Set Level");
-    setLevelButton.setTooltip ("Set Level: play your song, type the loudness you want in LUFS, and the plugin suggests a Threshold that "
+    // songsmithstudio#18: Set Levels, the Analog Compressor's and Optical Leveller's dialog with a Target LUFS
+    // (named Set Levels like theirs since audio-plugins#379).
+    setLevelButton.setTitle ("Set Levels");
+    setLevelButton.setTooltip ("Set Levels: play your song, type the loudness you want in LUFS, and the plugin suggests a Threshold that "
                                "brings the output to it, keeping peaks under the Output Ceiling. Nothing changes until you press Apply, "
                                "and Undo restores the old setting.");
     setLevelButton.onClick = [this] { beginListening(); };
     content.addAndMakeVisible (setLevelButton);
-    levelsDialog.setFeatureName ("Set Level");
+    levelsDialog.setFeatureName ("Set Levels");
     levelsDialog.setAccent (MaxColours::accent);
     levelsDialog.setExtraMessageHeight (28);   // room for the measured, target and result figures, and a caution when needed
     levelsDialog.applyTooltip = "Apply: set Threshold to the suggestion. Undo restores the old setting.";
@@ -246,6 +248,8 @@ SongsmithMaximiserAudioProcessorEditor::SongsmithMaximiserAudioProcessorEditor (
         "Click the number or Reset to start measuring again; this also happens each time the host starts playing from a stop."));
     setupReading (integratedCaption, integratedValue, integratedUnit, "Integrated LUFS", MaxColours::Type::title, MaxColours::Weight::SemiBold,
                   integratedTip);
+    integratedCaption.setJustificationType (juce::Justification::centred);   // audio-plugins#379: centred in the group between the faders
+    integratedValue.setJustificationType (juce::Justification::centredRight); // the number right beside its unit
     integratedValue.setTitle ("Integrated LUFS");   // read out by screen readers
     integratedValue.setWantsKeyboardFocus (true);   // so the tooltip and a reset by keyboard are reachable
     integratedValue.setHelpText (integratedTip);
@@ -317,12 +321,12 @@ void SongsmithMaximiserAudioProcessorEditor::layoutContent()
         bypassButton.setBounds (header.bypass);
     }
 
-    // songsmithstudio#21: the top right of the main control area holds Dither | Oversampling, with Oversampling the rightmost
-    // control of the row, right-aligned to the loudness column's edge (clear of the meter column). Every dropdown is as wide
-    // as its longest item plus the chevron and padding, and no wider (songsmithstudio#15).
+    // audio-plugins#379: Dither | Oversampling sit on their own flat row directly under the title bar, right-aligned with
+    // Bypass, Oversampling the rightmost (songsmithstudio#21), sized and spaced like the EQ's second row. Every dropdown is
+    // as wide as its longest item plus the chevron and padding, and no wider (songsmithstudio#15).
     {
-        const int rowY = (int) Songsmith::UI::titleBarHeight + 10, rowH = 26;
-        const int right = Max::EditorLayout::controlsWidth + Max::EditorLayout::loudnessWidth - 12;
+        const int rowY = (int) Songsmith::UI::titleBarHeight + 3, rowH = Max::EditorLayout::optionsRowHeight - 6;
+        const int right = bypassButton.getRight();
         // place() sizes each box for its font at this height; then they are moved into line from the right.
         const int osWidth = Songsmith::UI::Dropdown::place (oversamplingBox, 0, rowY, rowH);
         const int ditherWidth = Songsmith::UI::Dropdown::place (ditherBox, 0, rowY, rowH);
@@ -332,9 +336,9 @@ void SongsmithMaximiserAudioProcessorEditor::layoutContent()
         ditherLabel.setBounds (ditherX - 4 - 56, rowY, 56, rowH);
     }
 
-    // Main row: Input | Threshold | Link | Output Ceiling | Gain Reduction | Output | Release, below the Dither | Oversampling row.
-    // The meter and fader captions have room for two lines ("Gain Reduction"), so no word is shortened.
-    const int top = 96, labelH = 34, bottom = designH - 24;
+    // Main row: Input | Threshold | (Link, Set Levels, Integrated LUFS) | Output Ceiling | Release | Gain Reduction | Output,
+    // below the Dither | Oversampling row. The meter and fader captions have room for two lines, so no word is shortened.
+    const int top = (int) Songsmith::UI::titleBarHeight + Max::EditorLayout::optionsRowHeight + 10, labelH = 34, bottom = designH - 24;
     const int meterTop = top + labelH + 4, faderBottom = bottom;
 
     inLabel.setBounds (8, top, 64, labelH);
@@ -343,14 +347,23 @@ void SongsmithMaximiserAudioProcessorEditor::layoutContent()
     thresholdLabel.setBounds (76, top, 100, labelH);
     thresholdSlider.setBounds (86, meterTop, 80, faderBottom - meterTop);
 
-    linkButton.setBounds (184, (meterTop + faderBottom) / 2 - 14, 56, 28);
+    // audio-plugins#379: the centre group between the two faders, top to bottom: Link (near the top, where the faders
+    // start), Set Levels directly beneath it, then the Integrated LUFS reading it sets and its Reset.
+    constexpr int centreX = 172, centreW = 150;
+    const auto centred = [&] (int w, int y, int h) { return juce::Rectangle<int> (centreX + (centreW - w) / 2, y, w, h); };
+    linkButton.setBounds (centred (56, meterTop + 12, 28));
+    setLevelButton.setBounds (centred (120, linkButton.getBottom() + 14, 28));
+    integratedCaption.setBounds (centred (centreW, setLevelButton.getBottom() + 22, 20));
+    integratedValue.setBounds (centred (120, integratedCaption.getBottom() + 4, 32).withWidth (76));
+    integratedUnit.setBounds (integratedValue.getRight() + 2, integratedValue.getY() + 8, 42, 20);
+    loudnessResetButton.setBounds (centred (84, integratedValue.getBottom() + 8, 26));
 
-    ceilingLabel.setBounds (248, top, 100, labelH);
-    ceilingSlider.setBounds (258, meterTop, 80, faderBottom - meterTop);
+    ceilingLabel.setBounds (centreX + centreW + 2, top, 100, labelH);
+    ceilingSlider.setBounds (ceilingLabel.getX() + 10, meterTop, 80, faderBottom - meterTop);
 
     // SUI-23: the far-right meter column, as in the Songsmith Compressor: the Output meter at the very edge (full
     // height), the Gain Reduction bar beside it with its number below, its bar starting level with the meter's bars.
-    const int colTop = (int) Songsmith::UI::titleBarHeight + 8, colBottom = designH - 12, colHeight = colBottom - colTop;
+    const int colTop = (int) Songsmith::UI::titleBarHeight + Max::EditorLayout::optionsRowHeight + 8, colBottom = designH - 12, colHeight = colBottom - colTop;
     const int meterX = designW - 16 - Songsmith::UI::OutputMeterDisplay::preferredWidth;
     outputMeter.setBounds (meterX, colTop, Songsmith::UI::OutputMeterDisplay::preferredWidth, colHeight);
     {
@@ -362,7 +375,8 @@ void SongsmithMaximiserAudioProcessorEditor::layoutContent()
         grValue.setBounds (grX, barsBottom + 2, grWidth, (int) Songsmith::UI::OutputMeterDisplay::bottomRow - 4);
     }
 
-    const int shift = 150;   // Release and its settings moved left to make room for the column
+    // Release and its settings, centred in the space between Output Ceiling and the meter column (audio-plugins#379).
+    const int shift = 590 - (ceilingSlider.getRight() + Max::EditorLayout::controlsWidth) / 2;   // the group is laid out centred on 590, less shift
     const int releaseTop = top + 24;
     releaseLabel.setBounds (500 - shift, top + (labelH - 20) / 2, 180, 20);   // on the same line as the other captions
     releaseSlider.setBounds (515 - shift, releaseTop + 4, 150, 150);
@@ -373,16 +387,6 @@ void SongsmithMaximiserAudioProcessorEditor::layoutContent()
     const int boxX = 556 - shift, rowY = gainLabel.getBottom() + 12;
     peakLabel.setBounds (500 - shift, rowY, boxX - (500 - shift) - 4, 26);
     Songsmith::UI::Dropdown::place (peakModeBox, boxX, rowY, 26);
-
-    // Integrated LUFS (MAX-09): a column to the right of the Release dial, level with it, never below it.
-    // Release spans x 365..515 and the controls end at 570; the column starts at 570 + 12.
-    const int lx = Max::EditorLayout::controlsWidth + 12, lw = Max::EditorLayout::loudnessWidth - 24;
-    integratedCaption.setBounds (lx, releaseTop + 40, lw, 20);
-    integratedValue.setBounds (lx, releaseTop + 64, 76, 32);
-    integratedUnit.setBounds (lx + 78, releaseTop + 72, 42, 20);
-    loudnessResetButton.setBounds (lx, releaseTop + 104, 84, 26);
-    // songsmithstudio#18: Set Level under the reading it sets.
-    setLevelButton.setBounds (lx, loudnessResetButton.getBottom() + 14, lw, 28);
 
     levelsDialog.setBounds (0, 0, designW, designH);
     levelsDialog.setPanelAnchor (setLevelButton.getBounds());
@@ -403,8 +407,8 @@ void SongsmithMaximiserAudioProcessorEditor::paintContent (juce::Graphics& g)
         g.setColour (juce::Colours::black.withAlpha (0.06f));
         g.fillPath (grain.dark);
 
-        const auto plate = juce::Rectangle<float> (6.0f, (float) Songsmith::UI::titleBarHeight + 4.0f, (float) designW - 12.0f,
-                                                   area.getHeight() - (float) Songsmith::UI::titleBarHeight - 10.0f);
+        const float plateTop = (float) Songsmith::UI::titleBarHeight + (float) Max::EditorLayout::optionsRowHeight + 4.0f;
+        const auto plate = juce::Rectangle<float> (6.0f, plateTop, (float) designW - 12.0f, area.getHeight() - plateTop - 6.0f);
         g.setColour (juce::Colours::white.withAlpha (0.05f));
         g.drawRoundedRectangle (plate, 8.0f, 1.0f);
         g.setColour (juce::Colours::black.withAlpha (0.22f));
@@ -414,13 +418,11 @@ void SongsmithMaximiserAudioProcessorEditor::paintContent (juce::Graphics& g)
 
     Songsmith::UI::drawTitle (g, titleBounds.toFloat(), JucePlugin_Name, MaxColours::text, MaxColours::accent);
 
-    // A fine vertical line sets the loudness column apart from the controls on its left. It starts below the
-    // Dither | Oversampling row (songsmithstudio#21), which spans both.
+    // SUI-23: a fine vertical line sets the meter column apart from the controls (the separate loudness column and its
+    // line went in audio-plugins#379).
     g.setColour (MaxColours::panelEdge);
-    g.drawVerticalLine (Max::EditorLayout::controlsWidth, (float) ditherBox.getBottom() + 10.0f, (float) designH - 16.0f);
-    // SUI-23: and another sets the meter column apart from the loudness column.
-    g.drawVerticalLine (Max::EditorLayout::controlsWidth + Max::EditorLayout::loudnessWidth,
-                        (float) Songsmith::UI::titleBarHeight + 16.0f, (float) designH - 16.0f);
+    g.drawVerticalLine (Max::EditorLayout::controlsWidth, (float) Songsmith::UI::titleBarHeight
+                                                          + (float) Max::EditorLayout::optionsRowHeight + 16.0f, (float) designH - 16.0f);
 
     // The Link bracket between the two faders while linked.
     if (linkButton.getToggleState())
