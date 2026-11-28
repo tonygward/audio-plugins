@@ -3,6 +3,10 @@
 Every Songsmith plugin, installer and release shares one version number, kept in the `VERSION` file. Each version has one release on the [Releases page](https://github.com/tonygward/audio-plugins/releases), tagged `vX.Y.Z`. Releases from before one shared version keep the tags they had (`v0.2.0` to `v0.4.0`, `compressor-v0.1.0`, `maximizer-v0.1.0`, `studio-v1.0.0`), and the plugin changelogs ([Songsmith EQ](eq/CHANGELOG.md), [Songsmith Maximiser](maximiser/CHANGELOG.md)) hold their earlier entries. Versions 1.1.0 to 1.3.8 came first: the suite was then renumbered to 0.5.0, which is why the numbers below 0.5.0 are higher.
 
 
+## 0.5.86
+
+Behind-the-scenes improvements and fixes. There is nothing you need to do.
+
 ## 0.5.85
 
 - **Songsmith EQ: a cleaner Output panel.** The "Output Trim" words under the trim knob's value have gone; hover over the knob to see its name and what it does. The knob, its editable dB value and Auto Gain are unchanged, and the level meter gets a little taller. Nothing about the sound or your saved settings has changed; there is nothing you need to do.
