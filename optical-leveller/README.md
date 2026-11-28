@@ -10,6 +10,10 @@ A smooth, simple optical leveller inspired by the Teletronix LA-2A, by Songsmith
 
 *The Drum Room Control starting point, which uses Limit.*
 
+![Songsmith Optical Leveller with the Model row: Silver, Grey and Solid State at the left, Oversampling at the right](docs/images/opt-22-after.png)
+
+*Since songsmithstudio#22: the Model row under the title bar. A real screenshot at 200 %, rendered by the test executable. The two screenshots above are from before it.*
+
 ## What it does
 
 It turns the loud parts of a sound down gently and evenly, so a vocal, a bass or a guitar stays at a steadier level. There are two knobs and a switch:
@@ -22,6 +26,12 @@ It turns the loud parts of a sound down gently and evenly, so a vocal, a bass or
 
   *A real screenshot, rendered by the test executable (`OpticalLevellerTests --screenshot <file>`).*
 - **Compress or Limit** chooses gentle, smooth levelling (Compress) or firmer control of the loudest peaks (Limit).
+- **Model** (songsmithstudio#22), in the row under the title bar, as in the Analog Compressor: three buttons, one lit.
+  - **Silver**, the default, is the leveller as it has always sounded: it takes about 10 ms to act. Projects saved before models existed open as Silver and sound exactly the same.
+  - **Grey** acts a little more slowly (about 15 ms) with a softer start, for the gentlest levelling.
+  - **Solid State** acts much faster (about 1.5 ms) and a little more firmly, for punchier control of guitars, drums and bass.
+
+  All three let go in the same two stages. Silver and Grey are inspired by the two LA-2A faceplates, and Solid State by the LA-3A. Only the timing and the knee change between them, not valve or transformer colour, so they are not emulations. What is published and what is a Songsmith choice is in [docs/engine.md](docs/engine.md#models). The model is saved with your project and can be automated, and Undo covers it.
 
 Click the number under **Gain** or **Peak Reduction** to type an exact value, then press Enter. Escape keeps the old value. The knob and the number always show the same setting.
 
@@ -31,7 +41,7 @@ Click the number under **Gain** or **Peak Reduction** to type an exact value, th
 
 ![Set Levels with a suggestion](../docs/screenshots/opt-19-set-levels-proposal-after.png)
 
-**Oversampling** (top right of the controls) can be **Off**, **2×** or **4×**. It runs the leveller at a higher sample rate inside the plugin so fast level changes are followed more precisely, at the cost of more processing power and a little delay, which the plugin reports to your recording program. **Off** is how every earlier session sounded, and it is the default.
+**Oversampling** (at the right of the Model row under the title bar since songsmithstudio#22) can be **Off**, **2×** or **4×**. It runs the leveller at a higher sample rate inside the plugin so fast level changes are followed more precisely, at the cost of more processing power and a little delay, which the plugin reports to your recording program. **Off** is how every earlier session sounded, and it is the default.
 
 At the far right, as in every Songsmith plugin, one box headed **Output** holds the **Gain Reduction** bar, the **Output** meter (left and right channels, clip warning, held peak), a small **Output Trim** knob and an **Auto Gain** button (songsmithstudio#16). Output is the sample peak after the leveller, Auto Gain, Output Trim and Bypass, not true peak. The needle meter shows **Gain Reduction** (how much the level is being turned down) or **Output** (the level coming out, with 0 on the scale at -18 dBFS). Everything else is the same as the other Songsmith plugins: **Bypass** at the top right, **Undo** and **Redo**, a **Preset** menu, and **Processing Load** at the bottom left.
 
@@ -75,3 +85,11 @@ cmake --build optical-leveller/build --config Release
 | Before | After |
 |---|---|
 | ![before](docs/images/sui-23-before-compress.png) | ![after](docs/images/editor-compress.png) |
+
+## The Model row (songsmithstudio#22)
+
+| Before (0.5.86) | After |
+|---|---|
+| ![before](docs/images/opt-22-before.png) | ![after](docs/images/opt-22-after.png) |
+
+Oversampling moved from above Peak Reduction to the right of the new row, so the faceplate holds only the levelling controls. Tests: "Models (songsmithstudio#22)" in `OpticalLevellerTests` (engine timing, older sessions, saving, each model sounding different) and the two editor tests for the row and the lit button. Not yet verified in a DAW.

@@ -20,7 +20,7 @@ public:
     // Saved-state format. 1 = Peak Reduction, Gain, Compress or Limit, Bypass, and the editor's width, meter and preset name.
     // 2 = adds Oversampling (a session saved as 1 loads with Off, as it always sounded).
     // Bump it when the meaning of saved data changes, and migrate in restoreFromValueTree().
-    static constexpr int stateVersion = 3;   // 3: Output Trim and Auto Gain (songsmithstudio#16); a session saved before them opens at 0 dB with Auto Gain off, as it sounded
+    static constexpr int stateVersion = 4;   // 4: the model (songsmithstudio#22); a session saved before opens as Silver, as it sounded; 3: Output Trim and Auto Gain (songsmithstudio#16); a session saved before them opens at 0 dB with Auto Gain off, as it sounded
 
     SongsmithOpticalLevellerProcessor();
     ~SongsmithOpticalLevellerProcessor() override;
@@ -107,6 +107,7 @@ private:
     std::atomic<float>* peakReductionRaw = nullptr;
     std::atomic<float>* gainRaw = nullptr;
     std::atomic<float>* modeRaw = nullptr;
+    std::atomic<float>* modelRaw = nullptr;
     std::atomic<float>* oversamplingRaw = nullptr;
     std::atomic<float>* outputTrimRaw = nullptr;
     std::atomic<float>* autoGainRaw = nullptr;

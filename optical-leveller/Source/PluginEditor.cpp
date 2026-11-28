@@ -20,13 +20,27 @@ namespace
     }
 
     // Layout, in design units (EditorLayout::designWidth x EditorLayout::designHeight).
-    const juce::Rectangle<int> gainArea           { 24, 86, 210, 240 };   // below the Oversampling dropdown's row (songsmithstudio#19)
-    const juce::Rectangle<int> meterArea          { 254, 64, 252, 160 };
-    const juce::Rectangle<int> meterModes         { 254, 232, 252, 28 };
-    const juce::Rectangle<int> modeArea           { 254, 296, 252, 36 };
-    const juce::Rectangle<int> peakReductionArea  { 526, 86, 210, 240 };
-    constexpr int setLevelsX = 576, setLevelsY = 334, setLevelsWidth = 110, setLevelsHeight = 24;   // under Peak Reduction, the knob it sets
-    constexpr int oversamplingRight = 526 + 210, oversamplingTop = 60, oversamplingHeight = 22;   // top-right of the controls, left of the Output panel
+    // songsmithstudio#22: everything on the faceplate sits `fs` units lower, under the Model | Oversampling row.
+    constexpr int fs = Opt::EditorLayout::modeRowShift;
+    const juce::Rectangle<int> gainArea           { 24, 86 + fs, 210, 240 };
+    const juce::Rectangle<int> meterArea          { 254, 64 + fs, 252, 160 };
+    const juce::Rectangle<int> meterModes         { 254, 232 + fs, 252, 28 };
+    const juce::Rectangle<int> modeArea           { 254, 296 + fs, 252, 36 };
+    const juce::Rectangle<int> peakReductionArea  { 526, 86 + fs, 210, 240 };
+    constexpr int setLevelsX = 576, setLevelsY = 334 + fs, setLevelsWidth = 110, setLevelsHeight = 24;   // under Peak Reduction, the knob it sets
+
+    // songsmithstudio#22: the configuration row directly under the title bar, outside the faceplate, sized and spaced as the
+    // Analog Compressor's: "Model" and the three model buttons at the left, Oversampling right-aligned with the Output panel.
+    constexpr int modeRowY = (int) Songsmith::UI::titleBarHeight + 6, modeRowHeight = Opt::EditorLayout::modeRowHeight;
+    constexpr int configMargin = 16, modelLabelWidth = 52, modelButtonGap = 4, modelButtonPadding = 28;
+    constexpr int plateTop = (int) Songsmith::UI::titleBarHeight + 4 + fs;
+
+    // What each model does, on its button's tooltip, as use-case suggestions. The hardware that inspired each, and what is
+    // published and what is a Songsmith choice, is in docs/engine.md "Models".
+    const char* const modelTips[] = {
+        "Silver: the leveller as it has always sounded. It takes about 10 ms to act, smooth and even. A good place to start for vocals and bass.",
+        "Grey: a little slower to act, about 15 ms, with a softer start. The gentlest levelling; try it when Silver sounds too busy.",
+        "Solid State: a solid-state optical leveller that acts much faster, in about 1.5 ms, and a little more firmly. Try it for punchier control of guitars, drums and bass." };
 
     const char* const compressTip = "Compress: gentle, smooth levelling. A good starting point for most vocals, bass and guitars.";
     const char* const limitTip = "Limit: much firmer control that flattens the loudest sound harder than Compress. It is a stronger setting of the same smooth action, not a hard ceiling. Useful for drums and very uneven playing; "
@@ -35,7 +49,7 @@ namespace
     // The faceplate's fine brushed-metal grain (shared with the other plugins). Built once; the same grain every time.
     struct Grain : Songsmith::UI::BrushedGrain
     {
-        Grain() : BrushedGrain (juce::Rectangle<float>::leftTopRightBottom (10.0f, (float) Songsmith::UI::titleBarHeight + 2.0f,
+        Grain() : BrushedGrain (juce::Rectangle<float>::leftTopRightBottom (10.0f, (float) plateTop - 2.0f,
                                                                          (float) designWidth - 10.0f, (float) contentHeight - 6.0f)) {}
     };
 
@@ -174,6 +188,12 @@ SongsmithOpticalLevellerEditor::SongsmithOpticalLevellerEditor (SongsmithOptical
       peakReductionKnob (p.apvts, peakReductionId, "Peak Reduction", marks ({ 0, 25, 50, 75, 100 }),
                          [] (float v) { return juce::String (v, 1); }),
       modeAttachment (*p.apvts.getParameter (modeId), [this] (float v) { modeIndex = juce::roundToInt (v); refreshButtons(); }),
+      modelAttachment (*p.apvts.getParameter (modelId),
+                       [this] (float v)
+                       {
+                           modelShown = juce::jlimit (0, SongsmithOptical::numModels - 1, juce::roundToInt (v));
+                           refreshModel();
+                       }),
       bypassAttachment (p.apvts, bypassId, bypassButton)
 {
     setLookAndFeel (&lnf);
@@ -194,6 +214,23 @@ SongsmithOpticalLevellerEditor::SongsmithOpticalLevellerEditor (SongsmithOptical
         modeButtons[(size_t) i].onClick = [this, i] { modeAttachment.setValueAsCompleteGesture ((float) i); };
         content.addAndMakeVisible (modeButtons[(size_t) i]);
     }
+
+    for (int i = 0; i < SongsmithOptical::numModels; ++i)
+    {
+        auto& b = modelButtons[(size_t) i];
+        b.setButtonText (Opt::modelNames()[i]);
+        b.setTitle (Opt::modelNames()[i] + " model");
+        b.setTooltip (modelTips[i]);
+        b.setClickingTogglesState (false);   // refreshModel lights the one in use
+        b.onClick = [this, i] { if (i != modelShown) modelAttachment.setValueAsCompleteGesture ((float) i); };
+        content.addAndMakeVisible (b);
+    }
+    modelLabel.setText ("Model", juce::dontSendNotification);
+    modelLabel.setFont (juce::Font (font (Type::heading, Weight::Medium)));
+    modelLabel.setColour (juce::Label::textColourId, Colours::textDim);
+    modelLabel.setJustificationType (juce::Justification::centredRight);
+    modelLabel.setInterceptsMouseClicks (false, false);
+    content.addAndMakeVisible (modelLabel);
 
     for (int i = 0; i < Opt::oversamplingNames().size(); ++i)
         oversamplingBox.addItem (Songsmith::UI::Dropdown::oversamplingText (i), i + 1);
@@ -270,6 +307,7 @@ SongsmithOpticalLevellerEditor::SongsmithOpticalLevellerEditor (SongsmithOptical
     rebuildPresetMenu();
 
     modeAttachment.sendInitialUpdate();
+    modelAttachment.sendInitialUpdate();
     setMeterMode (proc.meterMode.load());
     meter.ballistics.reset (needleFraction (0.0f));
 
@@ -338,7 +376,7 @@ void SongsmithOpticalLevellerEditor::layoutContent()
     peakReductionKnob.setBounds (peakReductionArea);
 
     meter.setBounds (meterArea);
-    outputPanel.setBounds (Songsmith::UI::OutputPanel::boundsFor (designWidth, (int) Songsmith::UI::titleBarHeight + 8, contentHeight - 12, true));
+    outputPanel.setBounds (Songsmith::UI::OutputPanel::boundsFor (designWidth, plateTop + 4, contentHeight - 12, true));
     auto modes = meterModes;
     const int gainReductionWidth = 128, modeGap = 8;
     meterButtons[0].setBounds (modes.removeFromLeft (gainReductionWidth));
@@ -361,9 +399,19 @@ void SongsmithOpticalLevellerEditor::layoutContent()
     undoButton.setBounds (header.undo);
     redoButton.setBounds (header.redo);
     bypassButton.setBounds (header.bypass);
-    {   // Oversampling: the suite-standard dropdown at the top-right of the controls, beside the Output meters.
-        const int right = Songsmith::UI::Dropdown::place (oversamplingBox, 0, oversamplingTop, oversamplingHeight);
-        oversamplingBox.setTopLeftPosition (oversamplingRight - right, oversamplingTop);
+    {   // songsmithstudio#22: Oversampling at the right of the configuration row, right-aligned with the Output panel.
+        const int width = Songsmith::UI::Dropdown::place (oversamplingBox, 0, modeRowY, modeRowHeight);
+        oversamplingBox.setTopLeftPosition (outputPanel.getRight() - width, modeRowY);
+    }
+    modelLabel.setBounds (configMargin, modeRowY, modelLabelWidth, modeRowHeight);
+    {
+        int x = configMargin + modelLabelWidth + 4;
+        for (auto& b : modelButtons)
+        {
+            const int w = Songsmith::UI::Dropdown::textWidth (b.getButtonText(), b.getLookAndFeel().getTextButtonFont (b, modeRowHeight)) + modelButtonPadding;
+            b.setBounds (x, modeRowY, w, modeRowHeight);
+            x += w + modelButtonGap;
+        }
     }
 
     setLevelsButton.setBounds (setLevelsX, setLevelsY, setLevelsWidth, setLevelsHeight);
@@ -385,8 +433,8 @@ void SongsmithOpticalLevellerEditor::paintContent (juce::Graphics& g)
 
     // Faceplate: grey, with the suite's fine brushed grain over it, a lit inner edge and four screws. All vector, so it scales.
     {
-        const auto plate = juce::Rectangle<float> (6.0f, (float) Songsmith::UI::titleBarHeight + 4.0f, (float) designWidth - 12.0f,
-                                                   (float) contentHeight - (float) Songsmith::UI::titleBarHeight - 10.0f);
+        const auto plate = juce::Rectangle<float> (6.0f, (float) plateTop, (float) designWidth - 12.0f,
+                                                   (float) contentHeight - (float) plateTop - 6.0f);   // below the Model | Oversampling row
         g.setGradientFill (juce::ColourGradient (Colours::plateTop, 0.0f, plate.getY(), Colours::plateBottom, 0.0f, plate.getBottom(), false));
         g.fillRoundedRectangle (plate, 8.0f);
 
@@ -412,7 +460,7 @@ void SongsmithOpticalLevellerEditor::paintContent (juce::Graphics& g)
     // Section rules between the knobs and the meter.
     g.setColour (juce::Colours::black.withAlpha (0.28f));
     for (float x : { 244.0f, 516.0f })
-        g.drawLine (x, 70.0f, x, 336.0f, 1.0f);
+        g.drawLine (x, 70.0f + (float) fs, x, 336.0f + (float) fs, 1.0f);
 
     // Numeric gain reduction under the needle (the needle has VU ballistics; this shows the value).
     g.setColour (Colours::plateInk);
@@ -425,6 +473,13 @@ void SongsmithOpticalLevellerEditor::paintContent (juce::Graphics& g)
 juce::String SongsmithOpticalLevellerEditor::gainReductionText (float db)
 {
     return "Gain Reduction " + juce::String (juce::jmax (0.0f, db), 1) + " dB";
+}
+
+// songsmithstudio#22: exactly one model button is lit, the model in use.
+void SongsmithOpticalLevellerEditor::refreshModel()
+{
+    for (int i = 0; i < SongsmithOptical::numModels; ++i)
+        modelButtons[(size_t) i].setToggleState (i == modelShown, juce::dontSendNotification);
 }
 
 void SongsmithOpticalLevellerEditor::refreshButtons()

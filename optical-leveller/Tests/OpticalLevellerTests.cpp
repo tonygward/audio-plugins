@@ -102,7 +102,7 @@ public:
             expectWithinAbsoluteError (getParam (base, Opt::outputTrimId), 0.0f, 1.0e-4f, "Output Trim starts at 0 dB");
             expect (getParam (base, Opt::autoGainId) < 0.5f, "Auto Gain starts off");
             expect (base.apvts.getParameter (Opt::outputTrimId)->getVersionHint() == 3 && base.apvts.getParameter (Opt::autoGainId)->getVersionHint() == 3, "both are version 3");
-            expectEquals (SongsmithOpticalLevellerProcessor::stateVersion, 3);
+            expect (SongsmithOpticalLevellerProcessor::stateVersion >= 3, "at least version 3");
             setParam (base, Opt::peakReductionId, 85.0f);
             setParam (base, Opt::gainId, 0.0f);
             prepare (base, fs, 512);
@@ -146,6 +146,51 @@ public:
             expectGreaterThan (lifted.getAutoGainAppliedDb(), 1.0f, "and the editor can read what it is adding");
         }
 
+        beginTest ("Models (songsmithstudio#22): Silver by default, an older session opens as Silver and sounds the same, and each model sounds different");
+        {
+            const double fs = 48000.0;
+            const auto in = noise (48000 * 2, 0.5f, 22);
+            SongsmithOpticalLevellerProcessor base;
+            auto* model = dynamic_cast<juce::AudioParameterChoice*> (base.apvts.getParameter (Opt::modelId));
+            expect (model != nullptr, "the model is a choice");
+            if (model == nullptr)
+                return;
+            expect (model->choices == juce::StringArray { "Silver", "Grey", "Solid State" }, "named Silver, Grey and Solid State");
+            expectEquals (model->getIndex(), 0, "Silver by default");
+            expectEquals (model->getVersionHint(), 4);
+            expect (model->isAutomatable(), "automatable, as the Analog Compressor's model");
+            expectEquals (SongsmithOpticalLevellerProcessor::stateVersion, 4);
+            setParam (base, Opt::peakReductionId, 70.0f);
+            prepare (base, fs, 512);
+            const auto silver = run (base, { in, in }, 512)[0];
+
+            // A session saved before models (version 3, no model in it) opens as Silver and sounds exactly the same.
+            auto old = base.createState();
+            for (int i = old.getNumChildren() - 1; i >= 0; --i)
+                if (old.getChild (i).getProperty ("id").toString() == Opt::modelId)
+                    old.removeChild (i, nullptr);
+            old.setProperty ("stateVersion", 3, nullptr);
+            SongsmithOpticalLevellerProcessor older;
+            setParam (older, Opt::modelId, 2.0f);   // whatever it was set to before, the older session decides
+            older.restoreFromValueTree (old);
+            expectEquals (juce::roundToInt (getParam (older, Opt::modelId)), 0, "an older session opens as Silver");
+            prepare (older, fs, 512);
+            expect (run (older, { in, in }, 512)[0] == silver, "and sounds exactly the same, bit for bit");
+
+            // Each model is real processing, saved and restored with the session.
+            for (int m : { 1, 2 })
+            {
+                SongsmithOpticalLevellerProcessor q;
+                q.restoreFromValueTree (base.createState());
+                setParam (q, Opt::modelId, (float) m);
+                SongsmithOpticalLevellerProcessor r;
+                r.restoreFromValueTree (q.createState());
+                expectEquals (juce::roundToInt (getParam (r, Opt::modelId)), m, "the model is saved and restored");
+                prepare (r, fs, 512);
+                expect (run (r, { in, in }, 512)[0] != silver, Opt::modelNames()[m] + " sounds different from Silver");
+            }
+        }
+
         beginTest ("Identity: the product name and the codes hosts store sessions under never change");
         {
             expectEquals (juce::String (JucePlugin_Name), juce::String ("Songsmith Optical Leveller"));
@@ -168,8 +213,9 @@ public:
                 { "oversampling", 0.0f, 2.0f, 0.0f, "Oversampling" },
                 { "output_trim", -24.0f, 24.0f, 0.0f, "Output Trim" },   // songsmithstudio#16, version 3
                 { "auto_gain", 0.0f, 1.0f, 0.0f, "Auto Gain" },           // songsmithstudio#16, version 3
+                { "model", 0.0f, 2.0f, 0.0f, "Model" },                   // songsmithstudio#22, version 4: Silver, Grey, Solid State
             };
-            expectEquals (p.getParameters().size(), (int) std::size (rows), "seven parameters, no more");
+            expectEquals (p.getParameters().size(), (int) std::size (rows), "eight parameters, no more");
             for (const auto& r : rows)
             {
                 auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p.apvts.getParameter (r.id));
@@ -548,6 +594,76 @@ public:
             expectEquals (Opt::EditorLayout::constrainWidth (99999), Opt::EditorLayout::maxWidth);
             expectEquals (Opt::EditorLayout::minWidth * 4, Opt::EditorLayout::designWidth * 3, "75 % at the smallest");
             expectEquals (Opt::EditorLayout::maxWidth, Opt::EditorLayout::designWidth * 3, "300 % at the largest");
+        }
+
+        beginTest ("songsmithstudio#22: a Model | Oversampling row under the title bar, as in the Analog Compressor, at every size");
+        for (int width : { Opt::EditorLayout::defaultWidth, Opt::EditorLayout::minWidth, Opt::EditorLayout::maxWidth })
+        {
+            SongsmithOpticalLevellerProcessor p;
+            auto ed = make (p, width);
+            const auto where = "at " + juce::String (width) + " px: ";
+            auto& os = ed->getOversamplingBox();
+            const auto label = ed->getModelLabel().getBounds();
+            const auto group = ed->getModelButtonsBounds();
+            const int titleBottom = (int) Songsmith::UI::titleBarHeight;
+
+            expectEquals (ed->getModelLabel().getText(), juce::String ("Model"));
+            for (int i = 0; i < SongsmithOptical::numModels; ++i)
+            {
+                auto& b = ed->getModelButton (i);
+                expectEquals (b.getButtonText(), Opt::modelNames()[i]);
+                expect (b.getTooltip().isNotEmpty() && b.getTitle().isNotEmpty(), where + "each model has a tooltip and an accessible name");
+                expect (! b.getTooltip().containsIgnoreCase ("v3"), "never called v3");
+                expectEquals (b.getY(), group.getY(), where + "all on one row");
+                expectEquals (b.getHeight(), Opt::EditorLayout::modeRowHeight, where + "the Analog Compressor's row height");
+                if (i > 0)
+                    expect (b.getX() > ed->getModelButton (i - 1).getRight(), where + "in order, left to right, not overlapping");
+            }
+            expect (label.getRight() <= group.getX() && label.getY() == group.getY(), where + "the Model caption is just left of the buttons");
+            expect (group.getY() >= titleBottom && os.getY() >= titleBottom, where + "below the title bar");
+            expectEquals (os.getY(), group.getY(), where + "Oversampling is on the same row");
+            expectEquals (os.getHeight(), group.getHeight());
+            expect (group.getRight() < os.getX(), where + "Model at the left, Oversampling at the right");
+            expectEquals (os.getRight(), ed->getOutputPanel().getRight(), where + "Oversampling right-aligned with the Output panel");
+            const int rowBottom = group.getBottom();
+            expect (rowBottom <= ed->getPeakReductionKnob().getY() && rowBottom <= ed->getMeter().getY() && rowBottom <= ed->getOutputPanel().getY(),
+                    where + "the row sits above the faceplate's controls: Oversampling is no longer above Peak Reduction on the faceplate");
+            expect (rowBottom <= ed->getGainKnob().getY(), where + "and above Gain");
+            for (auto* c : ed->getChildComponent (0)->getChildren())
+                if (c->isVisible() && c != &os && c != &ed->getModelLabel() && c != &ed->getSetLevelsDialog()
+                    && c != &ed->getTitleHint() && c->getY() < rowBottom && c->getBottom() > group.getY())
+                {
+                    bool isModel = false;
+                    for (int i = 0; i < SongsmithOptical::numModels; ++i)
+                        isModel = isModel || c == &ed->getModelButton (i);
+                    expect (isModel, where + "nothing else on the row: " + c->getTitle());
+                }
+        }
+
+        beginTest ("songsmithstudio#22: one model button is lit, from a click, automation, Undo and a restored session");
+        {
+            SongsmithOpticalLevellerProcessor p;
+            auto ed = make (p, Opt::EditorLayout::defaultWidth);
+            auto lit = [&]
+            {
+                int n = 0, which = -1;
+                for (int i = 0; i < SongsmithOptical::numModels; ++i)
+                    if (ed->getModelButton (i).getToggleState()) { ++n; which = i; }
+                return n == 1 ? which : -1;
+            };
+            expectEquals (lit(), 0, "Silver lit at first");
+            ed->getModelButton (2).onClick();
+            expectEquals (juce::roundToInt (getParam (p, Opt::modelId)), 2, "a click sets the model");
+            expectEquals (lit(), 2);
+            p.history.undo();
+            expectEquals (juce::roundToInt (getParam (p, Opt::modelId)), 0, "Undo puts it back");
+            expectEquals (lit(), 0);
+            setParam (p, Opt::modelId, 1.0f);   // automation or a host
+            expectEquals (lit(), 1, "automation lights the right button");
+            SongsmithOpticalLevellerProcessor q;
+            q.restoreFromValueTree (p.createState());
+            auto ed2 = make (q, Opt::EditorLayout::defaultWidth);
+            expect (ed2->getModelButton (1).getToggleState() && ! ed2->getModelButton (0).getToggleState(), "a restored session shows its model");
         }
 
         beginTest ("Title bar reads name, preset, Undo, Redo, Bypass, and Bypass is top-right in the suite red");

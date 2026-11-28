@@ -71,6 +71,14 @@ public:
     juce::Button& getBypassButton() noexcept { return bypassButton; }
     juce::ComboBox& getPresetBox() noexcept { return presetBox; }
     juce::ComboBox& getOversamplingBox() noexcept { return oversamplingBox; }
+    // songsmithstudio#22: the Model row (Silver, Grey, Solid State) under the title bar.
+    juce::Button& getModelButton (int index) noexcept { return modelButtons[(size_t) index]; }
+    juce::Label& getModelLabel() noexcept { return modelLabel; }
+    juce::Rectangle<int> getModelButtonsBounds() const noexcept
+    {
+        return modelButtons[0].getBounds().getUnion (modelButtons[(size_t) SongsmithOptical::numModels - 1].getBounds());
+    }
+
     // Set Levels (songsmithstudio#19)
     juce::Button& getSetLevelsButton() noexcept { return setLevelsButton; }
     Songsmith::UI::SetLevelsDialog& getSetLevelsDialog() noexcept { return levelsDialog; }
@@ -127,6 +135,14 @@ private:
     std::array<OptModeButton, 2> modeButtons { OptModeButton ("Compress", false), OptModeButton ("Limit", true) };
     juce::ParameterAttachment modeAttachment;
     int modeIndex = 0;
+
+    // songsmithstudio#22: one lit button per model, as the Analog Compressor's; they follow modelAttachment (presets,
+    // automation, sessions, Undo), and onClick is only the musician.
+    std::array<juce::TextButton, SongsmithOptical::numModels> modelButtons;
+    juce::Label modelLabel;
+    juce::ParameterAttachment modelAttachment;
+    int modelShown = Opt::defaultModel;
+    void refreshModel();
 
     juce::TextButton bypassButton { "Bypass" };
     juce::AudioProcessorValueTreeState::ButtonAttachment bypassAttachment;

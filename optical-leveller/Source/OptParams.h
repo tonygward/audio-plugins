@@ -22,6 +22,11 @@ namespace Opt
     inline constexpr const char* autoGainId   = "auto_gain";     // on or off, off by default
     inline constexpr float minOutputTrimDb = -24.0f, maxOutputTrimDb = 24.0f;
 
+    // --- Added in version 4 (songsmithstudio#22): the model. Silver by default, so a session saved before sounds as it did.
+    inline constexpr const char* modelId = "model";   // 0 = Silver, 1 = Grey, 2 = Solid State
+    inline juce::StringArray modelNames() { return { "Silver", "Grey", "Solid State" }; }
+    constexpr int defaultModel = 0;
+
     // --- Defaults: a gentle, useful starting point that leaves the level where it was --------------------
     constexpr float defaultPeakReduction = 40.0f, defaultGainDb = 1.0f;
     constexpr int defaultMode = 0;   // Compress
@@ -36,10 +41,13 @@ namespace Opt
     // The editor is laid out once at a design size and scaled as a whole, so every size looks the same.
     namespace EditorLayout
     {
-        constexpr int designWidth = 960, contentHeight = 372;   // 760 for the controls plus the right-hand meter column (SUI-23); they sit above the footer strip
+        constexpr int designWidth = 960, contentHeight = 372 + 34;   // 760 for the controls plus the right-hand meter column (SUI-23); they sit above the footer strip
         constexpr int footerHeight = 28;                         // the latency and Processing Load strip below them
         constexpr int designHeight = contentHeight + footerHeight;
         constexpr int defaultWidth = designWidth;
+        // songsmithstudio#22: the configuration row under the title bar, as in the Analog Compressor: Model at the left,
+        // Oversampling at the right, outside the textured faceplate, which starts 34 units lower than it used to.
+        constexpr int modeRowHeight = 28, modeRowGap = 6, modeRowShift = modeRowHeight + modeRowGap;
         constexpr int minWidth = 720, maxWidth = 2880;           // 75 % to 300 %; 20 design pixels wider than before for the Output panel (songsmithstudio#16)
 
         inline int constrainWidth (int width) noexcept { return juce::jlimit (minWidth, maxWidth, width); }

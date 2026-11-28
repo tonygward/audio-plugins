@@ -38,6 +38,18 @@ These are not published as exact numbers, so they are Songsmith's choices, writt
 - **The cell's memory.** A slow average of the reduction (it fills over about 3 seconds and fades over about 8) sets how the reduction is shared between the two parts and how slowly the slow part lets go: after a short signal 90 % of the reduction is in the quick part, with a full memory 25 %. This is what makes a long, hard signal let go slowly. Tests: `The memory builds while the reduction is held and fades afterwards`, `Release depends on the programme`.
 - **Level-matched starting points** at -18 dBFS. Test: `Every factory starting point is level-matched at -18 dBFS`.
 
+## Models
+
+Since songsmithstudio#22 there are three models, chosen with the buttons in the Model row (parameter `model`, version 4, Silver by default). Only the timing of the cell and the soft knee change between them. The ratios, the two-stage release, the memory and the threshold stay the same. Code: `voicingFor()` in `OpticalEngine.h`. Test: `Models (songsmithstudio#22)` in `EngineTests.cpp`, which measures each attack at 44.1, 48 and 96 kHz.
+
+| Model | Inspired by | Attack to 63 % (measured) | Compress knee | Published or Songsmith |
+|---|---|---|---|---|
+| Silver (default) | the later silver-faced LA-2A | 9.7 ms | 10 dB | Published: the LA-2A's 10 ms attack and its release (above). Exactly the engine before models existed, so older sessions are bit-identical. |
+| Grey | the earlier grey-faced LA-2A | 15.0 ms | 14 dB (Limit 6 dB) | Songsmith choice. The grey unit is described as a little slower than the silver, but no figures are published. |
+| Solid State | the LA-3A, a solid-state optical leveller | 1.3 ms | 6 dB | Published: the LA-3A's attack of "1.5 ms or less" and its release of 60 ms to 50 %, then 0.5 to 5 s ([UA LA-3A manual, specifications](https://www.manualsdir.com/manuals/293297/universal-audio-la-3a.html?page=6)). The firmer knee is a Songsmith choice. |
+
+None of these models the valves, the transformers or the solid-state amplifier's sound, so they are not emulations of any unit.
+
 ## What is not modelled
 
 Valve and transformer colour, noise, the Emphasis control of other models, the Stereo Link switch, and the unit's component tolerances. The engine is deliberately clean so the levelling can be judged by itself.
