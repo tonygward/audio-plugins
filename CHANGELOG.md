@@ -5,6 +5,8 @@ Every Songsmith plugin, installer and release shares one version number, kept in
 
 ## Unreleased
 
+- **Songsmith EQ: a cleaner Output panel.** The "Output Trim" words under the trim knob's value have gone; hover over the knob to see its name and what it does. The knob, its editable dB value and Auto Gain are unchanged, and the level meter gets a little taller. Nothing about the sound or your saved settings has changed; there is nothing you need to do.
+
 - **Songsmith Maximiser: a tidier layout.** Dither and Oversampling now sit on their own plain row under the title bar, at the right, as in the Songsmith EQ. Between the Threshold and Output Ceiling faders you now find, from the top, **Link**, **Set Levels** (it was called Set Level) and the **Integrated LUFS** reading with its **Reset** button; the separate loudness column has gone and the controls have more room. Everything works exactly as before, and your saved settings are unchanged; there is nothing you need to do.
 
 ## 0.5.84

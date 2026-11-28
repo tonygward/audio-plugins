@@ -32,6 +32,12 @@ Since songsmithstudio#24, the **Output Trim** knob (with its value and name) sit
 
 Real screenshots at 200 %, rendered by the test executable.
 
+Since audio-plugins#380 there is no "Output Trim" caption under the knob's value: the knob still says **Output Trim** when you hover over it (and to screen readers), its dB value is still shown and editable, and Auto Gain moves up into the space the caption took, so the meter gains a little height. Tested in the same `EQTests` layout test.
+
+| Before | After | After, smallest size |
+|---|---|---|
+| ![Before: Output Trim caption under the value](images/eq-380/before.png) | ![After: no caption](images/eq-380/after.png) | ![After, smallest size](images/eq-380/after-minimum-size.png) |
+
 This changes only the display. The sound, parameters and saved sessions are unchanged. Not yet verified in a DAW.
 
 ![Mono track: one bar](images/eq-42/meter-mono.png)

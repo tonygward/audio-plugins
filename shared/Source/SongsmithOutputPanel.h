@@ -114,6 +114,19 @@ namespace Songsmith::UI
 
         bool isStacked() const noexcept { return stacked; }
 
+        // audio-plugins#380: hide the "Output Trim" caption under the knob's value (the Songsmith EQ does). The knob keeps
+        // its "Output Trim" tooltip and accessible title, and the stacked layout closes the gap it leaves.
+        void setTrimNameVisible (bool shouldShow)
+        {
+            if (trimName.isVisible() != shouldShow)
+            {
+                trimName.setVisible (shouldShow);
+                resized();
+            }
+        }
+
+        bool isTrimNameVisible() const noexcept { return trimName.isVisible(); }
+
         // Auto Gain is off and cannot be switched on until the plugin has the processing for it.
         void setAutoGainAvailable (bool available)
         {
@@ -131,7 +144,7 @@ namespace Songsmith::UI
 
         // The panel's rectangles, so tests can check nothing overlaps and the order is right.
         juce::Rectangle<int> getMetersBounds() const { return meters.getBounds(); }
-        juce::Rectangle<int> getTrimBounds() const   { return trim.getBounds().getUnion (trimName.getBounds()); }
+        juce::Rectangle<int> getTrimBounds() const   { return trimName.isVisible() ? trim.getBounds().getUnion (trimName.getBounds()) : trim.getBounds(); }
         juce::Rectangle<int> getAutoGainBounds() const { return autoGain.getBounds(); }
 
         void paint (juce::Graphics& g) override
@@ -164,9 +177,11 @@ namespace Songsmith::UI
                 autoGain.setBounds (juce::Rectangle<int> (juce::jmin (area.getWidth(), autoGainWidth), autoGainHeight)
                                         .withCentre ({ centreX, button.getCentreY() }));
                 area.removeFromBottom (rowGap);
-                auto knobArea = area.removeFromBottom (trimRowHeight);
-                knobArea = knobArea.withSizeKeepingCentre (trimSize + 16, trimRowHeight);
-                trimName.setBounds (knobArea.removeFromBottom (18));
+                const int knobRowHeight = trimName.isVisible() ? trimRowHeight : trimRowHeight - 18;   // the knob and its value
+                auto knobArea = area.removeFromBottom (knobRowHeight);
+                knobArea = knobArea.withSizeKeepingCentre (trimSize + 16, knobRowHeight);
+                if (trimName.isVisible())
+                    trimName.setBounds (knobArea.removeFromBottom (18));
                 trim.setBounds (knobArea);
                 area.removeFromBottom (rowGap);
                 meters.setBounds (area.withTrimmedLeft (area.getWidth() - MeterColumn::widthFor (meters.hasReduction())));
