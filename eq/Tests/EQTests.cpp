@@ -4113,7 +4113,7 @@ public:
             expect (texts.contains ("Threshold") && texts.contains ("Frequency"), "knob labels are spelled out");
             expect (texts.contains ("Side Chain: spectrum and overlap"));
             expect (texts.contains ("Auto Gain"), "the Output panel has an Auto Gain button");
-            expect (texts.contains ("Output Trim"), "the Output panel names the trim");
+            expect (texts.contains ("Output Trim"), "the Output panel names the trim (its knob's title and tooltip)");
             expect (texts.contains ("Band 1 Frequency") && texts.contains ("Band 1 Enabled")
                     && texts.contains ("Band 1 Dynamic Side Chain"), "parameter display names");
         }
@@ -4645,13 +4645,19 @@ public:
                 expect (panel.getTrimBounds().getY() >= panel.getMetersBounds().getBottom(), context + ": Output Trim under the meters");
                 // songsmithstudio#24: the Output Trim knob, its value and its name sit directly above Auto Gain, centres aligned.
                 expect (panel.isStacked(), context + ": the EQ stacks Output Trim above Auto Gain");
-                const auto trimBox = panel.getTrimBounds(), knob = panel.getTrim().getBounds(), trimLabel = panel.getTrimName().getBounds();
+                const auto trimBox = panel.getTrimBounds(), knob = panel.getTrim().getBounds();
                 const auto autoGain = panel.getAutoGainBounds();
                 expect (trimBox.getBottom() <= autoGain.getY(), context + ": Output Trim above Auto Gain, not beside it");
                 expect (autoGain.getY() - trimBox.getBottom() <= Songsmith::UI::OutputPanel::rowGap, context + ": Output Trim directly above Auto Gain");
                 expect (std::abs (knob.getCentreX() - autoGain.getCentreX()) <= 1, context + ": knob and Auto Gain share a centre line");
-                expect (std::abs (trimLabel.getCentreX() - autoGain.getCentreX()) <= 1, context + ": the Output Trim name is centred over Auto Gain");
-                expect (knob.getBottom() <= trimLabel.getY(), context + ": the value and knob above the name");
+                // audio-plugins#380: no visible "Output Trim" caption; the knob says it in its tooltip and title instead,
+                // and the value box sits straight above Auto Gain.
+                expect (! panel.getTrimName().isVisible() && ! panel.isTrimNameVisible(), context + ": no visible Output Trim caption");
+                expect (panel.getTrim().getTooltip().startsWith ("Output Trim:"), context + ": the knob's tooltip names it");
+                expectEquals (panel.getTrim().getTitle(), juce::String ("Output Trim"), context + ": and so does its accessible title");
+                expect (panel.getTrim().getTextBoxPosition() == juce::Slider::TextBoxBelow && panel.getTrim().isTextBoxEditable()
+                        && panel.getTrim().getTextBoxWidth() > 0, context + ": the dB value is still shown and editable");
+                expectEquals (autoGain.getY() - knob.getBottom(), Songsmith::UI::OutputPanel::rowGap, context + ": no gap left where the caption was");
                 expect (! trimBox.intersects (autoGain) && ! trimBox.intersects (panel.getMetersBounds())
                         && ! autoGain.intersects (panel.getMetersBounds()), context + ": no overlaps in the panel");
                 expect (panel.getLocalBounds().reduced (Songsmith::UI::OutputPanel::padding, 0).contains (trimBox)
