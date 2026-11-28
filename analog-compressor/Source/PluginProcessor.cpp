@@ -65,8 +65,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithAnalogCompressorPro
     layout.add (std::make_unique<AudioParameterBool> (v (ID::grOff), "Gain Reduction Off", false));
     layout.add (std::make_unique<AudioParameterBool> (v (ID::bypass), "Bypass", false));
 
-    // Added in state version 7 (songsmithstudio#16). Off by default, so older sessions sound exactly as they did.
-    layout.add (std::make_unique<AudioParameterBool> (ParameterID { ID::autoGain, 7 }, "Auto Gain", false));
+    // Added in state version 7 (songsmithstudio#16). audio-plugins#370 removed Auto Gain: the parameter stays so the ID and
+    // every saved session are kept, but it does nothing, is not offered for automation, and is switched off on load.
+    layout.add (std::make_unique<AudioParameterBool> (ParameterID { ID::autoGain, 7 }, "Auto Gain (no longer used)", false,
+                                                      AudioParameterBoolAttributes().withAutomatable (false)));
 
     // Added in state version 2.
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ID::oversampling, 2 }, "Oversampling",
@@ -79,9 +81,9 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithAnalogCompressorPro
     // Added in state version 4 (ACOMP-11). Off by default, so older sessions keep their saved ratio.
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { ID::ratioTwoToOne, 4 }, "Ratio 2:1", false));
 
-    // Added in state version 5 (ACOMP-16): the continuous Ignore Below cutoff. Off by default.
+    // Added in state version 5 (ACOMP-16): the continuous Ignore Below cutoff. Off by default. Named "Ignore peaks below" since audio-plugins#370.
     layout.add (std::make_unique<AudioParameterFloat> (
-        ParameterID { ID::ignoreBelowHz, 5 }, "Ignore Below", ignoreBelowRange(), ignoreBelowDefaultHz,
+        ParameterID { ID::ignoreBelowHz, 5 }, "Ignore peaks below", ignoreBelowRange(), ignoreBelowDefaultHz,
         AudioParameterFloatAttributes()
             .withStringFromValueFunction ([] (float value, int) { return ignoreBelowText (value); })
             .withValueFromStringFunction ([] (const String& text)
@@ -213,7 +215,6 @@ void SongsmithAnalogCompressorProcessor::prepareToPlay (double sampleRate, int /
     dryRing.clear();
     dryRingPos = 0;
 
-    outputStage2.prepare (sampleRate);
     inputGain.reset (sampleRate, gainSmoothingSeconds);
     bypassMix.reset (sampleRate, bypassFadeSeconds);
     pathFade.reset (sampleRate, pathFadeSeconds);
@@ -270,7 +271,6 @@ void SongsmithAnalogCompressorProcessor::processBlock (juce::AudioBuffer<float>&
         calibrationCapture.push (in, numCh, n);
     }
 
-    outputStage2.beginBlock (isAutoGainOn());
     inputGain.setTargetValue (dbToGain (inputDb->load()));
     outputGain.setTargetValue (dbToGain (outputDb->load()));
     bypassMix.setTargetValue (bypassParam->get() ? 1.0f : 0.0f);
@@ -353,7 +353,6 @@ void SongsmithAnalogCompressorProcessor::processChunk (float* const* ch, int num
     if (latency > 0)
         dryRingPos = (dryRingPos + num) % dryRing.getNumSamples();
 
-    outputStage2.measureInput (ch, numCh, num);   // Auto Gain compares what comes out with what went in, before the Input drive
 
     // Input drive at the base rate (linear, so it commutes with the oversampler).
     if (inputGain.isSmoothing() || inputGain.getTargetValue() != 1.0f)
@@ -387,9 +386,6 @@ void SongsmithAnalogCompressorProcessor::processChunk (float* const* ch, int num
             for (int c = 0; c < numCh; ++c)
                 ch[c][i] *= g;
         }
-
-    // Auto Gain: after the whole chain, measured with the Output control's gain taken out, so the control keeps the last word.
-    outputStage2.processAutoGainOnly (ch, numCh, num, outputGain.getTargetValue());
 
     // Bypass. The engine has run either way (ACOMP-18), so un-bypassing continues from the gain
     // reduction the current audio implies instead of a value frozen when bypass engaged, as in
@@ -516,6 +512,11 @@ void SongsmithAnalogCompressorProcessor::restoreFromValueTree (const juce::Value
             const auto legacy = saved.getChildWithProperty ("id", ID::detectorLowCut);
             value = ignoreBelowFromLegacyIndex (legacy.isValid() ? juce::roundToInt ((float) legacy.getProperty ("value", 0.0f)) : lowCutDefault);
         }
+
+        // State version 8 (audio-plugins#370): Auto Gain was removed. A session saved with it on loads with it off, so no
+        // hidden automatic gain is left; the parameter does nothing either way.
+        if (rp->paramID == ID::autoGain)
+            value = 0.0f;
 
         fresh.appendChild (juce::ValueTree ("PARAM", { { "id", rp->paramID }, { "value", value } }), nullptr);
     }

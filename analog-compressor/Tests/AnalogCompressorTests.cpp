@@ -50,10 +50,10 @@ namespace
 }
 
 //==============================================================================
-// songsmithstudio#16: Auto Gain behind the shared Output panel, with the Output control keeping the last word.
+// audio-plugins#370: Auto Gain (songsmithstudio#16) was removed; the Output knob and Set Levels set the level.
 struct AutoGainTests final : juce::UnitTest
 {
-    AutoGainTests() : juce::UnitTest ("Auto Gain (songsmithstudio#16)", "FET") {}
+    AutoGainTests() : juce::UnitTest ("Auto Gain removed (audio-plugins#370)", "FET") {}
 
     static std::vector<float> programme (int n, double fs)
     {
@@ -102,46 +102,44 @@ struct AutoGainTests final : juce::UnitTest
             p.prepareToPlay (fs, 512);
         };
 
-        beginTest ("Auto Gain is off by default and a session saved before it existed loads with it off");
+        beginTest ("audio-plugins#370: Auto Gain is gone; its parameter stays for old sessions but does nothing and is not automatable");
+        {
+            SongsmithAnalogCompressorProcessor off, on;
+            make (18.0f, 0.0f, false, off);
+            make (18.0f, 0.0f, true, on);
+            const auto a = run (off, in), b = run (on, in);
+            bool same = true;
+            for (size_t i = 0; i < a.size(); ++i)
+                same = same && a[i] == b[i];
+            expect (same, "switching the old Auto Gain parameter on changes nothing: no hidden automatic gain");
+            auto* param = on.apvts.getParameter (ID::autoGain);
+            expect (param != nullptr, "the parameter ID is kept, so sessions and presets still load");
+            expect (! param->isAutomatable(), "and it is no longer offered for automation");
+        }
+
+        beginTest ("audio-plugins#370: a session saved with Auto Gain on loads with it off, and everything else as saved");
         {
             SongsmithAnalogCompressorProcessor p;
-            expect (getParam (p, ID::autoGain) < 0.5f, "off");
-            setParam (p, ID::autoGain, 1.0f);
-            juce::ValueTree old (p.apvts.state.getType());
-            old.appendChild (juce::ValueTree ("PARAM", { { "id", ID::input }, { "value", 6.0f } }), nullptr);
+            juce::ValueTree saved (p.apvts.state.getType());
+            saved.setProperty ("stateVersion", 7, nullptr);
+            saved.appendChild (juce::ValueTree ("PARAM", { { "id", ID::autoGain }, { "value", 1.0f } }), nullptr);
+            saved.appendChild (juce::ValueTree ("PARAM", { { "id", ID::input }, { "value", 6.0f } }), nullptr);
+            saved.appendChild (juce::ValueTree ("PARAM", { { "id", ID::output }, { "value", -3.5f } }), nullptr);
             juce::MemoryBlock block;
-            juce::AudioProcessor::copyXmlToBinary (*old.createXml(), block);
+            juce::AudioProcessor::copyXmlToBinary (*saved.createXml(), block);
             p.setStateInformation (block.getData(), (int) block.getSize());
-            expect (getParam (p, ID::autoGain) < 0.5f, "off in an older session");
+            expect (getParam (p, ID::autoGain) < 0.5f && ! p.isAutoGainOn(), "Auto Gain off");
             expectWithinAbsoluteError (getParam (p, ID::input), 6.0f, 1.0e-3f);
+            expectWithinAbsoluteError (getParam (p, ID::output), -3.5f, 1.0e-3f, "the Output setting is kept");
+            expectEquals (SongsmithAnalogCompressorProcessor::stateVersion, 8);
         }
 
-        beginTest ("Auto Gain brings a hard-driven compressor back to the input loudness, and Output keeps the last word");
+        beginTest ("audio-plugins#370: Output moves the level by exactly its own amount");
         {
-            SongsmithAnalogCompressorProcessor driven, matched, matchedLower;
-            make (18.0f, 0.0f, false, driven);
-            make (18.0f, 0.0f, true, matched);
-            make (18.0f, -4.0f, true, matchedLower);
-            const float inDb = rmsDb (in, tail);
-            const float drivenDb = rmsDb (run (driven, in), tail);
-            const float matchedDb = rmsDb (run (matched, in), tail);
-            const float lowerDb = rmsDb (run (matchedLower, in), tail);
-            expectGreaterThan (std::abs (drivenDb - inDb), 3.0f, "driving the compressor really changes the loudness");
-            expectWithinAbsoluteError (matchedDb, inDb, 1.5f, "Auto Gain brings it back to the input loudness");
-            expectWithinAbsoluteError (lowerDb - matchedDb, -4.0f, 0.5f, "and the Output control still moves it by exactly its own amount on top");
-        }
-
-        beginTest ("Auto Gain: bypass is the dry sound");
-        {
-            SongsmithAnalogCompressorProcessor p;
-            setParam (p, ID::autoGain, 1.0f);
-            setParam (p, ID::bypass, 1.0f);
-            p.prepareToPlay (fs, 512);
-            const auto out = run (p, in);
-            bool dry = true;
-            for (size_t i = (size_t) fs; i < out.size(); ++i)
-                dry = dry && std::abs (out[i] - in[i]) < 1.0e-6f;
-            expect (dry, "bypassed: the dry signal, untouched");
+            SongsmithAnalogCompressorProcessor unity, lower;
+            make (18.0f, 0.0f, false, unity);
+            make (18.0f, -4.0f, false, lower);
+            expectWithinAbsoluteError (rmsDb (run (lower, in), tail) - rmsDb (run (unity, in), tail), -4.0f, 0.5f);
         }
     }
 };
@@ -629,7 +627,7 @@ struct EditorTests final : juce::UnitTest
                 expect (os.getBottom() <= meterBounds.getY(), "Oversampling is in the configuration row, above the meter");
                 expect (os.getBottom() < FET::plateTop, "outside the textured panel");
                 expect (os.getY() >= (int) Songsmith::UI::titleBarHeight, "and below the title bar");
-                expectEquals (os.getRight(), ac->getOutputPanel().getRight(), "right-aligned with the Output panel (and so with the meter column inside it)");
+                expectEquals (os.getRight(), ac->getMeterColumn().getRight(), "right-aligned with the meter column");
                 {
                     const auto mb = ac->getModelButtonsBounds();
                     expectEquals (mb.getY(), os.getY(), "level with the Model buttons");
@@ -637,7 +635,7 @@ struct EditorTests final : juce::UnitTest
                 }
                 expect (! os.getBounds().intersects (meterBounds), "Oversampling does not overlap the meter");
                 expect (! os.getBounds().intersects (ac->getGrOffBounds()), "nor Gain Reduction Off");
-                expect (! os.getBounds().intersects (ac->getIgnoreBelow().getBounds()), "nor Ignore Below");
+                expect (! os.getBounds().intersects (ac->getIgnoreBelow().getBounds()), "nor Ignore peaks below");
                 expect (! os.getBounds().intersects (inputKnob.getBounds()), "nor Input");
                 expect (os.getBottom() <= FET::contentHeight, "Oversampling sits inside the control area, above the footer");
             }
@@ -786,22 +784,28 @@ struct EditorRefinementTests final : juce::UnitTest
             }
         }
 
-        beginTest ("Ignore Below is a horizontal slider directly under the Input knob (ACOMP-16, moved by ACOMP-19)");
+        beginTest ("Ignore peaks below is a horizontal slider in its own row directly under Set Levels (ACOMP-16, moved by audio-plugins#370)");
         {
             auto& ib = ed->getIgnoreBelow();
             auto& inputKnob = ed->getKnob (ID::input);
+            auto& outputKnob = ed->getKnob (ID::output);
+            const auto setLevels = ed->getSetLevelsButton().getBounds();
             const juce::Rectangle<int> slot (ignoreBelowX, ignoreBelowY, ignoreBelowWidth, ignoreBelowHeight);
             expect (ib.isVisible());
             expect (slot.contains (ib.getBounds()), "inside its place");
             expect (juce::Rectangle<int> (0, 0, designWidth, contentHeight).contains (ib.getBounds()), "inside the controls area");
             expectEquals (ib.getX(), inputKnob.getX(), "left-aligned with Input");
-            expect (ib.getWidth() <= inputKnob.getWidth(), "no wider than Input (which now spans the room Input and Output used to share)");
-            expect (ib.getY() >= inputKnob.getBottom(), "below the Input knob");
-            expect (ib.getY() - inputKnob.getBottom() <= 16, "close to the Input knob");
-            expect (! ib.getBounds().intersects (inputKnob.getBounds()), "not overlapping Input");
-            expect (! ib.getBounds().intersects (ed->getOutputPanel().getBounds()), "nor the Output panel");
+            expectEquals (ib.getRight(), outputKnob.getRight(), "as wide as Input and Output together");
+            expect (ib.getY() >= setLevels.getBottom() && ib.getY() - setLevels.getBottom() <= 8, "directly below Set Levels, in a row of its own");
+            expect (ib.getX() == setLevels.getX() && ib.getRight() == setLevels.getRight(), "aligned with Set Levels");
+            expect (! ib.getBounds().intersects (inputKnob.getBounds()) && ! ib.getBounds().intersects (outputKnob.getBounds()), "not overlapping the knobs");
+            expect (! ib.getBounds().intersects (ed->getMeterColumn().getBounds()), "nor the meter column");
+            expect (ib.getBottom() <= FET::contentHeight - 12, "clear of the faceplate's lower edge");
             expect (ib.slider.getSliderStyle() == juce::Slider::LinearHorizontal, "a horizontal slider, not a rotary");
-            expectEquals (ib.slider.getTitle(), juce::String ("Ignore Below"));
+            expectEquals (ib.slider.getTitle(), juce::String ("Ignore peaks below"));
+            for (auto* prm : ed->getAudioProcessor()->getParameters())
+                if (auto* withId = dynamic_cast<juce::AudioProcessorParameterWithID*> (prm); withId != nullptr && withId->paramID == ID::ignoreBelowHz)
+                    expectEquals (withId->getName (100), juce::String ("Ignore peaks below"), "the host shows the same name");
 
             // Layout: row one is the name (left) and the readout (right); row two the track; row three the end labels.
             expect (ib.getLabelBounds().getRight() <= ib.readout.getX(), "the name is left of the readout");
