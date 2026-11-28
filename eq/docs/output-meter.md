@@ -21,6 +21,17 @@ A red **CLIP** label appears when any sample of either channel reaches or passes
 - **Do you need to do anything?** Not always. A level over 0 dBFS can distort when it is rendered or sent to the next stage, but a later plugin may have headroom. If CLIP lights and you are not sure the next stage has room, lower Output or the boosts.
 - Opening a session, or moving the plugin to a track with a different channel layout, starts with no warning.
 
+## The Output panel: Output Trim above Auto Gain
+
+Since songsmithstudio#24, the **Output Trim** knob (with its value and name) sits directly above the **Auto Gain** button in the Output panel at the right of the graph, on the same centre line, instead of beside it. The panel is narrower, so the graph is a little wider, and the meter is a little shorter to make room. It keeps every scale number that fits, and always the 0 mark. Output Trim and Auto Gain work exactly as before; the sound, settings, presets and automation are unchanged. Tested by "Meter sits right of the graph, full height, at the minimum, default and largest sizes" in `EQTests`.
+
+| Before | After |
+|---|---|
+| ![Before: Auto Gain beside Output Trim](images/eq-24/before.png) | ![After: Output Trim above Auto Gain](images/eq-24/after.png) |
+| ![Before, smallest size](images/eq-24/before-minimum-size.png) | ![After, smallest size](images/eq-24/after-minimum-size.png) |
+
+Real screenshots at 200 %, rendered by the test executable.
+
 This changes only the display. The sound, parameters and saved sessions are unchanged. Not yet verified in a DAW.
 
 ![Mono track: one bar](images/eq-42/meter-mono.png)

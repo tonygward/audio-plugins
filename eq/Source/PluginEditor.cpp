@@ -153,6 +153,7 @@ SongsmithEQAudioProcessorEditor::SongsmithEQAudioProcessorEditor (SongsmithEQAud
     outputSlider.setColour (juce::Slider::rotarySliderFillColourId, EQColours::totalCurve);
     outputSlider.updateText();
     outputPanel.setAutoGainExplanation ("For an equaliser, it compares the loudness going in with the loudness coming out over two seconds, and corrects by up to 12 dB either way, so a boost is not judged better just because it is louder.");
+    outputPanel.setStacked (true);   // songsmithstudio#24: Output Trim directly above Auto Gain, with a shorter meter
     content.addAndMakeVisible (outputPanel);
 
     bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
@@ -550,7 +551,7 @@ void SongsmithEQAudioProcessorEditor::layoutContent()
         // songsmithstudio#17: the display-range selector sits directly above the dB scale (the right end of the graph), as its Graph Range.
         {
             const int w = comboWidth (rangeBox);
-            rangeBox.setBounds (area.getRight() - margin - w - Songsmith::UI::OutputPanel::widthFor (false) - 6, row.getY(), w, row.getHeight());
+            rangeBox.setBounds (area.getRight() - margin - w - Songsmith::UI::OutputPanel::stackedWidthFor (false) - 6, row.getY(), w, row.getHeight());
             row.setRight (juce::jmin (row.getRight(), rangeBox.getX() - gap));
         }
         hintLabel.setVisible (row.getWidth() >= hintWidth);
@@ -559,7 +560,7 @@ void SongsmithEQAudioProcessorEditor::layoutContent()
 
     // The graph, with the Output panel in a full-height column on its right (songsmithstudio#16).
     auto graph = area.reduced (margin, 0).withTrimmedBottom (margin);
-    outputPanel.setBounds (graph.removeFromRight (Songsmith::UI::OutputPanel::widthFor (false)));
+    outputPanel.setBounds (graph.removeFromRight (Songsmith::UI::OutputPanel::stackedWidthFor (false)));
     graph.removeFromRight (6);
     display.setBounds (graph);
 }

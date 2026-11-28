@@ -116,6 +116,35 @@ namespace Songsmith::UI
         }
 
         // The area of all the bars together.
+        // The dB marks whose numbers are drawn at the current size: 0 always, then each other mark that
+        // does not overlap one already drawn (songsmithstudio#24).
+        juce::Array<float> getShownScaleMarks() const
+        {
+            const auto r = getBarArea();
+            return shownMarks ([r] (float db) { return r.getBottom() - r.getHeight() * dbToProportion (db); });
+        }
+
+        template <typename ToY>
+        static juce::Array<float> shownMarks (ToY&& toY)
+        {
+            juce::Array<float> shown;
+            juce::Array<juce::Range<float>> taken;
+            auto tryAdd = [&] (float db)
+            {
+                const auto span = juce::Range<float>::withStartAndLength (toY (db) - 7.0f, 14.0f);
+                for (auto t : taken)
+                    if (t.intersects (span))
+                        return;
+                taken.add (span);
+                shown.add (db);
+            };
+            tryAdd (0.0f);
+            for (auto db : scaleMarks)
+                if (db != 0.0f)
+                    tryAdd (db);
+            return shown;
+        }
+
         juce::Rectangle<float> getBarArea() const
         {
             const float top = getPeakBox().getBottom() + peakGap + namesHeight;
@@ -218,23 +247,23 @@ namespace Songsmith::UI
                 }
             }
 
-            // Scale: ticks and labels to the right of the bars. Labels that would overlap are dropped.
+            // Scale: ticks and labels to the right of the bars. Labels that would overlap are dropped,
+            // but never 0 (songsmithstudio#24: a short meter keeps its full-scale reference).
             g.setFont (font);
             const float labelX = r.getRight() + 4.0f, labelW = (float) getWidth() - labelX;
-            float lastBottom = -1000.0f;
+            const auto shown = shownMarks (toY);
             for (auto db : scaleMarks)
             {
                 const float ty = toY (db);
                 g.setColour (db == 0.0f ? zeroLineColour.withMultipliedAlpha (2.0f) : gridMajorColour);
                 g.fillRect (juce::Rectangle<float> (r.getRight(), ty - 0.5f / s, 3.0f, juce::jmax (1.0f / s, 1.0f)));
 
-                const auto box = juce::Rectangle<float> (labelX, ty - 7.0f, labelW, 14.0f);
-                if (box.getY() >= lastBottom)
+                if (shown.contains (db))
                 {
                     g.setColour (db == 0.0f ? Colours::text : Colours::textDim);
-                    g.drawText (db > 0.0f ? "+" + juce::String ((int) db) : juce::String ((int) db), box,
+                    g.drawText (db > 0.0f ? "+" + juce::String ((int) db) : juce::String ((int) db),
+                                juce::Rectangle<float> (labelX, ty - 7.0f, labelW, 14.0f),
                                 juce::Justification::centredLeft, false);
-                    lastBottom = box.getBottom();
                 }
             }
 
