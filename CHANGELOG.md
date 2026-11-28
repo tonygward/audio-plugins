@@ -3,7 +3,7 @@
 Every Songsmith plugin, installer and release shares one version number, kept in the `VERSION` file. Each version has one release on the [Releases page](https://github.com/tonygward/audio-plugins/releases), tagged `vX.Y.Z`. Releases from before one shared version keep the tags they had (`v0.2.0` to `v0.4.0`, `compressor-v0.1.0`, `maximizer-v0.1.0`, `studio-v1.0.0`), and the plugin changelogs ([Songsmith EQ](eq/CHANGELOG.md), [Songsmith Maximiser](maximiser/CHANGELOG.md)) hold their earlier entries. Versions 1.1.0 to 1.3.8 came first: the suite was then renumbered to 0.5.0, which is why the numbers below 0.5.0 are higher.
 
 
-## Unreleased
+## 0.5.87
 
 - **Songsmith Analog Compressor: Input and Output side by side again, and no Auto Gain.** As on the classic hardware, Output is a full-size knob next to Input instead of a small Output Trim at the right. Under them are **Set Levels** and then **Ignore peaks below** (it was called Ignore Below), each on its own row. The **Auto Gain** button has gone, because Set Levels already sets Input and Output for you. If you switched Auto Gain on in a project, it now opens with Auto Gain off, so its level may be different: press Set Levels or turn Output to match. Everything else sounds and loads as before.
 
