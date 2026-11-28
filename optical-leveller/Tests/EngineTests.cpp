@@ -56,11 +56,13 @@ namespace
     }
 
     // Reduction from a burst of `burstSeconds` at `levelDb`, then silence: how long, in ms, until `fraction` of it has gone.
-    float releaseMs (double fs, float burstSeconds, float levelDb, float fraction, float peakReduction = 50.0f)
+    float releaseMs (double fs, float burstSeconds, float levelDb, float fraction, float peakReduction = 50.0f, Model model = Model::silver)
     {
         Engine e;
         e.prepare (fs);
-        e.setParams (base (peakReduction));
+        auto p = base (peakReduction);
+        p.model = model;
+        e.setParams (p);
         runConstant (e, levelDb, burstSeconds, fs);
         const float start = e.getGainReductionDb();
         std::vector<float> gr { start };
@@ -164,6 +166,69 @@ public:
             const float t63 = timeToFraction (gr, rate, 0.632f);
             logMessage ("MEASURED attack to 63 %: " + juce::String (t63, 1) + " ms at " + juce::String (rate) + " Hz");
             expect (t63 > 6.0f && t63 < 16.0f, "reaches 63 % in " + juce::String (t63) + " ms at " + juce::String (rate) + " Hz");
+        }
+
+        beginTest ("Models (songsmithstudio#22): Silver is the engine as it was, Grey acts more slowly, Solid State in about 1.5 ms, all release alike");
+        {
+            expect (Params().model == Model::silver, "Silver is the default");
+            for (double rate : { 44100.0, 48000.0, 96000.0 })
+            {
+                auto attackMs = [&] (Model m)
+                {
+                    Engine e;
+                    e.prepare (rate);
+                    auto p = base (50.0f);
+                    p.model = m;
+                    e.setParams (p);
+                    std::vector<float> gr { 0.0f };
+                    runConstant (e, -6.0f, 0.5, rate, &gr);
+                    return timeToFraction (gr, rate, 0.632f);
+                };
+                const float silver = attackMs (Model::silver), grey = attackMs (Model::grey), solid = attackMs (Model::solidState);
+                logMessage ("MEASURED attack to 63 % at " + juce::String (rate) + " Hz: Silver " + juce::String (silver, 2) + " ms, Grey "
+                            + juce::String (grey, 2) + " ms, Solid State " + juce::String (solid, 2) + " ms");
+                expect (silver > 6.0f && silver < 16.0f, "Silver about 10 ms (the LA-2A's published attack): " + juce::String (silver));
+                expect (grey > silver * 1.3f && grey < 22.0f, "Grey a little slower (a Songsmith choice, about 15 ms): " + juce::String (grey));
+                expect (solid > 0.5f && solid <= 2.0f, "Solid State about 1.5 ms (the LA-3A's published 1.5 ms or less): " + juce::String (solid));
+
+                for (auto m : { Model::grey, Model::solidState })
+                {
+                    const float half = releaseMs (rate, 0.3f, -12.0f, 0.5f, 50.0f, m);
+                    expect (half > 40.0f && half < 90.0f, "the same two-stage release, half in about 60 ms: " + juce::String (half));
+                }
+            }
+
+            // Silver is bit-identical to the engine before models existed: its voicing is the original constants.
+            const auto v = voicingFor (Model::silver);
+            expect (v.cellAttackSeconds == cellAttackSeconds && v.detectorSeconds == detectorSeconds
+                    && v.compressKneeDb == compressKneeDb && v.limitKneeDb == limitKneeDb, "Silver uses the original timing and knees");
+            for (float level : { -40.0f, -26.0f, -22.0f, -18.0f, -6.0f })
+                expect (staticReductionDb (level, 50.0f, false) == staticReductionDb (level, 50.0f, false, Model::silver), "and the original curve");
+
+            // The knees: Grey starts more softly, Solid State more firmly; well above the threshold they agree.
+            const float at = thresholdDb (50.0f);
+            expect (staticReductionDb (at - 6.0f, 50.0f, false, Model::grey) > staticReductionDb (at - 6.0f, 50.0f, false, Model::silver),
+                    "Grey's softer knee starts reducing earlier");
+            expect (staticReductionDb (at - 4.0f, 50.0f, false, Model::solidState) < staticReductionDb (at - 4.0f, 50.0f, false, Model::silver),
+                    "Solid State's firmer knee waits a little longer");
+            for (auto m : { Model::grey, Model::solidState })
+                expectWithinAbsoluteError (staticReductionDb (at + 20.0f, 50.0f, false, m), staticReductionDb (at + 20.0f, 50.0f, false), 1.0e-4f,
+                                           "the same ratio well above the threshold");
+
+            // Changing model while running: no allocation, no jump to silence, finite output.
+            Engine e;
+            e.prepare (fs);
+            e.setParams (base (60.0f));
+            runConstant (e, -10.0f, 0.3, fs);
+            auto p = base (60.0f);
+            p.model = Model::solidState;
+            e.setParams (p);
+            std::vector<float> gr { e.getGainReductionDb() };
+            runConstant (e, -10.0f, 0.3, fs, &gr);
+            bool finite = true;
+            for (float g : gr)
+                finite = finite && std::isfinite (g) && g >= 0.0f && g < 60.0f;
+            expect (finite, "switching model while running stays finite");
         }
 
         beginTest ("Release after a short signal: half is gone in about 60 ms, the rest follows more slowly");

@@ -18,11 +18,17 @@
 // No latency, no look-ahead. process() does not allocate, lock or log; prepare() and reset() are for the message thread.
 namespace SongsmithOptical
 {
+    // songsmithstudio#22: three models. Silver is the engine as it always was (every earlier session sounds the same);
+    // Grey and Solid State change only the timing of the cell and the knee. See docs/engine.md "Models".
+    enum class Model { silver = 0, grey = 1, solidState = 2 };
+    inline constexpr int numModels = 3;
+
     struct Params
     {
         float peakReduction = 40.0f;   // 0 to 100: how much of the signal drives the optical cell
         float gainDb        = 0.0f;    // 0 to 40: the make-up Gain after the cell
         bool  limit         = false;   // false = Compress (gentle), true = Limit (firm)
+        Model model         = Model::silver;
     };
 
     inline constexpr float minPeakReduction = 0.0f, maxPeakReduction = 100.0f;
@@ -51,6 +57,27 @@ namespace SongsmithOptical
     // taken into account (see docs/engine.md).
     inline constexpr float quickReleaseSeconds = 0.069f;
 
+    // --- Models (songsmithstudio#22) ---------------------------------------------------------------------------------
+    // Silver: the LA-2A timing above, unchanged. Solid State: inspired by the LA-3A, whose published attack is 1.5 ms or
+    // less, with the same two-stage release (60 ms to half, then 0.5 to 5 s). Grey: inspired by the earlier grey-faced
+    // LA-2A, described as a little slower than the Silver; no figures are published, so its slower attack and softer
+    // Compress knee are Songsmith design choices.
+    struct Voicing
+    {
+        float cellAttackSeconds, detectorSeconds, compressKneeDb, limitKneeDb;
+    };
+
+    inline Voicing voicingFor (Model m) noexcept
+    {
+        switch (m)
+        {
+            case Model::grey:       return { 0.0135f, 0.0025f, 14.0f, limitKneeDb + 2.0f };   // about 15 ms to 63 %, a smoother knee
+            case Model::solidState: return { 0.0011f, 0.0004f, compressKneeDb - 4.0f, limitKneeDb };   // about 1.5 ms to 63 %, a firmer knee
+            case Model::silver:
+            default:                return { cellAttackSeconds, detectorSeconds, compressKneeDb, limitKneeDb };
+        }
+    }
+
     // The signal level (RMS dBFS) at which Peak Reduction starts to reduce the gain. Lower numbers start sooner.
     inline float thresholdDb (float peakReduction) noexcept
     {
@@ -59,9 +86,10 @@ namespace SongsmithOptical
 
     // The steady gain reduction in dB (zero or positive) for a steady level, before the optical cell's timing.
     // A quadratic soft knee centred on the threshold.
-    inline float staticReductionDb (float levelDb, float peakReduction, bool limit) noexcept
+    inline float staticReductionDb (float levelDb, float peakReduction, bool limit, Model model = Model::silver) noexcept
     {
-        const float ratio = limit ? limitRatio : compressRatio, knee = limit ? limitKneeDb : compressKneeDb;
+        const auto v = voicingFor (model);
+        const float ratio = limit ? limitRatio : compressRatio, knee = limit ? v.limitKneeDb : v.compressKneeDb;
         const float over = levelDb - thresholdDb (peakReduction);
         const float slope = 1.0f - 1.0f / ratio;
         if (over <= -0.5f * knee)
@@ -80,8 +108,7 @@ namespace SongsmithOptical
         void prepare (double newSampleRate)
         {
             sampleRate = newSampleRate > 0.0 ? newSampleRate : 44100.0;
-            detectorCoef = coefficient (detectorSeconds);
-            attackCoef = coefficient (cellAttackSeconds);
+            voiceCoefficients();
             quickCoef = coefficient (quickReleaseSeconds);
             controlStep = juce::jmax (1, juce::roundToInt (sampleRate / 3000.0));   // the slow quantities update about 3000 times a second
             gain.reset (sampleRate, 0.02);
@@ -101,7 +128,10 @@ namespace SongsmithOptical
 
         void setParams (const Params& p) noexcept
         {
+            const bool newModel = p.model != params.model;
             params = p;
+            if (newModel)
+                voiceCoefficients();   // only a few exp() calls: no allocation, safe on the audio thread
             params.peakReduction = juce::jlimit (minPeakReduction, maxPeakReduction, p.peakReduction);
             params.gainDb = juce::jlimit (minGainDb, maxGainDb, p.gainDb);
             gain.setTargetValue (juce::Decibels::decibelsToGain (params.gainDb));
@@ -132,7 +162,7 @@ namespace SongsmithOptical
 
                 // Both parts of the cell darken at the same quick rate, and let go each at their own.
                 const float level = power > 0.0f ? 10.0f * std::log10 (power) : -120.0f;
-                const float target = staticReductionDb (level, params.peakReduction, params.limit);
+                const float target = staticReductionDb (level, params.peakReduction, params.limit, params.model);
                 quick += (target * fastShare - quick) * (target * fastShare > quick ? attackCoef : quickCoef);
                 slow  += (target * (1.0f - fastShare) - slow) * (target * (1.0f - fastShare) > slow ? attackCoef : slowCoef);
                 if (quick < 1.0e-9f) quick = 0.0f;
@@ -162,6 +192,13 @@ namespace SongsmithOptical
         float getMemory() const noexcept { return juce::jlimit (0.0f, 1.0f, memoryDb / memoryFullDb); }
 
     private:
+        void voiceCoefficients() noexcept
+        {
+            const auto v = voicingFor (params.model);
+            detectorCoef = coefficient (v.detectorSeconds);
+            attackCoef = coefficient (v.cellAttackSeconds);
+        }
+
         float coefficient (float seconds) const noexcept
         {
             return 1.0f - std::exp (-1.0f / (float) (sampleRate * (double) seconds));

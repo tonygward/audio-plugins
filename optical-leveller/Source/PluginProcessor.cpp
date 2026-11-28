@@ -19,8 +19,9 @@ SongsmithOpticalLevellerProcessor::SongsmithOpticalLevellerProcessor()
     gainRaw          = apvts.getRawParameterValue (Opt::gainId);
     modeRaw          = apvts.getRawParameterValue (Opt::modeId);
     oversamplingRaw  = apvts.getRawParameterValue (Opt::oversamplingId);
+    modelRaw         = apvts.getRawParameterValue (Opt::modelId);
     bypassParam      = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter (Opt::bypassId));
-    jassert (peakReductionRaw && gainRaw && modeRaw && oversamplingRaw && bypassParam);
+    jassert (peakReductionRaw && gainRaw && modeRaw && oversamplingRaw && modelRaw && bypassParam);
 
     outputTrimRaw = apvts.getRawParameterValue (Opt::outputTrimId);
     autoGainRaw   = apvts.getRawParameterValue (Opt::autoGainId);
@@ -54,6 +55,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithOpticalLevellerProc
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { Opt::autoGainId, 3 }, "Auto Gain", false));
 
+    // Added in version 4 (songsmithstudio#22). Silver by default, the engine every earlier session used.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { Opt::modelId, 4 }, "Model", Opt::modelNames(), Opt::defaultModel));
+
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { Opt::bypassId, 1 }, "Bypass", false));
 
@@ -66,6 +71,8 @@ SongsmithOptical::Params SongsmithOpticalLevellerProcessor::getEngineParams() co
     p.peakReduction = peakReductionRaw->load (std::memory_order_relaxed);
     p.gainDb        = gainRaw->load (std::memory_order_relaxed);
     p.limit         = modeRaw->load (std::memory_order_relaxed) >= 0.5f;
+    p.model         = (SongsmithOptical::Model) juce::jlimit (0, SongsmithOptical::numModels - 1,
+                                                              juce::roundToInt (modelRaw->load (std::memory_order_relaxed)));
     return p;
 }
 
