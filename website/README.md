@@ -21,7 +21,7 @@ It is separate from the invite-only beta portal ([WEB-01](../shared/prompts/WEB-
   |---|---|
   | `images/eq.png` | `eq/docs/images/songsmith-eq-frequency-guide-example.png` |
   | `images/compressor.png` | `compressor/docs/images/comp-01/compressor.png` |
-  | `images/analog-compressor.png` | `analog-compressor/docs/images/editor-ignore-below-slider.png` |
+  | `images/analog-compressor.png` | `analog-compressor/docs/images/acomp-370-after.png` |
   | `images/maximiser.png` | `docs/screenshots/sui-12-footer-maximiser-after.png` |
 
   Replace them when an editor changes, so the page never shows an old interface.
