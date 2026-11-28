@@ -10,11 +10,13 @@ namespace Max
     // so every size looks the same. The window keeps the design aspect ratio.
     namespace EditorLayout
     {
-        // MAX-09: the Integrated LUFS readout sits in its own column to the right of the Release dial
-        // (never below it). SUI-23: the Gain Reduction and Output meters have their own column at the far right,
-        // laid out as in the Songsmith Compressor (16 margin, 48 Output meter, 14 gap, 88 Gain Reduction, 12 before it).
-        constexpr int controlsWidth = 570, loudnessWidth = 140, meterColumnWidth = 12 + 88 + 14 + 48 + 16;
-        constexpr int designWidth = controlsWidth + loudnessWidth + meterColumnWidth, contentHeight = 420;   // the controls sit in the top 420
+        // SUI-23: the Gain Reduction and Output meters have their own column at the far right, laid out as in the
+        // Songsmith Compressor (16 margin, 48 Output meter, 14 gap, 88 Gain Reduction, 12 before it). audio-plugins#379:
+        // the Integrated LUFS reading moved from its own column into the centre, between Threshold and Output Ceiling,
+        // so the controls take the whole width left of the meters (the window keeps its size).
+        constexpr int controlsWidth = 710, meterColumnWidth = 12 + 88 + 14 + 48 + 16;
+        constexpr int designWidth = controlsWidth + meterColumnWidth, contentHeight = 420;   // the controls sit in the top 420
+        constexpr int optionsRowHeight = 34;   // audio-plugins#379: the flat Dither | Oversampling row under the title bar, as the EQ's
         constexpr int footerHeight = 28;                      // the latency and Processing Load strip below them
         constexpr int designHeight = contentHeight + footerHeight;
         constexpr int defaultWidth = designWidth;
