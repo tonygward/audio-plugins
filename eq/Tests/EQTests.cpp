@@ -4637,15 +4637,34 @@ public:
                 expect (box.getX() >= graph.getRight(), context + ": Output panel right of the graph");
                 expect (! box.intersects (graph), context + ": no overlap with the graph");
                 expectEquals (box.getBottom(), graph.getBottom(), context + ": same bottom as the graph");
-                expectEquals (box.getWidth(), Songsmith::UI::OutputPanel::widthFor (false));
+                expectEquals (box.getWidth(), Songsmith::UI::OutputPanel::stackedWidthFor (false));
                 expect (ed->getContent().getLocalBounds().contains (box), context + ": inside the editor");
                 expect (panel.getLocalBounds().contains (panel.getMetersBounds()), context + ": meters inside the panel");
                 expect (panel.getMetersBounds().getRight() == panel.getLocalBounds().getRight() - Songsmith::UI::OutputPanel::padding,
                         context + ": meters at the panel's right edge");
                 expect (panel.getTrimBounds().getY() >= panel.getMetersBounds().getBottom(), context + ": Output Trim under the meters");
-                expect (panel.getAutoGainBounds().getX() >= panel.getTrimBounds().getRight() - 8
-                        && panel.getAutoGainBounds().getRight() <= panel.getLocalBounds().getRight(), context + ": Auto Gain beside Output Trim");
-                expect (! panel.getTrimBounds().intersects (panel.getAutoGainBounds()), context + ": Output Trim and Auto Gain do not overlap");
+                // songsmithstudio#24: the Output Trim knob, its value and its name sit directly above Auto Gain, centres aligned.
+                expect (panel.isStacked(), context + ": the EQ stacks Output Trim above Auto Gain");
+                const auto trimBox = panel.getTrimBounds(), knob = panel.getTrim().getBounds(), trimLabel = panel.getTrimName().getBounds();
+                const auto autoGain = panel.getAutoGainBounds();
+                expect (trimBox.getBottom() <= autoGain.getY(), context + ": Output Trim above Auto Gain, not beside it");
+                expect (autoGain.getY() - trimBox.getBottom() <= Songsmith::UI::OutputPanel::rowGap, context + ": Output Trim directly above Auto Gain");
+                expect (std::abs (knob.getCentreX() - autoGain.getCentreX()) <= 1, context + ": knob and Auto Gain share a centre line");
+                expect (std::abs (trimLabel.getCentreX() - autoGain.getCentreX()) <= 1, context + ": the Output Trim name is centred over Auto Gain");
+                expect (knob.getBottom() <= trimLabel.getY(), context + ": the value and knob above the name");
+                expect (! trimBox.intersects (autoGain) && ! trimBox.intersects (panel.getMetersBounds())
+                        && ! autoGain.intersects (panel.getMetersBounds()), context + ": no overlaps in the panel");
+                expect (panel.getLocalBounds().reduced (Songsmith::UI::OutputPanel::padding, 0).contains (trimBox)
+                        && panel.getLocalBounds().reduced (Songsmith::UI::OutputPanel::padding, 0).contains (autoGain),
+                        context + ": Output Trim and Auto Gain inside the panel");
+                expect (autoGain.getWidth() == Songsmith::UI::OutputPanel::autoGainWidth, context + ": Auto Gain keeps its full width");
+                expect (knob.getHeight() >= Songsmith::UI::OutputPanel::trimSize, context + ": the knob keeps its size");
+                expect (panel.getMetersBounds().getHeight() >= 160, context + ": the shorter meter is still tall enough to read");
+                {
+                    const auto marks = ed->getOutputMeter().getShownScaleMarks();
+                    expect (marks.contains (0.0f), context + ": the shorter meter still labels 0 dB");
+                    expect (marks.size() >= 4, context + ": the shorter meter keeps at least four scale numbers (" + juce::String (marks.size()) + ")");
+                }
                 expectEquals (ed->getOutputMeter().getWidth(), OutputMeterDisplay::preferredWidth);
                 (void) meter;
                 WordingAndFontTests::checkLayout (*this, *ed, context);

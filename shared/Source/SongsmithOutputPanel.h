@@ -12,7 +12,9 @@
 //
 // The panel owns the controls and the meters; the plugin attaches its own parameters to getTrim() and
 // getAutoGain() (a SliderAttachment and a ButtonAttachment), so existing parameter IDs and sessions are
-// untouched. A plugin with no Auto Gain yet calls setAutoGainAvailable (false) and the button is shown
+// untouched. songsmithstudio#24: a plugin can call setStacked (true) to put the Output Trim knob directly
+// above Auto Gain instead of beside it (a narrower panel, stackedWidthFor, with a shorter meter); the
+// Songsmith EQ does. A plugin with no Auto Gain yet calls setAutoGainAvailable (false) and the button is shown
 // switched off with a tooltip saying so, never hidden, so the layout is the same suite-wide.
 namespace Songsmith::UI
 {
@@ -38,6 +40,21 @@ namespace Songsmith::UI
         {
             return innerWidthFor (withGainReduction) + 2 * padding;
         }
+
+        // songsmithstudio#24: the stacked panel, with Output Trim above Auto Gain, is only as wide as the
+        // widest of the meters, the knob and its value, and the Auto Gain button.
+        static constexpr int stackedInnerWidthFor (bool withGainReduction) noexcept
+        {
+            return juce::jmax (MeterColumn::widthFor (withGainReduction), juce::jmax (trimSize + 16, autoGainWidth));
+        }
+
+        static constexpr int stackedWidthFor (bool withGainReduction) noexcept
+        {
+            return stackedInnerWidthFor (withGainReduction) + 2 * padding;
+        }
+
+        // The height the stacked controls take under the meters: knob, value and name, then Auto Gain.
+        static constexpr int stackedControlsHeight = trimRowHeight + rowGap + autoGainHeight;
 
         // Where to put the panel: the right edge, from top to bottom.
         static juce::Rectangle<int> boundsFor (int designWidth, int top, int bottom, bool withGainReduction) noexcept
@@ -85,6 +102,18 @@ namespace Songsmith::UI
         juce::Label& getTrimName() noexcept { return trimName; }
         juce::TextButton& getAutoGain() noexcept { return autoGain; }
 
+        // songsmithstudio#24: Output Trim directly above Auto Gain (true) or Auto Gain beside it (false, the default).
+        void setStacked (bool shouldStack)
+        {
+            if (stacked != shouldStack)
+            {
+                stacked = shouldStack;
+                resized();
+            }
+        }
+
+        bool isStacked() const noexcept { return stacked; }
+
         // Auto Gain is off and cannot be switched on until the plugin has the processing for it.
         void setAutoGainAvailable (bool available)
         {
@@ -126,6 +155,24 @@ namespace Songsmith::UI
             area.removeFromTop (headerHeight);
             area.removeFromBottom (padding);
 
+            if (stacked)
+            {
+                // songsmithstudio#24: Auto Gain at the bottom, the Output Trim knob, its value and its name directly
+                // above it on the same centre line; the meter takes what is left, so it is shorter than beside.
+                const int centreX = area.getCentreX();
+                auto button = area.removeFromBottom (autoGainHeight);
+                autoGain.setBounds (juce::Rectangle<int> (juce::jmin (area.getWidth(), autoGainWidth), autoGainHeight)
+                                        .withCentre ({ centreX, button.getCentreY() }));
+                area.removeFromBottom (rowGap);
+                auto knobArea = area.removeFromBottom (trimRowHeight);
+                knobArea = knobArea.withSizeKeepingCentre (trimSize + 16, trimRowHeight);
+                trimName.setBounds (knobArea.removeFromBottom (18));
+                trim.setBounds (knobArea);
+                area.removeFromBottom (rowGap);
+                meters.setBounds (area.withTrimmedLeft (area.getWidth() - MeterColumn::widthFor (meters.hasReduction())));
+                return;
+            }
+
             auto lower = area.removeFromBottom (trimRowHeight);
             area.removeFromBottom (rowGap);
             meters.setBounds (area.withTrimmedLeft (area.getWidth() - MeterColumn::widthFor (meters.hasReduction())));
@@ -156,6 +203,7 @@ namespace Songsmith::UI
         juce::Label trimName;
         juce::TextButton autoGain;
         bool autoGainAvailable = true;
+        bool stacked = false;
         juce::String autoGainExplanation;
     };
 }
