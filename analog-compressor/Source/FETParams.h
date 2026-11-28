@@ -202,14 +202,12 @@ namespace FET
     inline constexpr int modelLabelX = configMargin, modelLabelWidth = 52;
     inline constexpr int modelButtonsX = modelLabelX + modelLabelWidth + 4, modelButtonGap = 4, modelButtonPadding = 28;   // songsmithstudio#12: each button is as wide as its word plus this
 
-    // ACOMP-19: the Ignore Below slider (the detector low cut, ACOMP-07/12/16) sits directly under the Input knob,
-    // left-aligned with it and as wide as it.
-    inline constexpr int ignoreBelowX = 24, ignoreBelowY = 290 + faceShift, ignoreBelowWidth = 170, ignoreBelowHeight = 50;
-
-    // ACOMP-09 / ACOMP-21: the small Set Levels button sits directly under the Output knob, beside Input. Its steps
+    // audio-plugins#370: under the Input and Output knobs, two rows as wide as both knobs: Set Levels, then the
+    // Ignore peaks below slider (the detector low cut, ACOMP-07/12/16) directly beneath it. Set Levels' steps
     // (listening, proposal, Apply, Cancel) are in a temporary panel above the button, so nothing on the faceplate moves.
-    inline constexpr int setLevelsX = 200, setLevelsY = 290 + faceShift, setLevelsWidth = 170, setLevelsHeight = 30;
-    inline constexpr int levelsPanelWidth = 300, levelsPanelHeight = 160, levelsPanelGap = 6;
+    inline constexpr int setLevelsX = 24, setLevelsY = 290 + faceShift, setLevelsWidth = 346, setLevelsHeight = 28;
+    inline constexpr int ignoreBelowX = setLevelsX, ignoreBelowY = setLevelsY + setLevelsHeight + 6, ignoreBelowWidth = setLevelsWidth, ignoreBelowHeight = 50;
+    inline constexpr int levelsPanelWidth = setLevelsWidth, levelsPanelHeight = 160, levelsPanelGap = 6;   // audio-plugins#370: as wide as its button
 
     // ACOMP-21 (replaces ACOMP-19's lower-right place): Oversampling is on the right of the secondary row.
     // songsmithstudio#15: the width follows the text (see Songsmith::UI::Dropdown::widthFor), right-aligned with the meter column.
