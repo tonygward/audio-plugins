@@ -27,6 +27,12 @@ namespace Opt
     inline juce::StringArray modelNames() { return { "Silver", "Grey", "Solid State" }; }
     constexpr int defaultModel = 0;
 
+    // --- Added in version 5 (audio-plugins#386): Dither, the suite's final-stage TPDF dither (the Maximiser's). Off by default,
+    // so a session saved before sounds exactly as it did. Presets never change it.
+    inline constexpr const char* ditherId = "dither";   // 0 = Off, 1 = 16-bit, 2 = 24-bit
+    inline juce::StringArray ditherNames() { return { "Off", "16-bit", "24-bit" }; }
+    constexpr int defaultDither = 0;
+
     // --- Defaults: a gentle, useful starting point that leaves the level where it was --------------------
     constexpr float defaultPeakReduction = 40.0f, defaultGainDb = 1.0f;
     constexpr int defaultMode = 0;   // Compress

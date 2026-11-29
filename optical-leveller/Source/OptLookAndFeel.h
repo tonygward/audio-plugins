@@ -44,6 +44,45 @@ namespace Opt::UI
         LookAndFeel() : LookAndFeelBase (Colours::accent)
         {
             setColour (juce::Label::textColourId, Colours::text);
+            // audio-plugins#386: the pointer is dark ink on the metal caps, so the position reads clearly.
+            setColour (juce::Slider::rotarySliderFillColourId, Colours::plateInk);
+        }
+
+        // audio-plugins#386: the knob caps are spun metal in the faceplate's grey: lit from the top left, fine concentric
+        // machining rings, a bevelled rim. Every model shares the faceplate, so every model shares the caps.
+        void drawKnobCap (juce::Graphics& g, juce::Rectangle<float> cap, juce::Slider& s) override
+        {
+            const auto c = cap.getCentre();
+            const float r = cap.getWidth() * 0.5f;
+            const float alpha = s.isEnabled() ? 1.0f : 0.6f;
+
+            // A soft drop shadow, then the rim (a darker bevel), then the face.
+            g.setColour (juce::Colours::black.withAlpha (0.35f * alpha));
+            g.fillEllipse (cap.translated (1.0f, 1.5f));
+            g.setGradientFill (juce::ColourGradient (Colours::plateTop.brighter (0.35f), c.x - r, c.y - r,
+                                                     Colours::plateBottom.darker (0.45f), c.x + r, c.y + r, false));
+            g.fillEllipse (cap);
+            const auto face = cap.reduced (juce::jmax (1.5f, r * 0.09f));
+            g.setGradientFill (juce::ColourGradient (Colours::plateTop.brighter (0.22f), c.x - r * 0.6f, c.y - r * 0.7f,
+                                                     Colours::plateBottom.darker (0.18f), c.x + r * 0.6f, c.y + r * 0.8f, true));
+            g.fillEllipse (face);
+
+            // Concentric machining rings, lighter and darker in turn, so the cap reads as metal.
+            const float fr = face.getWidth() * 0.5f;
+            for (float k = 0.18f; k < 0.98f; k += 0.075f)
+            {
+                const bool light = ((int) (k * 100.0f) / 7) % 2 == 0;
+                g.setColour ((light ? juce::Colours::white : juce::Colours::black).withAlpha ((light ? 0.07f : 0.06f) * alpha));
+                g.drawEllipse (juce::Rectangle<float> (fr * 2.0f * k, fr * 2.0f * k).withCentre (c), 0.7f);
+            }
+            // A sheen across the top left, as metal catches the light.
+            g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.22f * alpha), c.x - fr * 0.5f, c.y - fr * 0.6f,
+                                                     juce::Colours::transparentWhite, c.x + fr * 0.2f, c.y + fr * 0.2f, true));
+            g.fillEllipse (face);
+            g.setColour (juce::Colours::black.withAlpha (0.55f));
+            g.drawEllipse (cap, 1.0f);
+            g.setColour (juce::Colours::white.withAlpha (0.25f * alpha));
+            g.drawEllipse (face, 0.6f);
         }
     };
 }

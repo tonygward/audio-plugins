@@ -10,6 +10,7 @@
 #include "../../shared/Source/SongsmithDiagnostics.h"
 #include "../../shared/Source/SongsmithBeforeAfter.h"
 #include "../../shared/Source/SongsmithHeader.h"
+#include "../../shared/Source/SongsmithDither.h"
 #include "../../shared/Source/SongsmithLevelCapture.h"
 #include "../../shared/Source/SongsmithOutputMeter.h"
 #include "../../shared/Source/SongsmithOutputStage.h"
@@ -20,7 +21,7 @@ public:
     // Saved-state format. 1 = Peak Reduction, Gain, Compress or Limit, Bypass, and the editor's width, meter and preset name.
     // 2 = adds Oversampling (a session saved as 1 loads with Off, as it always sounded).
     // Bump it when the meaning of saved data changes, and migrate in restoreFromValueTree().
-    static constexpr int stateVersion = 4;   // 4: the model (songsmithstudio#22); a session saved before opens as Silver, as it sounded; 3: Output Trim and Auto Gain (songsmithstudio#16); a session saved before them opens at 0 dB with Auto Gain off, as it sounded
+    static constexpr int stateVersion = 5;   // 5: Dither (audio-plugins#386); a session saved before opens with Dither off, as it sounded; 4: the model (songsmithstudio#22); a session saved before opens as Silver, as it sounded; 3: Output Trim and Auto Gain (songsmithstudio#16); a session saved before them opens at 0 dB with Auto Gain off, as it sounded
 
     SongsmithOpticalLevellerProcessor();
     ~SongsmithOpticalLevellerProcessor() override;
@@ -111,6 +112,8 @@ private:
     std::atomic<float>* oversamplingRaw = nullptr;
     std::atomic<float>* outputTrimRaw = nullptr;
     std::atomic<float>* autoGainRaw = nullptr;
+    std::atomic<float>* ditherRaw = nullptr;
+    Songsmith::Dither dither;   // audio-plugins#386: the suite's final-stage dither, after Output Trim and before Bypass
     Songsmith::OutputStage outputStage;   // Auto Gain, then Output Trim, after the leveller and before Bypass (songsmithstudio#16)
 
     // Oversampling: the engine runs at 2x or 4x the host rate. Half-band polyphase IIR stages, with whole-sample latency.

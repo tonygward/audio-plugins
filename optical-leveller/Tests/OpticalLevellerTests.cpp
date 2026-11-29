@@ -159,7 +159,7 @@ public:
             expectEquals (model->getIndex(), 0, "Silver by default");
             expectEquals (model->getVersionHint(), 4);
             expect (model->isAutomatable(), "automatable, as the Analog Compressor's model");
-            expectEquals (SongsmithOpticalLevellerProcessor::stateVersion, 4);
+            expect (SongsmithOpticalLevellerProcessor::stateVersion >= 4, "at least version 4");
             setParam (base, Opt::peakReductionId, 70.0f);
             prepare (base, fs, 512);
             const auto silver = run (base, { in, in }, 512)[0];
@@ -191,6 +191,75 @@ public:
             }
         }
 
+        beginTest ("audio-plugins#386: Dither is off by default, an older session opens with it off and sounds the same, it rounds to 16 or 24 bits, presets leave it alone, and the dry sound is never dithered");
+        {
+            const double fs = 48000.0;
+            const auto in = noise (48000, 0.3f, 23);
+            SongsmithOpticalLevellerProcessor base;
+            auto* dither = dynamic_cast<juce::AudioParameterChoice*> (base.apvts.getParameter (Opt::ditherId));
+            expect (dither != nullptr, "Dither is a choice");
+            if (dither == nullptr)
+                return;
+            expect (dither->choices == juce::StringArray { "Off", "16-bit", "24-bit" }, "Off, 16-bit and 24-bit, as in the Maximiser");
+            expectEquals (dither->getIndex(), 0, "off by default");
+            expectEquals (dither->getVersionHint(), 5);
+            expectEquals (SongsmithOpticalLevellerProcessor::stateVersion, 5);
+            prepare (base, fs, 512);
+            const auto plain = run (base, { in, in }, 512);
+
+            // A session saved before Dither (version 4, no dither in it) opens with Dither off and sounds exactly the same.
+            auto old = base.createState();
+            for (int i = old.getNumChildren() - 1; i >= 0; --i)
+                if (old.getChild (i).getProperty ("id").toString() == Opt::ditherId)
+                    old.removeChild (i, nullptr);
+            old.setProperty ("stateVersion", 4, nullptr);
+            SongsmithOpticalLevellerProcessor older;
+            setParam (older, Opt::ditherId, 1.0f);   // whatever it was set to before, the older session decides
+            older.restoreFromValueTree (old);
+            expectEquals (juce::roundToInt (getParam (older, Opt::ditherId)), 0, "an older session opens with Dither off");
+            prepare (older, fs, 512);
+            expect (run (older, { in, in }, 512)[0] == plain[0], "and sounds exactly the same, bit for bit");
+
+            // On, every output sample is a whole 16-bit (or 24-bit) step, and the sound is otherwise the same within that step.
+            for (int depth : { 1, 2 })
+            {
+                SongsmithOpticalLevellerProcessor q;
+                q.restoreFromValueTree (base.createState());
+                setParam (q, Opt::ditherId, (float) depth);
+                SongsmithOpticalLevellerProcessor r;
+                r.restoreFromValueTree (q.createState());
+                expectEquals (juce::roundToInt (getParam (r, Opt::ditherId)), depth, "Dither is saved and restored");
+                prepare (r, fs, 512);
+                const auto out = run (r, { in, in }, 512);
+                const double lsb = std::ldexp (1.0, 1 - (depth == 1 ? 16 : 24));
+                int offGrid = 0;
+                double maxDiff = 0.0;
+                for (size_t i = 0; i < out[0].size(); ++i)
+                    for (size_t c = 0; c < 2; ++c)
+                    {
+                        const double steps = (double) out[c][i] / lsb;
+                        offGrid += std::abs (steps - std::round (steps)) > 1.0e-3 ? 1 : 0;
+                        maxDiff = std::max (maxDiff, std::abs ((double) out[c][i] - (double) plain[c][i]));
+                    }
+                expectEquals (offGrid, 0, Opt::ditherNames()[depth] + ": every sample is a whole step");
+                expectLessThan (maxDiff, 1.6 * lsb, Opt::ditherNames()[depth] + ": and differs from the undithered sound by less than two steps");
+                expect (out[0] != out[1] || in.empty(), "each channel has its own noise");
+            }
+
+            // A starting point changes the sound controls, never Dither.
+            SongsmithOpticalLevellerProcessor withPreset;
+            setParam (withPreset, Opt::ditherId, 1.0f);
+            withPreset.setCurrentProgram (1);
+            expectEquals (juce::roundToInt (getParam (withPreset, Opt::ditherId)), 1, "loading a starting point leaves Dither as it was");
+
+            // Bypassed, the dry sound passes untouched: it is never dithered.
+            SongsmithOpticalLevellerProcessor bypassed;
+            setParam (bypassed, Opt::ditherId, 1.0f);
+            setParam (bypassed, Opt::bypassId, 1.0f);
+            prepare (bypassed, fs, 512);
+            expect (run (bypassed, { in, in }, 512)[0] == in, "bypassed, the sound is bit-exact dry, with no dither");
+        }
+
         beginTest ("Identity: the product name and the codes hosts store sessions under never change");
         {
             expectEquals (juce::String (JucePlugin_Name), juce::String ("Songsmith Optical Leveller"));
@@ -214,8 +283,9 @@ public:
                 { "output_trim", -24.0f, 24.0f, 0.0f, "Output Trim" },   // songsmithstudio#16, version 3
                 { "auto_gain", 0.0f, 1.0f, 0.0f, "Auto Gain" },           // songsmithstudio#16, version 3
                 { "model", 0.0f, 2.0f, 0.0f, "Model" },                   // songsmithstudio#22, version 4: Silver, Grey, Solid State
+                { "dither", 0.0f, 2.0f, 0.0f, "Dither" },                 // audio-plugins#386, version 5: Off, 16-bit, 24-bit
             };
-            expectEquals (p.getParameters().size(), (int) std::size (rows), "eight parameters, no more");
+            expectEquals (p.getParameters().size(), (int) std::size (rows), "nine parameters, no more");
             for (const auto& r : rows)
             {
                 auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p.apvts.getParameter (r.id));
@@ -631,6 +701,7 @@ public:
             expect (rowBottom <= ed->getGainKnob().getY(), where + "and above Gain");
             for (auto* c : ed->getChildComponent (0)->getChildren())
                 if (c->isVisible() && c != &os && c != &ed->getModelLabel() && c != &ed->getSetLevelsDialog()
+                    && c != &ed->getDitherBox() && c != &ed->getDitherLabel()   // audio-plugins#386: Dither shares the row, left of Oversampling
                     && c != &ed->getTitleHint() && c->getY() < rowBottom && c->getBottom() > group.getY())
                 {
                     bool isModel = false;
@@ -705,6 +776,65 @@ public:
             expect (ed->getBypassButton().getRight() <= content->getWidth(), context + ": Bypass is inside");
             Songsmith::UI::Wording::expectTextFits (*this, *ed, ed->getLookAndFeel(), context);
         }
+
+        beginTest ("audio-plugins#386: Dither just left of Oversampling, the Output panel on the faceplate, textured knob caps, for every model and size");
+        for (int width : { Opt::EditorLayout::defaultWidth, Opt::EditorLayout::minWidth, Opt::EditorLayout::maxWidth })
+            for (int model = 0; model < SongsmithOptical::numModels; ++model)
+            {
+                SongsmithOpticalLevellerProcessor p;
+                setParam (p, Opt::modelId, (float) model);
+                auto ed = make (p, width);
+                const auto where = "at " + juce::String (width) + " px, " + Opt::modelNames()[model] + ": ";
+                auto& dither = ed->getDitherBox();
+                auto& os = ed->getOversamplingBox();
+                const auto label = ed->getDitherLabel().getBounds();
+
+                // Dither: on the model row, immediately left of Oversampling, its caption just left of it, nothing overlapping.
+                expectEquals (dither.getNumItems(), 3);
+                expectEquals (dither.getItemText (0) + "/" + dither.getItemText (1) + "/" + dither.getItemText (2), juce::String ("Off/16-bit/24-bit"));
+                expectEquals (dither.getTitle(), juce::String ("Dither"));
+                expect (dither.getTooltip().startsWith ("Dither:"), where + "the tooltip says what it does");
+                expectEquals (ed->getDitherLabel().getText(), juce::String ("Dither"));
+                expectEquals (dither.getY(), os.getY(), where + "Dither is on the Oversampling row");
+                expectEquals (dither.getHeight(), os.getHeight());
+                expect (dither.getRight() <= os.getX() && os.getX() - dither.getRight() <= 8, where + "immediately left of Oversampling");
+                expect (label.getRight() <= dither.getX() && label.getY() == dither.getY(), where + "the caption is just left of the box");
+                expect (label.getX() > ed->getModelButtonsBounds().getRight(), where + "clear of the model buttons");
+                p.apvts.getParameter (Opt::ditherId)->setValueNotifyingHost (1.0f);
+                expectEquals (dither.getSelectedItemIndex(), 2, where + "the box follows the parameter");
+
+                // The Output panel is printed on the faceplate: no dark box, the plate's ink, the meters in a dark window,
+                // and the trim's value in a dark well, so everything reads.
+                auto& panel = ed->getOutputPanel();
+                expect (panel.isOnPlate(), where + "the Output panel is on the faceplate");
+                expect (panel.getHeadingColour() == Opt::UI::Colours::plateInk, where + "its heading is in the plate's ink");
+                expect (panel.getMeterWindowBounds().contains (panel.getMetersBounds()) && panel.getLocalBounds().contains (panel.getMeterWindowBounds()),
+                        where + "the meters sit in a recessed window inside the panel");
+                expect (panel.getTrim().findColour (juce::Slider::textBoxBackgroundColourId).getAlpha() > 200, where + "the trim's value is in a dark well");
+
+                const auto image = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+                const float s = ed->getContentScale();
+                auto at = [&] (juce::Point<int> designPoint) { return image.getPixelAt (juce::roundToInt ((float) designPoint.x * s), juce::roundToInt ((float) designPoint.y * s)); };
+                auto inContent = [&] (juce::Component& c) { return c.getBounds() + (c.getParentComponent() != ed->getChildComponent (0) ? c.getParentComponent()->getPosition() : juce::Point<int>()); };
+                const auto panelBounds = panel.getBounds();
+                const auto plateSpot = at ({ panelBounds.getX() + 4, panelBounds.getBottom() - 4 });
+                expect (plateSpot.getBrightness() > 0.45f, where + "the panel's background is the light faceplate, not a dark box: " + juce::String (plateSpot.getBrightness()));
+                const auto window = panel.getMeterWindowBounds() + panelBounds.getPosition();
+                expect (at ({ window.getX() + 3, window.getCentreY() }).getBrightness() < 0.2f, where + "and the meter window is dark, so the light scales read");
+
+                // Every knob cap is metal in the faceplate's grey, not the plain black cap, and its pointer is dark ink.
+                for (auto* slider : { &ed->getGainKnob().slider, &ed->getPeakReductionKnob().slider, &panel.getTrim() })
+                {
+                    auto b = inContent (*slider);
+                    if (slider == &panel.getTrim())
+                        b = slider->getBounds() + panelBounds.getPosition();
+                    const auto r = slider->getLookAndFeel().getSliderLayout (*slider).sliderBounds + b.getPosition();
+                    const auto c = at (r.getCentre() + juce::Point<int> (r.getWidth() / 6, r.getHeight() / 6));   // on the cap, below right, where no pointer is at these settings
+                    expect (c.getBrightness() > 0.45f && std::abs (c.getRed() - c.getBlue()) < 30,
+                            where + slider->getTitle() + ": the cap is grey metal, not black: " + juce::String (c.getBrightness()));
+                    expect (slider->findColour (juce::Slider::rotarySliderFillColourId) == Opt::UI::Colours::plateInk, where + slider->getTitle() + ": a dark pointer");
+                }
+            }
 
         beginTest ("The faceplate is grey and textured, not flat, and the title bar keeps the suite's neutral look");
         {
@@ -1064,12 +1194,13 @@ struct ConsoleRunner final : juce::UnitTestRunner
     void logMessage (const juce::String& m) override { std::printf ("%s\n", m.toRawUTF8()); std::fflush (stdout); }
 };
 
-// OpticalLevellerTests --screenshot <file.png> [--scale 2]: renders the editor with some levelling on the meter
+// OpticalLevellerTests --screenshot <file.png> [--scale 2] [--model 0..2]: renders the editor with some levelling on the meter
 // to a PNG, so UI changes can be checked without a host.
-static int renderScreenshot (const juce::File& file, float scale, bool limit, int setLevelsStage)
+static int renderScreenshot (const juce::File& file, float scale, bool limit, int setLevelsStage, int model)
 {
     SongsmithOpticalLevellerProcessor p;
     p.setCurrentProgram (limit ? 3 : 0);
+    setParam (p, Opt::modelId, (float) juce::jlimit (0, SongsmithOptical::numModels - 1, model));   // audio-plugins#386: --model, for the PR screenshots
     prepare (p, 48000.0, 512);
     std::unique_ptr<SongsmithOpticalLevellerEditor> editor (dynamic_cast<SongsmithOpticalLevellerEditor*> (p.createEditor()));
     // Four seconds of a steady, uneven voice-like tone around -18 dBFS, so the needle has something to show.
@@ -1110,16 +1241,19 @@ int main (int argc, char* argv[])
             float scale = 1.0f;
             bool limit = false;
             int setLevelsStage = 0;
+            int model = 0;
             for (int j = 1; j < argc; ++j)
             {
                 if (juce::String (argv[j]) == "--set-levels" && j + 1 < argc)
                     setLevelsStage = juce::String (argv[j + 1]) == "proposal" ? 2 : 1;
                 if (juce::String (argv[j]) == "--scale" && j + 1 < argc)
                     scale = juce::jlimit (1.0f, 4.0f, juce::String (argv[j + 1]).getFloatValue());
+                if (juce::String (argv[j]) == "--model" && j + 1 < argc)
+                    model = juce::String (argv[j + 1]).getIntValue();
                 if (juce::String (argv[j]) == "--limit")
                     limit = true;
             }
-            return renderScreenshot (juce::File::getCurrentWorkingDirectory().getChildFile (argv[i + 1]), scale, limit, setLevelsStage);
+            return renderScreenshot (juce::File::getCurrentWorkingDirectory().getChildFile (argv[i + 1]), scale, limit, setLevelsStage, model);
         }
 
     ConsoleRunner runner;

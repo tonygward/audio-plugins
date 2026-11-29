@@ -132,6 +132,26 @@ namespace Songsmith::UI
 
         bool isTrimNameVisible() const noexcept { return trimName.isVisible(); }
 
+        // audio-plugins#386: the panel is printed on the plugin's faceplate instead of sitting on a dark box (the Optical
+        // Leveller). The panel fills nothing, so the plate's own texture shows; the heading and outline are in the plate's
+        // dark ink; and the meters sit in a recessed dark window, so their light scales and numbers stay readable.
+        void setOnPlate (juce::Colour plateInk)
+        {
+            ink = plateInk;
+            onPlate = true;
+            // The trim's value sits in a recessed dark well, like the plugin's other value fields, so it reads on the plate.
+            trim.setColour (juce::Slider::textBoxBackgroundColourId, Colours::recess.withAlpha (0.9f));
+            trim.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::black.withAlpha (0.5f));
+            trim.setColour (juce::Slider::textBoxTextColourId, Colours::text);
+            repaint();
+        }
+
+        bool isOnPlate() const noexcept { return onPlate; }
+        juce::Colour getHeadingColour() const noexcept { return onPlate ? ink : Colours::text; }
+
+        // The recessed window behind the meters when the panel is on a plate.
+        juce::Rectangle<int> getMeterWindowBounds() const { return meters.getBounds().expanded (6, 4); }
+
         // Auto Gain is off and cannot be switched on until the plugin has the processing for it.
         void setAutoGainAvailable (bool available)
         {
@@ -155,13 +175,33 @@ namespace Songsmith::UI
         void paint (juce::Graphics& g) override
         {
             const auto r = getLocalBounds().toFloat().reduced (0.5f);
-            g.setGradientFill (juce::ColourGradient (Colours::panelLight.withAlpha (0.55f), 0.0f, r.getY(),
-                                                     Colours::panel.withAlpha (0.55f), 0.0f, r.getBottom(), false));
-            g.fillRoundedRectangle (r, 6.0f);
-            g.setColour (Colours::edge);
-            g.drawRoundedRectangle (r, 6.0f, 1.0f);
+            if (onPlate)
+            {
+                // An engraved outline on the plate: a dark line with a lit line just below it.
+                g.setColour (juce::Colours::white.withAlpha (0.18f));
+                g.drawRoundedRectangle (r.translated (0.0f, 1.0f).reduced (0.5f), 6.0f, 1.0f);
+                g.setColour (ink.withAlpha (0.45f));
+                g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
 
-            g.setColour (Colours::text);
+                // The meter window: recessed, in shadow at the top, catching the light on its bottom edge.
+                const auto w = getMeterWindowBounds().toFloat();
+                g.setGradientFill (juce::ColourGradient (Colours::recess.darker (0.3f), 0.0f, w.getY(), Colours::recess, 0.0f, w.getY() + 18.0f, false));
+                g.fillRoundedRectangle (w, 5.0f);
+                g.setColour (juce::Colours::black.withAlpha (0.6f));
+                g.drawRoundedRectangle (w, 5.0f, 1.0f);
+                g.setColour (juce::Colours::white.withAlpha (0.22f));
+                g.drawLine (w.getX() + 5.0f, w.getBottom() + 0.5f, w.getRight() - 5.0f, w.getBottom() + 0.5f, 1.0f);
+            }
+            else
+            {
+                g.setGradientFill (juce::ColourGradient (Colours::panelLight.withAlpha (0.55f), 0.0f, r.getY(),
+                                                         Colours::panel.withAlpha (0.55f), 0.0f, r.getBottom(), false));
+                g.fillRoundedRectangle (r, 6.0f);
+                g.setColour (Colours::edge);
+                g.drawRoundedRectangle (r, 6.0f, 1.0f);
+            }
+
+            g.setColour (getHeadingColour());
             g.setFont (juce::Font (font (Type::heading, Weight::SemiBold)));
             g.drawText ("Output", getLocalBounds().withHeight (headerHeight).reduced (padding, 0),
                         juce::Justification::centredLeft, false);
@@ -226,6 +266,8 @@ namespace Songsmith::UI
         juce::TextButton autoGain;
         bool autoGainAvailable = true;
         bool stacked = false;
+        bool onPlate = false;
+        juce::Colour ink;
         juce::String autoGainExplanation;
     };
 }

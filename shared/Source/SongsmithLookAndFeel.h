@@ -236,17 +236,25 @@ namespace Songsmith::UI
             }
 
             // The cap.
-            const auto cap = juce::Rectangle<float> (capR * 2.0f, capR * 2.0f).withCentre (c);
-            g.setGradientFill (juce::ColourGradient (Colours::panelLight.brighter (0.25f), c.x - capR * 0.6f, c.y - capR * 0.7f,
-                                                     Colours::panel.darker (0.4f), c.x + capR * 0.6f, c.y + capR * 0.8f, true));
-            g.fillEllipse (cap);
-            g.setColour (juce::Colours::black.withAlpha (0.5f));
-            g.drawEllipse (cap, 1.0f);
+            drawKnobCap (g, juce::Rectangle<float> (capR * 2.0f, capR * 2.0f).withCentre (c), s);
 
             // The pointer.
             g.setColour (s.isEnabled() ? knobAccent : Colours::textDim);
             g.drawLine ({ c.getPointOnCircumference (capR * 0.35f, angle), c.getPointOnCircumference (capR * 0.9f, angle) },
                         juce::jmax (2.0f, radius * 0.07f));
+        }
+
+        // A knob's cap: dark, lit from the top left, with a thin dark outline. audio-plugins#386: a plugin may draw its own
+        // finish (the Optical Leveller's caps match its faceplate); the ring, the value arc and the pointer stay shared.
+        virtual void drawKnobCap (juce::Graphics& g, juce::Rectangle<float> cap, juce::Slider&)
+        {
+            const auto c = cap.getCentre();
+            const float capR = cap.getWidth() * 0.5f;
+            g.setGradientFill (juce::ColourGradient (Colours::panelLight.brighter (0.25f), c.x - capR * 0.6f, c.y - capR * 0.7f,
+                                                     Colours::panel.darker (0.4f), c.x + capR * 0.6f, c.y + capR * 0.8f, true));
+            g.fillEllipse (cap);
+            g.setColour (juce::Colours::black.withAlpha (0.5f));
+            g.drawEllipse (cap, 1.0f);
         }
 
         //==============================================================================

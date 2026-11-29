@@ -20,7 +20,7 @@ It turns the loud parts of a sound down gently and evenly, so a vocal, a bass or
 
 - **Peak Reduction** sets how much levelling you get. Turn it up and more of the louder sound is turned down.
 - **Gain** sets the level after levelling. Turn it up to bring the sound back to the level it had before.
-- **Output Trim** (in the Output box) is a last level change from -24 to +24 dB, applied after everything else; it is separate from Gain. **Auto Gain** keeps the loudness the same as the sound going in, correcting by up to 12 dB either way after listening for about two seconds, so levelling harder is not judged better just because it is louder. Both start neutral (0 dB, off), so projects saved before they existed sound exactly as they did.
+- **Output Trim** (the small knob in the Output box; hover over it to see its name) is a last level change from -24 to +24 dB, applied after everything else; it is separate from Gain. **Auto Gain** keeps the loudness the same as the sound going in, correcting by up to 12 dB either way after listening for about two seconds, so levelling harder is not judged better just because it is louder. Both start neutral (0 dB, off), so projects saved before they existed sound exactly as they did.
 
   ![The Output box](../docs/screenshots/sui-16-optical-leveller-output-panel-after.png)
 
@@ -93,3 +93,21 @@ cmake --build optical-leveller/build --config Release
 | ![before](docs/images/opt-22-before.png) | ![after](docs/images/opt-22-after.png) |
 
 Oversampling moved from above Peak Reduction to the right of the new row, so the faceplate holds only the levelling controls. Tests: "Models (songsmithstudio#22)" in `OpticalLevellerTests` (engine timing, older sessions, saving, each model sounding different) and the two editor tests for the row and the lit button. Not yet verified in a DAW.
+
+## Dither, and the Output panel on the faceplate (audio-plugins#386)
+
+| Before (0.5.87) | After (Silver) |
+|---|---|
+| ![before](docs/images/opt-386/before.png) | ![after](docs/images/opt-386/after-silver.png) |
+
+| Grey | Solid State, in Limit |
+|---|---|
+| ![Grey](docs/images/opt-386/after-grey.png) | ![Solid State](docs/images/opt-386/after-solid-state.png) |
+
+*Real screenshots rendered by the test executable (`OpticalLevellerTests --screenshot <file> --model 0|1|2`); a 200 % one is in [docs/images/opt-386/after-silver-200.png](docs/images/opt-386/after-silver-200.png).*
+
+- **Dither** sits immediately left of Oversampling on the Model row, as in the Maximiser, with the same choices (Off, 16-bit, 24-bit) and the same TPDF dither, now shared by both plugins. It is the last thing before Bypass, so the untouched sound when bypassed is never dithered. Use it only when this plugin is the last thing before your final export at that bit depth; otherwise leave it off. It is off by default, presets never change it, and projects saved before it existed open with it off and sound exactly the same.
+- **Output panel:** the dark box has gone; the panel is printed on the same brushed faceplate as the rest of the plugin, with its meters in a recessed dark window so their scales stay readable. The "Output Trim" words under the trim knob have gone (hover over the knob to see its name), as in every Songsmith plugin.
+- **Knobs:** Gain, Peak Reduction and Output Trim have spun-metal caps in the faceplate's grey with a dark pointer, instead of plain black caps. The three models share one faceplate, so their knobs look the same.
+
+Tests: "audio-plugins#386: Dither ..." (default, older sessions, 16- and 24-bit rounding, presets, Bypass) and "audio-plugins#386: Dither just left of Oversampling ..." (placement, the panel on the plate, the knob caps, at every size and model) in `OpticalLevellerTests`. Not yet verified in a DAW.
