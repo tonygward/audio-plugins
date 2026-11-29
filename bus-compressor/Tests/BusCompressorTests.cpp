@@ -108,7 +108,7 @@ public:
             expectWithinAbsoluteError (getParam (base, BusComp::outputTrimId), 0.0f, 1.0e-4f, "Output Trim starts at 0 dB");
             expect (getParam (base, BusComp::autoGainId) < 0.5f, "Auto Gain starts off");
             expect (base.apvts.getParameter (BusComp::outputTrimId)->getVersionHint() == 2 && base.apvts.getParameter (BusComp::autoGainId)->getVersionHint() == 2, "both are version 2");
-            expectEquals (SongsmithBusCompressorProcessor::stateVersion, 2);
+            expectGreaterOrEqual (SongsmithBusCompressorProcessor::stateVersion, 2);   // 3 since audio-plugins#393 (Dither and Oversampling)
             setParam (base, BusComp::thresholdId, -10.0f);
             setParam (base, BusComp::ratioId, 2.0f);
             prepare (base, fs, 512);
@@ -175,8 +175,10 @@ public:
                 { "bypass", 0.0f, 1.0f, 0.0f, "Bypass" },
                 { "output_trim", -24.0f, 24.0f, 0.0f, "Output Trim" },   // songsmithstudio#16, version 2
                 { "auto_gain", 0.0f, 1.0f, 0.0f, "Auto Gain" },           // songsmithstudio#16, version 2
+                { "dither", 0.0f, 2.0f, 0.0f, "Dither" },                 // audio-plugins#393, version 3: Off by default
+                { "oversampling", 0.0f, 2.0f, 0.0f, "Oversampling" },     // audio-plugins#393, version 3: Off by default
             };
-            expectEquals (p.getParameters().size(), (int) std::size (rows), "eight parameters, no more");
+            expectEquals (p.getParameters().size(), (int) std::size (rows), "ten parameters, no more");
             for (const auto& r : rows)
             {
                 auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p.apvts.getParameter (r.id));
@@ -308,6 +310,182 @@ public:
             out = run (p, { signal, signal }, 480);
             expect (std::all_of (out[0].begin(), out[0].end(), [] (float s) { return std::isfinite (s) && std::abs (s) < 20.0f; }), "returning is clean");
             expect (out[0] != signal, "and the processing is back");
+        }
+
+        beginTest ("audio-plugins#393: Dither and Oversampling are Off by default, an older session opens with them off and sounds the same, Dither rounds to 16 or 24 bits");
+        {
+            const double fs = 48000.0;
+            const auto in = noise (48000, 0.3f, 23);
+            SongsmithBusCompressorProcessor base;
+            expectEquals (SongsmithBusCompressorProcessor::stateVersion, 3);
+            for (auto* id : { BusComp::ditherId, BusComp::oversamplingId })
+            {
+                auto* choice = dynamic_cast<juce::AudioParameterChoice*> (base.apvts.getParameter (id));
+                expect (choice != nullptr && choice->getIndex() == 0 && choice->getVersionHint() == 3, juce::String (id) + ": a choice, Off by default, version 3");
+            }
+            expect (dynamic_cast<juce::AudioParameterChoice*> (base.apvts.getParameter (BusComp::ditherId))->choices == juce::StringArray { "Off", "16-bit", "24-bit" },
+                    "Off, 16-bit and 24-bit, as in the Maximiser and Optical Leveller");
+            setParam (base, BusComp::thresholdId, -8.0f);
+            prepare (base, fs, 512);
+            expectEquals (base.getLatencySamples(), 0, "Off adds no delay");
+            const auto plain = run (base, { in, in }, 512);
+
+            // A session saved before them (version 2) opens with both off and sounds exactly the same.
+            auto old = base.createState();
+            for (int i = old.getNumChildren() - 1; i >= 0; --i)
+            {
+                const auto id = old.getChild (i).getProperty ("id").toString();
+                if (id == BusComp::ditherId || id == BusComp::oversamplingId)
+                    old.removeChild (i, nullptr);
+            }
+            old.setProperty ("stateVersion", 2, nullptr);
+            SongsmithBusCompressorProcessor older;
+            setParam (older, BusComp::ditherId, 1.0f);
+            setParam (older, BusComp::oversamplingId, 2.0f);
+            older.restoreFromValueTree (old);
+            expectEquals (juce::roundToInt (getParam (older, BusComp::ditherId)), 0, "an older session opens with Dither off");
+            expectEquals (juce::roundToInt (getParam (older, BusComp::oversamplingId)), 0, "and Oversampling off");
+            prepare (older, fs, 512);
+            expect (run (older, { in, in }, 512)[0] == plain[0], "and sounds exactly the same, bit for bit");
+
+            for (int depth : { 1, 2 })
+            {
+                SongsmithBusCompressorProcessor q;
+                q.restoreFromValueTree (base.createState());
+                setParam (q, BusComp::ditherId, (float) depth);
+                SongsmithBusCompressorProcessor r;
+                r.restoreFromValueTree (q.createState());
+                expectEquals (juce::roundToInt (getParam (r, BusComp::ditherId)), depth, "Dither is saved and restored");
+                prepare (r, fs, 512);
+                const auto out = run (r, { in, in }, 512);
+                const double lsb = std::ldexp (1.0, 1 - (depth == 1 ? 16 : 24));
+                int offGrid = 0;
+                double maxDiff = 0.0;
+                for (size_t i = 0; i < out[0].size(); ++i)
+                    for (size_t c = 0; c < 2; ++c)
+                    {
+                        const double steps = (double) out[c][i] / lsb;
+                        offGrid += std::abs (steps - std::round (steps)) > 1.0e-3 ? 1 : 0;
+                        maxDiff = std::max (maxDiff, std::abs ((double) out[c][i] - (double) plain[c][i]));
+                    }
+                expectEquals (offGrid, 0, BusComp::ditherNames()[depth] + ": every sample is a whole step");
+                expectLessThan (maxDiff, 1.6 * lsb, BusComp::ditherNames()[depth] + ": and differs from the undithered sound by less than two steps");
+            }
+
+            // Starting points never change them; bypassed, the dry sound is never dithered.
+            SongsmithBusCompressorProcessor withPreset;
+            setParam (withPreset, BusComp::ditherId, 1.0f);
+            setParam (withPreset, BusComp::oversamplingId, 1.0f);
+            withPreset.setCurrentProgram (1);
+            expectEquals (juce::roundToInt (getParam (withPreset, BusComp::ditherId)), 1, "a starting point leaves Dither as it was");
+            expectEquals (juce::roundToInt (getParam (withPreset, BusComp::oversamplingId)), 1, "and Oversampling");
+            SongsmithBusCompressorProcessor bypassed;
+            setParam (bypassed, BusComp::ditherId, 1.0f);
+            setParam (bypassed, BusComp::bypassId, 1.0f);
+            prepare (bypassed, fs, 512);
+            expect (run (bypassed, { in, in }, 512)[0] == in, "bypassed, the sound is bit-exact dry, with no dither");
+        }
+
+        beginTest ("audio-plugins#393: Oversampling is real processing, reports its latency, keeps the compression, lines Bypass up and switches without a click");
+        {
+            const double fs = 48000.0;
+            const int n = 48000;
+            std::vector<float> tone ((size_t) n);
+            for (int i = 0; i < n; ++i)
+                tone[(size_t) i] = 0.5f * std::sin (juce::MathConstants<float>::twoPi * 1000.0f * (float) i / (float) fs);
+
+            SongsmithBusCompressorProcessor off;
+            setParam (off, BusComp::thresholdId, -10.0f);
+            prepare (off, fs, 512);
+            const auto outOff = run (off, { tone, tone }, 512);
+            for (int mode : { 1, 2 })
+            {
+                const auto context = juce::String (1 << mode) + "x";
+                SongsmithBusCompressorProcessor on;
+                setParam (on, BusComp::thresholdId, -10.0f);
+                setParam (on, BusComp::oversamplingId, (float) mode);
+                prepare (on, fs, 512);
+                const int latency = on.getOversamplingLatency (mode);
+                expectGreaterThan (latency, 0, context + ": a real filter has some delay");
+                expectEquals (on.getLatencySamples(), latency, context + ": the host is told the delay");
+                expectEquals (on.getActiveOversamplingIndex(), mode, context + ": the compressor runs at the chosen rate");
+                const auto out = run (on, { tone, tone }, 512);
+                expect (out[0] != outOff[0], context + ": it is not the same processing as Off");
+                const float ratioDb = juce::Decibels::gainToDecibels (rms (out[0], 24000) / rms (outOff[0], 24000));
+                expectLessThan (std::abs (ratioDb), 0.5f, context + ": the compression is the same to within 0.5 dB");
+
+                setParam (on, BusComp::bypassId, 1.0f);
+                run (on, { tone, tone }, 512);   // let the fade finish
+                const auto dry = run (on, { tone, tone }, 512);
+                bool aligned = true;
+                for (int i = latency; i < n; ++i)
+                    aligned = aligned && std::abs (dry[0][(size_t) i] - tone[(size_t) (i - latency)]) < 1.0e-6f;
+                expect (aligned, context + ": bypassed, the dry signal, delayed to line up");
+            }
+
+            SongsmithBusCompressorProcessor p;
+            prepare (p, fs, 256);
+            run (p, { tone, tone }, 256);
+            setParam (p, BusComp::oversamplingId, 2.0f);
+            const auto during = run (p, { tone, tone }, 256);
+            expectEquals (p.getActiveOversamplingIndex(), 2, "the switch happens while playing");
+            float biggestStep = 0.0f;
+            for (size_t i = 1; i < during[0].size(); ++i)
+                biggestStep = std::max (biggestStep, std::abs (during[0][i] - during[0][i - 1]));
+            expectLessThan (biggestStep, 0.3f, "no click as it switches");
+        }
+
+        beginTest ("audio-plugins#393: Set Levels finds the Threshold for the target average gain reduction, and the target is saved (2 dB by default)");
+        {
+            const double fs = 48000.0;
+            // A mix-like programme: noise whose level moves between loud and quieter passages, 6 seconds.
+            std::vector<float> l ((size_t) (6.0 * fs)), r (l.size());
+            const auto base = noise ((int) l.size(), 1.0f, 31), base2 = noise ((int) l.size(), 1.0f, 32);
+            for (size_t i = 0; i < l.size(); ++i)
+            {
+                const float level = 0.18f * (1.0f + 0.6f * std::sin ((float) i / (float) fs * 2.1f));
+                l[i] = base[i] * level;
+                r[i] = base2[i] * level;
+            }
+            const float* in[2] = { l.data(), r.data() };
+            BusComp::Calibration::Settings s;   // the defaults: 2:1, 10 ms, Auto
+            for (float target : { 1.0f, 2.0f, 4.0f })
+            {
+                const auto result = BusComp::Calibration::analyse (in, 2, (int) l.size(), fs, s, target);
+                expect (result.status == BusComp::Calibration::Status::good, "a usable answer for " + juce::String (target) + " dB");
+                expectWithinAbsoluteError (result.reductionDb, target, 0.6f, "the suggested Threshold gives about the target on average");
+                expectWithinAbsoluteError (std::fmod (result.thresholdDial + 100.0f, 0.5f), 0.0f, 1.0e-4f, "on the Threshold knob's own 0.5 step");
+                expectWithinAbsoluteError (BusComp::Calibration::averageReductionDb (in, 2, (int) l.size(), fs, s, result.thresholdDial), result.reductionDb, 1.0e-4f,
+                                           "the figure is the engine's own, measured again");
+            }
+            const auto deeper = BusComp::Calibration::analyse (in, 2, (int) l.size(), fs, s, 4.0f), lighter = BusComp::Calibration::analyse (in, 2, (int) l.size(), fs, s, 1.0f);
+            expect (deeper.thresholdDial < lighter.thresholdDial, "more reduction means a lower Threshold");
+
+            std::vector<float> silence (l.size(), 0.0f);
+            const float* quiet[2] = { silence.data(), silence.data() };
+            expect (BusComp::Calibration::analyse (quiet, 2, (int) silence.size(), fs, s, 2.0f).status == BusComp::Calibration::Status::silent, "silence: nothing to apply");
+            expect (BusComp::Calibration::analyse (in, 2, (int) (1.0 * fs), fs, s, 2.0f).status == BusComp::Calibration::Status::tooShort, "a second is too short to judge");
+
+            double v = 0.0;
+            expect (BusComp::Calibration::parseTarget ("-2.5 dB", v) && std::abs (v - 2.5) < 1.0e-9, "-2.5 dB means 2.5 dB of reduction");
+            expect (BusComp::Calibration::parseTarget ("3", v) && std::abs (v - 3.0) < 1.0e-9, "3 means 3 dB of reduction");
+            expect (! BusComp::Calibration::parseTarget ("lots", v), "words are not a number");
+            expectEquals (BusComp::Calibration::targetText (2.0), juce::String ("-2.0 dB"));
+
+            SongsmithBusCompressorProcessor p;
+            expectWithinAbsoluteError (p.setLevelsTargetDb.load(), 2.0f, 1.0e-6f, "2 dB by default");
+            p.setLevelsTargetDb.store (3.5f);
+            SongsmithBusCompressorProcessor q;
+            const auto block = stateOf (p);
+            q.setStateInformation (block.getData(), (int) block.getSize());
+            expectWithinAbsoluteError (q.setLevelsTargetDb.load(), 3.5f, 1.0e-6f, "saved with the session");
+            auto damaged = p.createState();
+            damaged.getChildWithName ("UI").setProperty ("setLevelsTarget", "nonsense", nullptr);
+            q.restoreFromValueTree (damaged);
+            expect (q.setLevelsTargetDb.load() >= 0.0f && q.setLevelsTargetDb.load() <= 20.0f, "damaged: a target in range");
+            juce::ValueTree none (p.apvts.state.getType());
+            q.restoreFromValueTree (none);
+            expectWithinAbsoluteError (q.setLevelsTargetDb.load(), 2.0f, 1.0e-6f, "an older session: 2 dB");
         }
 
         beginTest ("Saved state round-trips every parameter and the editor's own settings");
@@ -580,6 +758,137 @@ public:
                     expect (! parts[i]->getBounds().intersects (parts[j]->getBounds()), context + ": nothing overlaps");
             expect (ed->getBypassButton().getRight() <= content->getWidth(), context + ": Bypass is inside");
             Songsmith::UI::Wording::expectTextFits (*this, *ed, ed->getLookAndFeel(), context);
+        }
+
+        beginTest ("audio-plugins#393: a plain configuration row under the title bar: Oversampling under Bypass, Dither just left of it, at every size");
+        for (int width : { BusComp::EditorLayout::minWidth, BusComp::EditorLayout::defaultWidth, BusComp::EditorLayout::maxWidth })
+        {
+            SongsmithBusCompressorProcessor p;
+            auto ed = make (p, width);
+            const auto context = "at " + juce::String (width) + " px";
+            auto& os = ed->getOversamplingBox();
+            auto& dither = ed->getDitherBox();
+            const auto bypass = ed->getBypassButton().getBounds(), label = ed->getDitherLabel().getBounds();
+            const auto panel = ed->getControlPanelBounds(), zone = ed->getMeteringZoneBounds();
+            expectEquals (os.getRight(), bypass.getRight(), context + ": Oversampling right-aligned with Bypass");
+            expect (os.getY() >= bypass.getBottom(), context + ": below Bypass, which keeps its title-bar place");
+            expectEquals (os.getY(), BusComp::EditorLayout::configRowY, context + ": on the configuration row");
+            expectEquals (dither.getY(), os.getY(), context + ": Dither on the same row");
+            expect (dither.getRight() <= os.getX() && os.getX() - dither.getRight() <= 8, context + ": immediately left of Oversampling");
+            expect (label.getRight() <= dither.getX() && label.getY() == dither.getY(), context + ": the Dither caption just left of its box");
+            for (auto r : { os.getBounds(), dither.getBounds(), label })
+                expect (! r.intersects (panel) && ! r.intersects (zone) && r.getBottom() <= panel.getY() && r.getBottom() <= zone.getY(),
+                        context + ": the row is outside the textured panels, above them");
+            expectEquals (os.getNumItems(), 3);
+            expectEquals (dither.getNumItems(), 3);
+            expect (os.getTitle() == "Oversampling" && os.getTooltip().startsWith ("Oversampling:"), context + ": Oversampling is named and explained");
+            expect (dither.getTitle() == "Dither" && dither.getTooltip().startsWith ("Dither:"), context + ": Dither is named and explained");
+            setParam (p, BusComp::oversamplingId, 2.0f);
+            setParam (p, BusComp::ditherId, 1.0f);
+            expect (os.getSelectedItemIndex() == 2 && dither.getSelectedItemIndex() == 1, context + ": the boxes follow the parameters");
+        }
+
+        beginTest ("audio-plugins#393: Set Levels and its Target sit under the needle meter; the Target starts at 2 dB and takes a typed value");
+        for (int width : { BusComp::EditorLayout::minWidth, BusComp::EditorLayout::defaultWidth, BusComp::EditorLayout::maxWidth })
+        {
+            SongsmithBusCompressorProcessor p;
+            auto ed = make (p, width);
+            const auto context = "at " + juce::String (width) + " px";
+            const auto meter = ed->getMeter().getBounds(), readout = ed->getReadoutBounds();
+            const auto button = ed->getSetLevelsButton().getBounds(), field = ed->getTargetField().getBounds(), caption = ed->getTargetCaption().getBounds();
+            expect (button.getY() >= readout.getBottom() && field.getY() >= readout.getBottom(), context + ": under the meter and its readout");
+            expect (button.getX() >= meter.getX() && field.getRight() <= meter.getRight(), context + ": within the meter's width");
+            expect (button.getRight() <= caption.getX() && caption.getRight() <= field.getX(), context + ": Set Levels, then Target, then its value");
+            expect (ed->getMeteringZoneBounds().contains (button.getUnion (field)), context + ": in the metering zone");
+            expectEquals (ed->getTargetField().getText(), juce::String ("-2.0 dB"), context + ": 2 dB of reduction by default");
+            expect (ed->getTargetField().getTitle() == "Target Gain Reduction" && ed->getTargetField().getTooltip().isNotEmpty(), context + ": named and explained");
+            expect (ed->getSetLevelsButton().getTooltip().startsWith ("Set Levels:"), context + ": Set Levels is explained");
+            for (auto* other : { (juce::Component*) &ed->getMeter(), (juce::Component*) &ed->getInputMeter(), (juce::Component*) &ed->getOutputPanel() })
+                expect (! other->getBounds().intersects (button) && ! other->getBounds().intersects (field), context + ": nothing overlaps them");
+        }
+        {
+            SongsmithBusCompressorProcessor p;
+            auto ed = make (p, BusComp::EditorLayout::defaultWidth);
+            ed->getTargetField().setText ("3", juce::sendNotificationSync);
+            expectWithinAbsoluteError (p.setLevelsTargetDb.load(), 3.0f, 1.0e-6f, "a typed value becomes the target");
+            expectEquals (ed->getTargetField().getText(), juce::String ("-3.0 dB"), "and is shown in the convention");
+            expectWithinAbsoluteError (ed->getSetLevelsDialog().getTargetValue(), 3.0, 1.0e-6, "the panel uses the same target");
+            ed->getTargetField().setText ("lots", juce::sendNotificationSync);
+            expectWithinAbsoluteError (p.setLevelsTargetDb.load(), 3.0f, 1.0e-6f, "not a number: the old value stays");
+            expectEquals (ed->getTargetField().getText(), juce::String ("-3.0 dB"));
+            ed->getTargetField().setText ("-40", juce::sendNotificationSync);
+            expectWithinAbsoluteError (p.setLevelsTargetDb.load(), 20.0f, 1.0e-6f, "kept within what the meter shows");
+        }
+
+        beginTest ("audio-plugins#393: Set Levels listens, proposes a Threshold for the target, and Apply sets it as one Undo step");
+        {
+            const double fs = 48000.0;
+            SongsmithBusCompressorProcessor p;
+            prepare (p, fs, 480);
+            auto ed = make (p, BusComp::EditorLayout::defaultWidth);
+            const auto thresholdBefore = getParam (p, BusComp::thresholdId);
+            ed->getSetLevelsButton().onClick();   // as a click does
+            expect (ed->getSetLevelsDialog().getStage() == Songsmith::UI::SetLevelsDialog::Stage::listening, "listening");
+
+            const auto music = noise ((int) (4.0 * fs), 0.25f, 77);
+            run (p, { music, music }, 480);
+            ed->finishListening();
+            expect (ed->getSetLevelsDialog().getStage() == Songsmith::UI::SetLevelsDialog::Stage::proposal, "a proposal");
+            expect (ed->getLevelsResult().usable(), "that can be applied");
+            const float suggested = ed->getLevelsResult().thresholdDial;
+            expectWithinAbsoluteError (getParam (p, BusComp::thresholdId), thresholdBefore, 1.0e-4f, "nothing changes before Apply");
+            ed->applyProposal();
+            expectWithinAbsoluteError (getParam (p, BusComp::thresholdId), suggested, 0.01f, "Apply sets Threshold to the suggestion");
+            expect (! ed->getSetLevelsDialog().isOpen(), "and closes the panel");
+            p.history.undo();
+            expectWithinAbsoluteError (getParam (p, BusComp::thresholdId), thresholdBefore, 1.0e-4f, "Undo restores the old Threshold");
+
+            ed->getSetLevelsButton().onClick();   // as a click does
+            run (p, { music, music }, 480);
+            ed->cancelLevels();
+            expectWithinAbsoluteError (getParam (p, BusComp::thresholdId), thresholdBefore, 1.0e-4f, "Cancel changes nothing");
+        }
+
+        beginTest ("audio-plugins#393: the metering zone and the Output section are the control panel's brushed graphite, not black, and their print reads on it");
+        for (int width : { BusComp::EditorLayout::minWidth, BusComp::EditorLayout::defaultWidth })
+        {
+            SongsmithBusCompressorProcessor p;
+            auto ed = make (p, width);
+            const auto context = "at " + juce::String (width) + " px";
+            const auto image = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+            const float s = ed->getContentScale();
+            auto at = [&] (int x, int y) { return image.getPixelAt (juce::roundToInt ((float) x * s), juce::roundToInt ((float) y * s)); };
+            auto average = [&] (juce::Rectangle<int> r)
+            {
+                float sum = 0.0f;
+                int count = 0;
+                for (int y = r.getY(); y < r.getBottom(); y += 2)
+                    for (int x = r.getX(); x < r.getRight(); x += 2)
+                    {
+                        sum += at (x, y).getBrightness();
+                        ++count;
+                    }
+                return sum / (float) juce::jmax (1, count);
+            };
+            const auto panel = ed->getControlPanelBounds(), zone = ed->getMeteringZoneBounds(), out = ed->getOutputPanel().getBounds();
+            const float panelLevel = average ({ panel.getX() + 20, panel.getBottom() - 40, 40, 24 });
+            const float zoneLevel  = average ({ zone.getX() + 8, zone.getBottom() - 40, 8, 24 });
+            const float outLevel   = average ({ out.getX() + 6, out.getBottom() - 70, 10, 24 });
+            expectGreaterThan (panelLevel, 0.15f, context + ": the control panel is graphite: " + juce::String (panelLevel));
+            expectLessThan (std::abs (zoneLevel - panelLevel), 0.06f, context + ": the metering zone matches it, not near-black: " + juce::String (zoneLevel) + " / " + juce::String (panelLevel));
+            expectLessThan (std::abs (outLevel - panelLevel), 0.06f, context + ": and so does the Output section: " + juce::String (outLevel));
+            expect (ed->getOutputPanel().isOnPlate(), context + ": the Output panel is printed on the graphite");
+            expect (ed->getOutputPanel().getMeters().getOutput().getInkDim() == BusComp::UI::Colours::plateInkDim
+                        && ed->getInputMeter().getInkDim() == BusComp::UI::Colours::plateInkDim, context + ": the meter scales are in the light ink");
+        }
+        {
+            auto lum = [] (juce::Colour c)
+            {
+                auto ch = [] (juce::uint8 v) { const double x = v / 255.0; return x <= 0.03928 ? x / 12.92 : std::pow ((x + 0.055) / 1.055, 2.4); };
+                return 0.2126 * ch (c.getRed()) + 0.7152 * ch (c.getGreen()) + 0.0722 * ch (c.getBlue());
+            };
+            const double ink = lum (BusComp::UI::Colours::plateInkDim), plate = lum (BusComp::UI::Colours::consoleTop);
+            expectGreaterOrEqual ((ink + 0.05) / (plate + 0.05), 4.5, "the light ink reads on the lightest graphite (4.5:1 or more)");
         }
 
         beginTest ("The knobs show and take values, name their steps, and double-click returns them to the default");

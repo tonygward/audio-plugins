@@ -30,7 +30,10 @@ These are not measurements of any unit. Each is chosen to behave sensibly and is
 | Knee | a smooth 4 dB knee centred on the threshold | `The static curve` |
 | Attack and release | a smooth approach in decibels. The time is how long the reduction takes to cover 63 % of the way | `Attack`, `Release` |
 | Auto release | quick (0.1 s) after a short hit; slows towards 1.2 s as the compressor has been working harder for longer (a held reduction of 6 dB or more is the slowest) | `Auto release` |
-| Latency | none, and no look-ahead, so a very fast peak can pass before the attack acts, as on the hardware | `Identity` (host latency) |
+| Latency | none with Oversampling Off (the default), and no look-ahead, so a very fast peak can pass before the attack acts, as on the hardware. At 2× or 4× the half-band filters add a few samples, reported to the host | `Identity` (host latency), `audio-plugins#393: Oversampling` |
+| Oversampling (audio-plugins#393) | Off, 2× or 4×: JUCE half-band polyphase IIR stages; the detector and gain run at the higher rate; Bypass is delayed to line up | `audio-plugins#393: Oversampling` |
+| Dither (audio-plugins#393) | Off, 16-bit or 24-bit TPDF, shared with the Maximiser and Optical Leveller, last before Bypass | `audio-plugins#393: Dither and Oversampling` |
+| Set Levels (audio-plugins#393) | replays the captured input through this engine with the Ratio, Attack and Release in use, and bisects the Threshold (0.5 steps) for the target average gain reduction over the blocks above -60 dBFS, after the first 0.25 s | `audio-plugins#393: Set Levels finds the Threshold` |
 | Sidechain filter | not modelled | none |
 | Colour from the console's circuits | not modelled | none |
 

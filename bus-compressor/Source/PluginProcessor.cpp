@@ -23,7 +23,9 @@ SongsmithBusCompressorProcessor::SongsmithBusCompressorProcessor()
     bypassParam  = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter (BusComp::bypassId));
     outputTrimRaw = apvts.getRawParameterValue (BusComp::outputTrimId);
     autoGainRaw   = apvts.getRawParameterValue (BusComp::autoGainId);
-    jassert (outputTrimRaw && autoGainRaw);
+    ditherRaw       = apvts.getRawParameterValue (BusComp::ditherId);
+    oversamplingRaw = apvts.getRawParameterValue (BusComp::oversamplingId);
+    jassert (outputTrimRaw && autoGainRaw && ditherRaw && oversamplingRaw);
     jassert (thresholdRaw && ratioRaw && attackRaw && releaseRaw && makeupRaw && bypassParam);
 
     dryBuffer.setSize (2, 512, false, true);   // resized in prepareToPlay
@@ -60,6 +62,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithBusCompressorProces
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { BusComp::autoGainId, 2 }, "Auto Gain", false));
 
+    // Version 3 (audio-plugins#393): Dither and Oversampling. Both Off by default, so a session saved before sounds exactly as it did.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { BusComp::ditherId, 3 }, "Dither", BusComp::ditherNames(), BusComp::defaultDither));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { BusComp::oversamplingId, 3 }, "Oversampling", BusComp::oversamplingNames(), BusComp::defaultOversampling));
+
     return layout;
 }
 
@@ -95,15 +103,67 @@ void SongsmithBusCompressorProcessor::prepareToPlay (double sampleRate, int samp
 
     outputStage.prepare (sampleRate);
     outputStage.setTrimImmediately (outputTrimRaw->load());
+    dither.reset();
+    levelCapture.prepare (sampleRate, juce::jmax (1, getTotalNumInputChannels()));   // audio-plugins#393: Set Levels
+
+    // audio-plugins#393: one oversampler per factor, made here (never on the audio thread) and kept ready for a switch.
+    baseRate = sampleRate;
+    using OS = juce::dsp::Oversampling<float>;
+    for (size_t k = 1; k < oversamplers.size(); ++k)
+    {
+        if (oversamplers[k] == nullptr)
+            oversamplers[k] = std::make_unique<OS> ((size_t) SongsmithBus::Engine::maxChannels, k, OS::filterHalfBandPolyphaseIIR, true, true);
+        oversamplers[k]->initProcessing ((size_t) dryBuffer.getNumSamples());
+        oversamplers[k]->reset();
+        osLatency[k] = juce::roundToInt (oversamplers[k]->getLatencyInSamples());
+    }
+    dryRing.setSize (2, juce::jmax (osLatency[1], osLatency[2]) + 1, false, true, true);
+    pathFade.reset (sampleRate, pathFadeSeconds);
+    pathFade.setCurrentAndTargetValue (1.0f);
     engine.setParams (getEngineParams());
-    engine.prepare (sampleRate);
-    engine.setParams (getEngineParams());
+    switchPath (getOversamplingIndex());   // prepares the engine at the rate it runs at
+
     gainReductionDb.store (0.0f);
     outputMeter.channels.store (juce::jlimit (1, (int) Songsmith::UI::OutputMeterState::maxChannels, getMainBusNumOutputChannels()), std::memory_order_relaxed);
     outputMeter.resetLatch (sampleRate);   // a new session or layout starts without a warning
     inputMeter.channels.store (juce::jlimit (1, (int) Songsmith::UI::OutputMeterState::maxChannels, getMainBusNumInputChannels()), std::memory_order_relaxed);
     inputMeter.resetLatch (sampleRate);
-    setLatencySamples (0);
+    updateLatencyNow();
+    startTimerHz (10);   // reports a changed latency to the host from the message thread, never the audio thread
+}
+
+SongsmithBusCompressorProcessor::~SongsmithBusCompressorProcessor()
+{
+    stopTimer();
+}
+
+void SongsmithBusCompressorProcessor::reset()
+{
+    engine.reset();
+    for (size_t k = 1; k < oversamplers.size(); ++k)
+        if (oversamplers[k] != nullptr)
+            oversamplers[k]->reset();
+    dryRing.clear();
+    dryRingPos = 0;
+}
+
+void SongsmithBusCompressorProcessor::updateLatencyNow()
+{
+    const int latency = osLatency[(size_t) getOversamplingIndex()];
+    if (getLatencySamples() != latency)
+        setLatencySamples (latency);   // told to the host whenever it changes
+}
+
+// Switches the engine to the rate of an Oversampling setting. Allocation-free: only coefficients are re-derived.
+void SongsmithBusCompressorProcessor::switchPath (int index) noexcept
+{
+    engine.prepare (baseRate * (double) (1 << index));
+    engine.setParams (getEngineParams());
+    if (index > 0)
+        oversamplers[(size_t) index]->reset();
+    dryRing.clear();
+    dryRingPos = 0;
+    osActive = index;
 }
 
 void SongsmithBusCompressorProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -121,12 +181,15 @@ void SongsmithBusCompressorProcessor::processBlock (juce::AudioBuffer<float>& bu
     const int total = buffer.getNumSamples();
     const int chunk = juce::jmax (1, dryBuffer.getNumSamples());
 
+    levelCapture.push (buffer.getArrayOfReadPointers(), numCh, total);   // Set Levels listens to the dry input; a plain copy
+
     bypassMix.setTargetValue (bypassParam->get() ? 1.0f : 0.0f);
     engine.setParams (getEngineParams());
 
     float reduction = 0.0f, blockPeak = 0.0f, inputPeak = 0.0f;
     const bool bypassedNow = bypassParam->get();
     outputStage.beginBlock (isAutoGainOn());
+    dither.setDepth ((Songsmith::Dither::Depth) juce::jlimit (0, 2, juce::roundToInt (ditherRaw->load (std::memory_order_relaxed))));
 
     for (int pos = 0; pos < total;)
     {
@@ -136,17 +199,78 @@ void SongsmithBusCompressorProcessor::processBlock (juce::AudioBuffer<float>& bu
         for (int c = 0; c < numCh; ++c)
         {
             ch[c] = buffer.getWritePointer (c, pos);
-            juce::FloatVectorOperations::copy (dryBuffer.getWritePointer (c), ch[c], num);   // the dry signal, for bypass
             const float arriving = buffer.getMagnitude (c, pos, num);
             inputPeak = juce::jmax (inputPeak, arriving);
             inputMeter.pushChannel (c, arriving);   // what arrives, before the compressor
         }
 
+        // audio-plugins#393: an Oversampling change fades out, switches once silent and fades back in (no clicks, nothing allocated).
+        const int wantOS = getOversamplingIndex();
+        if (wantOS != osActive)
+        {
+            if (! pathFade.isSmoothing() && pathFade.getCurrentValue() <= 0.0f)
+            {
+                switchPath (wantOS);
+                pathFade.setTargetValue (1.0f);
+            }
+            else
+            {
+                pathFade.setTargetValue (0.0f);
+            }
+        }
+
+        // The dry signal for Bypass, delayed by the path's latency so it lines up with the processed one.
+        const int latency = osLatency[(size_t) osActive];
+        for (int c = 0; c < numCh; ++c)
+        {
+            auto* d = dryBuffer.getWritePointer (c);
+            if (latency == 0)
+            {
+                juce::FloatVectorOperations::copy (d, ch[c], num);
+                continue;
+            }
+            auto* ring = dryRing.getWritePointer (c);
+            const int size = dryRing.getNumSamples();
+            int w = dryRingPos;
+            for (int i = 0; i < num; ++i)
+            {
+                d[i] = ring[(w - latency + size) % size];
+                ring[w] = ch[c][i];
+                w = (w + 1) % size;
+            }
+        }
+        if (latency > 0)
+            dryRingPos = (dryRingPos + num) % dryRing.getNumSamples();
+
         // The engine always runs, even when bypassed, so un-bypassing never glitches.
         outputStage.measureInput (ch, numCh, num);   // Auto Gain compares what comes out with what went in
-        engine.process (ch, numCh, num);
-        outputStage.process (ch, numCh, num, outputTrimRaw->load (std::memory_order_relaxed));   // Auto Gain, then Output Trim
+        if (osActive == 0)
+        {
+            engine.process (ch, numCh, num);
+        }
+        else
+        {
+            auto& os = *oversamplers[(size_t) osActive];
+            juce::dsp::AudioBlock<float> block (ch, (size_t) numCh, (size_t) num);
+            auto up = os.processSamplesUp (block);
+            float* upCh[SongsmithBus::Engine::maxChannels] = {};
+            for (int c = 0; c < numCh; ++c)
+                upCh[c] = up.getChannelPointer ((size_t) c);
+            engine.process (upCh, numCh, (int) up.getNumSamples());
+            os.processSamplesDown (block);
+        }
         reduction = juce::jmax (reduction, engine.readMaxReductionDb());
+
+        if (pathFade.isSmoothing() || pathFade.getTargetValue() < 1.0f)
+            for (int i = 0; i < num; ++i)
+            {
+                const float g = pathFade.getNextValue();
+                for (int c = 0; c < numCh; ++c)
+                    ch[c][i] *= g;
+            }
+
+        outputStage.process (ch, numCh, num, outputTrimRaw->load (std::memory_order_relaxed));   // Auto Gain, then Output Trim
+        dither.process (ch, numCh, num);   // audio-plugins#393: last, at the host's rate, before the Bypass mix (the dry sound is never dithered)
 
         if (bypassMix.isSmoothing())
         {
@@ -212,6 +336,7 @@ juce::ValueTree SongsmithBusCompressorProcessor::createState()
     ui.setProperty ("editorWidth", editorWidth.load(), nullptr);
     ui.setProperty ("preset", presets.currentName, nullptr);
     ui.setProperty ("presetHint", presets.currentHint, nullptr);
+    ui.setProperty ("setLevelsTarget", setLevelsTargetDb.load(), nullptr);   // audio-plugins#393
     state.appendChild (ui, nullptr);
     return state;
 }
@@ -261,6 +386,11 @@ void SongsmithBusCompressorProcessor::restoreFromValueTree (const juce::ValueTre
                                                                        : BusComp::EditorLayout::defaultWidth));
     presets.currentName = ui.isValid() ? ui.getProperty ("preset", juce::String()).toString() : juce::String();
     presets.currentHint = ui.isValid() ? ui.getProperty ("presetHint", juce::String()).toString() : juce::String();
+    {   // audio-plugins#393: the Set Levels target; 2 dB when the session has none or it is damaged.
+        const float t = ui.isValid() ? (float) ui.getProperty ("setLevelsTarget", BusComp::Calibration::defaultTargetDb) : BusComp::Calibration::defaultTargetDb;
+        setLevelsTargetDb.store (std::isfinite (t) ? juce::jlimit (BusComp::Calibration::minTargetDb, BusComp::Calibration::maxTargetDb, t)
+                                                   : BusComp::Calibration::defaultTargetDb);
+    }
 }
 
 //==============================================================================
