@@ -10,9 +10,9 @@ A bus compressor that glues a mix or a group of sounds together, inspired by the
 
 ## The layout (songsmithstudio#10)
 
-Two zones, like a console. The **control panel** at the left holds the five controls in a grid: **Threshold** and **Make-up Gain** on top, **Attack**, **Release** and **Ratio** below, with blue-capped knobs on a graphite panel. The **metering zone** at the right is set slightly into the same graphite (since audio-plugins#393; it was near-black): the analogue **Gain Reduction** needle meter, then the suite's **Input** level meter, then the **Gain Reduction** bar and the **Output** meter at the far edge. Nothing about the sound, the controls' values, the presets or the saved state changed.
+Two zones, like a console. The **control panel** at the left holds the five controls in a grid: **Threshold** and **Make-up Gain** on top, **Attack**, **Release** and **Ratio** below, with blue-capped knobs on a graphite panel. The **metering zone** at the right is set slightly into the same graphite (since audio-plugins#393; it was near-black): the analogue **Gain Reduction** needle meter, centred, then the **Gain Reduction** bar and the **Output** meter in the Output section at the far edge. Nothing about the sound, the controls' values, the presets or the saved state changed.
 
-- **Input meter (new):** the level arriving, per channel, before the compressor, with the same clip warning and held peak as the Output meter, so you can see level in, gain reduction and level out together.
+- **Input meter (removed in audio-plugins#395):** a separate level meter for what arrives showed beside the Output section until 0.5.91. It looked like a second Output meter, so it was taken out; the only level meter is now the Output one at the far right.
 - **Not added:** this plugin has no sidechain high-pass filter or Mix control, so there are none on the panel; the redesign did not change what the compressor does.
 - It is inspired by the layout and feel of a console bus compressor, not a copy of any product's panel, artwork, logo or wording. The earlier layout is in [docs/images/editor-drum-bus-punch.png](docs/images/editor-drum-bus-punch.png).
 
@@ -32,6 +32,18 @@ It turns the loud parts of a stereo sound down a little, so the whole thing sits
   *A real screenshot, rendered by the test executable (`BusCompressorTests --screenshot <file>`).*
 
 The needle meter in the middle of the metering zone is the **Gain Reduction** meter (audio-plugins#371): the needle rests at **0** on the right, meaning no reduction, and swings left as the compressor turns the level down, to 20 dB at the left end; past 10 dB the scale turns red. The first few decibels, where a bus compressor usually works, have the most room on the scale. The exact figure is printed under the meter. At the far right, as in every Songsmith plugin, one box headed **Output** holds a tall **Gain Reduction** bar, the **Output** meter (left and right channels, clip warning, held peak; sample peak after the compressor, Make-up Gain, Auto Gain, Output Trim and Bypass, not true peak), a small **Output Trim** knob with its dB value (hover over it to see its name; there is no caption under it, as in every Songsmith plugin) and an **Auto Gain** button (songsmithstudio#16). Also: **Bypass** at the top right, **Undo** and **Redo**, a **Preset** menu with five starting points and your own saved presets, and **Processing Load** at the bottom left.
+
+## One level meter, at the far right (audio-plugins#395)
+
+| Before (0.5.91) | After |
+|---|---|
+| ![before](docs/images/bus-395/before.png) | ![after](docs/images/bus-395/after.png) |
+
+*Real screenshots rendered by the test executable (`BusCompressorTests --screenshot <file>`); 200 %: [docs/images/bus-395/after-200.png](docs/images/bus-395/after-200.png).*
+
+- The separate stereo meter between the needle meter and the Output section has gone. It showed the level coming in, but it looked like a second Output meter. The **Output** meter in the Output section at the far right, beside the **Gain Reduction** bar, Output Trim and Auto Gain, is the only level meter now.
+- The needle meter, its readout, **Set Levels** and **Target** are centred in the space it left. Nothing about the sound, the controls, the presets or the saved state changed.
+- The Optical Leveller was checked too: it already has only the Output meter in its Output section, so it is unchanged, and a test now keeps both plugins to one level meter.
 
 ## Set Levels, Dither and Oversampling, and one console finish (audio-plugins#393)
 

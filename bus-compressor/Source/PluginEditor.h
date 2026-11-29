@@ -58,7 +58,6 @@ public:
     BusComp::UI::NeedleMeter& getMeter() noexcept { return meter; }
     Songsmith::UI::MeterColumn& getMeterColumn() noexcept { return meterColumn; }
     Songsmith::UI::OutputPanel& getOutputPanel() noexcept { return outputPanel; }
-    Songsmith::UI::OutputMeterDisplay& getInputMeter() noexcept { return inputMeterDisplay; }
     juce::Rectangle<int> getControlPanelBounds() const noexcept { return { BusComp::EditorLayout::panelX, BusComp::EditorLayout::panelY, BusComp::EditorLayout::panelWidth, BusComp::EditorLayout::panelHeight }; }
     juce::Rectangle<int> getMeteringZoneBounds() const noexcept { return { BusComp::EditorLayout::wellX, BusComp::EditorLayout::wellY, BusComp::EditorLayout::wellRight - BusComp::EditorLayout::wellX, BusComp::EditorLayout::wellHeight }; }
     BusKnob& getThresholdKnob() noexcept { return thresholdKnob; }
@@ -120,7 +119,6 @@ private:
     juce::AudioProcessorValueTreeState::ButtonAttachment bypassAttachment;
 
     BusComp::UI::NeedleMeter meter;
-    Songsmith::UI::OutputMeterDisplay inputMeterDisplay;   // songsmithstudio#10: the Input level, beside Gain Reduction and Output
     // songsmithstudio#16: the suite's Output panel at the far right: Gain Reduction and Output, a compact Output Trim and Auto Gain.
     Songsmith::UI::OutputPanel outputPanel { true };
     Songsmith::UI::MeterColumn& meterColumn = outputPanel.getMeters();
