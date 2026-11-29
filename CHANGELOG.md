@@ -6,6 +6,7 @@ Every Songsmith plugin, installer and release shares one version number, kept in
 ## Unreleased
 
 - **Songsmith Optical Leveller: Dither, and a metal finish.** A **Dither** choice (Off, 16-bit or 24-bit) now sits just left of Oversampling, as in the Maximiser. Leave it off unless the leveller is the last thing before your final export at that bit depth. It is off by default and your existing projects sound exactly as before. The Output panel now sits on the same brushed faceplate as the rest of the plugin instead of a dark box, and the knobs have metal caps to match. There is nothing you need to do.
+- **Songsmith Compressor: Output Trim steps aside while Auto Gain is on.** With **Auto Gain** switched on, the small Output Trim knob is greyed out, because Auto Gain is setting the level for you; hover over it to see why. A trim you set earlier still applies, so the level never jumps when you switch Auto Gain on or off. Switch Auto Gain off to change the trim. Your saved projects and automation are unchanged; there is nothing you need to do.
 
 ## 0.5.89
 

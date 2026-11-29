@@ -183,6 +183,7 @@ SongsmithCompressorAudioProcessorEditor::SongsmithCompressorAudioProcessorEditor
     outputPanel.getTrim().setRange (Comp::minOutputTrimDb, Comp::maxOutputTrimDb, 0.1);
     outputPanel.getTrim().updateText();
     outputPanel.setAutoGainExplanation ("It compares the loudness going in with the loudness coming out of the compressor and corrects the difference by up to 12 dB either way. With Auto Makeup on, the level is already matched, so you rarely need both.");
+    outputTrimTip = outputPanel.getTrim().getTooltip();   // audio-plugins#372: kept for when Auto Gain is off again
     content.addAndMakeVisible (outputPanel);
 
     diagnostics = std::make_unique<Songsmith::Diagnostics::Bar> (proc, proc.loadMeter, JucePlugin_Name);
@@ -320,11 +321,36 @@ void SongsmithCompressorAudioProcessorEditor::refreshLook()
     panel.repaint();
 }
 
+juce::String SongsmithCompressorAudioProcessorEditor::outputTrimTipWhileAutoGain (double trimDb)
+{
+    juce::String tip ("Output Trim: greyed out while Auto Gain is on, because Auto Gain is setting the level for you. ");
+    if (std::abs (trimDb) < 0.05)
+        tip << "Nothing to do; switch Auto Gain off to set the level yourself.";
+    else
+        tip << "Your earlier setting of " << (trimDb > 0.0 ? "+" : "") << juce::String (trimDb, 1)
+            << " dB still applies after Auto Gain, so the level does not jump. Switch Auto Gain off to change it.";
+    return tip;
+}
+
 void SongsmithCompressorAudioProcessorEditor::syncFromParameters()
 {
     // Makeup Gain does nothing while Auto Makeup is on, so it is greyed out (its tooltip says why).
     makeupSlider.setEnabled (! autoMakeupButton.getToggleState());
     graph.setThresholdDb (proc.getEngineParams().thresholdDb);
+
+    // audio-plugins#372: while Auto Gain is on, the Output Trim knob is greyed out and cannot be turned, so Auto Gain and
+    // a manual trim are not fighting over the level. The sound path is unchanged: a trim set before keeps applying after
+    // Auto Gain (the suite's Output panel contract), so switching Auto Gain on or off never makes the level jump, and
+    // host automation of Output Trim still works. The tooltip says why, and what the knob is still doing.
+    auto& trim = outputPanel.getTrim();
+    const bool autoGainOn = proc.isAutoGainOn();
+    if (trim.isEnabled() == autoGainOn || trimTipValue != trim.getValue())
+    {
+        trim.setEnabled (! autoGainOn);
+        trim.setAlpha (autoGainOn ? 0.45f : 1.0f);
+        trimTipValue = trim.getValue();
+        trim.setTooltip (autoGainOn ? outputTrimTipWhileAutoGain (trimTipValue) : outputTrimTip);
+    }
 }
 
 void SongsmithCompressorAudioProcessorEditor::updateMeters (double elapsedSeconds)

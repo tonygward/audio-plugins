@@ -58,6 +58,9 @@ public:
     void syncFromParameters();
     void updateMeters (double elapsedSeconds);
 
+    // audio-plugins#372: the Output Trim tooltip while Auto Gain has the knob greyed out (the wording tests read it).
+    static juce::String outputTrimTipWhileAutoGain (double trimDb);
+
 private:
     void timerCallback() override;
     void layoutContent();
@@ -113,6 +116,10 @@ private:
     Songsmith::UI::OutputMeterDisplay& outputMeter = outputPanel.getMeters().getOutput();
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> outputTrimAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> autoGainAttachment;
+
+    // audio-plugins#372: the Output Trim tooltip, and the one shown while Auto Gain has the knob greyed out.
+    juce::String outputTrimTip;
+    double trimTipValue = 0.0;
     juce::String lastAutoGainText;
 
     // Latency and the optional Processing Load readout, in the strip below the controls.
