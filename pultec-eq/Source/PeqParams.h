@@ -89,11 +89,12 @@ namespace Peq
         // PEQ-04: a configuration row (the EQ Mode dropdown) sits under the title bar, outside the blue panel, so the panel starts
         // lower (plateTop) and the window is taller by the row and by a little more room for the Mid Shaper's two-line switch.
         constexpr int modeRowY = 58, modeRowHeight = 28, plateTop = modeRowY + modeRowHeight + 6;
-        constexpr int designWidth = 1144, contentHeight = 500;   // the controls sit above the footer strip; 128 wider than before for the Output panel (songsmithstudio#16)
+        // audio-plugins#376: 72 narrower than 1144, because the Output panel is now one column (Output Trim above Auto Gain).
+        constexpr int designWidth = 1072, contentHeight = 500;   // the controls sit above the footer strip
         constexpr int footerHeight = 28;                         // the latency and Processing Load strip below them
         constexpr int designHeight = contentHeight + footerHeight;
         constexpr int defaultWidth = designWidth;
-        constexpr int minWidth = 858, maxWidth = 3432;           // 75 % to 300 %
+        constexpr int minWidth = 804, maxWidth = 3216;           // 75 % to 300 %
 
         inline int constrainWidth (int width) noexcept { return juce::jlimit (minWidth, maxWidth, width); }
         inline int heightFor (int width) noexcept      { return juce::roundToInt ((double) width * designHeight / designWidth); }

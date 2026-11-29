@@ -1178,7 +1178,13 @@ public:
             expect (panel.getLocalBounds().contains (panel.getMetersBounds()) && panel.getMetersBounds().getRight() == panel.getWidth() - Songsmith::UI::OutputPanel::padding,
                     context + ": the meter is at the panel's right edge");
             expect (panel.getTrimBounds().getY() >= panel.getMetersBounds().getBottom(), context + ": Output Trim under the meters");
-            expect (panel.getAutoGainBounds().getX() >= panel.getTrimBounds().getRight() - 8, context + ": Auto Gain beside Output Trim");
+            // audio-plugins#376: one column. Auto Gain directly under the Output Trim knob, on the same centre line, in the space the
+            // caption used to take; the panel is the stacked width, so the editor did not keep the old two-column width.
+            expect (panel.isStacked(), context + ": the Output panel is one column");
+            expectEquals (panel.getWidth(), Songsmith::UI::OutputPanel::stackedWidthFor (false), context + ": as narrow as one column");
+            expectEquals (panel.getAutoGainBounds().getY() - panel.getTrim().getBottom(), Songsmith::UI::OutputPanel::rowGap, context + ": Auto Gain directly under the Output Trim knob");
+            expect (std::abs (panel.getAutoGainBounds().getCentreX() - panel.getTrim().getBounds().getCentreX()) <= 1, context + ": on the same centre line");
+            expect (panel.getX() - ed->getCurve().getRight() <= 16 && panel.getX() > ed->getCurve().getRight(), context + ": no wasted gap between the curve and the panel");
             expect (! panel.getTrimBounds().intersects (panel.getAutoGainBounds()), context + ": Output Trim and Auto Gain do not overlap");
             Songsmith::UI::Testing::checkOutputTrimConvention (*this, panel, context);   // audio-plugins#371
             expectEquals (meter.getTitle(), juce::String ("Output level"));

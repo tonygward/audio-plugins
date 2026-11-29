@@ -5,6 +5,8 @@ Every Songsmith plugin, installer and release shares one version number, kept in
 
 ## Unreleased
 
+- **Songsmith Passive EQ: a slimmer Output panel.** The Output Trim knob and **Auto Gain** now sit in one column under the meters, with Auto Gain directly under the knob, as in the Songsmith EQ. The window is a little narrower as a result. Nothing about the sound or your saved settings has changed; there is nothing you need to do.
+
 - **Songsmith Bus Compressor: a needle Gain Reduction meter.** The row of lamps in the middle has become an analogue needle meter, like a classic console bus compressor's. The needle rests at 0 on the right and swings left as the compressor turns the level down; the exact figure is still printed underneath. Nothing about the sound or your saved settings has changed; there is nothing you need to do.
 - **A cleaner Output panel in every plugin.** The "Output Trim" words under the small trim knob have gone in the Songsmith Compressor, Bus Compressor, Optical Leveller, Passive EQ and Analog Desk, as they already had in the Songsmith EQ. Hover over the knob to see its name and what it does; the knob, its editable dB value and Auto Gain are unchanged, and the level meters get a little taller. There is nothing you need to do.
 

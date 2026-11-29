@@ -38,7 +38,10 @@ namespace
     const juce::Rectangle<int> highPassGroup { 24, groupsTop, 450, groupsHeight };
     const juce::Rectangle<int> lowPassGroup  { 486, groupsTop, 450, groupsHeight };
     // The output meter runs the full height of the curve and the groups, on the right edge.
-    const juce::Rectangle<int> meterArea     = Songsmith::UI::OutputPanel::boundsFor (designWidth, curveTop, groupsTop + groupsHeight, false);   // songsmithstudio#16: the suite's Output panel, at its margin and place
+    // songsmithstudio#16: the suite's Output panel, at its margin and place. audio-plugins#376: one column, Output Trim directly above
+    // Auto Gain (as in the Songsmith EQ), so it is the stacked panel's width.
+    constexpr int outputPanelWidth = Songsmith::UI::OutputPanel::stackedWidthFor (false);
+    const juce::Rectangle<int> meterArea     { designWidth - Songsmith::UI::OutputPanel::margin - outputPanelWidth, curveTop, outputPanelWidth, groupsTop + groupsHeight - curveTop };
     constexpr int groupInset = 12, switchTop = 34, switchHeight = 28, knobTop = 70;
     constexpr int twoRowSwitchHeight = 52, midKnobTop = switchTop + twoRowSwitchHeight + 6;   // the Mid Shaper's switches have two rows
 
@@ -217,6 +220,7 @@ SongsmithPassiveEQEditor::SongsmithPassiveEQEditor (SongsmithPassiveEQProcessor&
     outputPanel.getTrim().setTextBoxIsEditable (true);
     outputPanel.getTrim().setRange (minOutputTrimDb, maxOutputTrimDb, 0.1);
     outputPanel.getTrim().updateText();
+    outputPanel.setStacked (true);   // audio-plugins#376: one column, Auto Gain directly under the Output Trim knob
     outputPanel.setAutoGainExplanation ("For this equaliser it compares the loudness going in with the loudness coming out, and corrects the difference by up to 12 dB either way, so a boost is not judged better just because it is louder.");
     content.addAndMakeVisible (outputPanel);
     for (auto* c : std::initializer_list<juce::Component*> { &lowSwitch, &highBoostSwitch, &highCutSwitch,
