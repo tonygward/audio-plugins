@@ -6,6 +6,7 @@ Every Songsmith plugin, installer and release shares one version number, kept in
 ## Unreleased
 
 - **Songsmith Passive EQ: Oversampling.** A new **Oversampling** choice (Off, 2× or 4×) sits at the right of the EQ Mode row, directly under Bypass, as in the Optical Leveller. It runs the equaliser at two or four times the sample rate inside the plugin, so a high boost or cut near the top of the hearing range keeps its intended shape. It uses more processing power and adds a little delay, which the plugin reports to your recording program so everything stays in time. It is off by default and your existing projects sound exactly as before; there is nothing you need to do.
+- **Songsmith Optical Leveller: each model has its own look again.** Silver is light brushed silver, Grey has a darker hammered grey finish, and Solid State is black. The knobs and the Output section now match the model you choose, and the black box behind the Output meters has gone. The look changes as soon as you pick a model. Only the appearance has changed; the sound and your settings are exactly as before, and there is nothing you need to do.
 
 ## 0.5.90
 

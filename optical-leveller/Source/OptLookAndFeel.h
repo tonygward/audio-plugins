@@ -37,6 +37,30 @@ namespace Opt::UI
     using Songsmith::UI::numbers;
     namespace Type = Songsmith::UI::Type;
 
+    // audio-plugins#391: each model has its own faceplate, and the knob caps and the Output section follow it. Original designs,
+    // not copies of any hardware faceplate.
+    //   Silver:      light brushed silver with dark ink (the faceplate every earlier version had).
+    //   Grey:        a darker, hammered grey finish (a fine mottled texture instead of the brushed grain), with light ink.
+    //   Solid State: black anodised, brushed, with light ink.
+    enum class Texture { brushed, hammered };
+
+    struct ModelLook
+    {
+        juce::Colour plateTop, plateBottom;   // the plate's shading, lit from the top
+        juce::Colour ink, inkDim;             // words, numbers and the knob pointers printed on it (4.5:1 or more on the plate)
+        Texture texture = Texture::brushed;
+    };
+
+    inline ModelLook lookFor (int model)
+    {
+        switch (model)
+        {
+            case 1:  return { juce::Colour (0xff565c64), juce::Colour (0xff464a51), juce::Colour (0xfff0f1f3), juce::Colour (0xffd8dbdf), Texture::hammered };
+            case 2:  return { juce::Colour (0xff2e3034), juce::Colour (0xff1f2023), juce::Colour (0xffeceef0), juce::Colour (0xffc4c7cc), Texture::brushed };
+            default: return { Colours::plateTop, Colours::plateBottom, Colours::plateInk, Colours::plateInkDim, Texture::brushed };
+        }
+    }
+
     // Fonts, buttons, knobs and combo boxes come from the shared Songsmith::UI::LookAndFeelBase.
     class LookAndFeel : public Songsmith::UI::LookAndFeelBase
     {
@@ -44,12 +68,23 @@ namespace Opt::UI
         LookAndFeel() : LookAndFeelBase (Colours::accent)
         {
             setColour (juce::Label::textColourId, Colours::text);
-            // audio-plugins#386: the pointer is dark ink on the metal caps, so the position reads clearly.
-            setColour (juce::Slider::rotarySliderFillColourId, Colours::plateInk);
+            setModel (0);
         }
 
-        // audio-plugins#386: the knob caps are spun metal in the faceplate's grey: lit from the top left, fine concentric
-        // machining rings, a bevelled rim. Every model shares the faceplate, so every model shares the caps.
+        // audio-plugins#391: the model in use, so the knob caps and pointers follow its faceplate.
+        void setModel (int model)
+        {
+            modelIndex = juce::jlimit (0, 2, model);
+            look = lookFor (modelIndex);
+            // audio-plugins#386: the pointer is in the plate's ink on the metal caps, so the position reads clearly.
+            setColour (juce::Slider::rotarySliderFillColourId, look.ink);
+        }
+
+        int getModel() const noexcept { return modelIndex; }
+        const ModelLook& getLook() const noexcept { return look; }
+
+        // audio-plugins#386, #391: the knob caps are spun metal in the faceplate's own colour: lit from the top left, fine
+        // concentric machining rings, a bevelled rim. Silver caps on Silver, grey on Grey, black on Solid State.
         void drawKnobCap (juce::Graphics& g, juce::Rectangle<float> cap, juce::Slider& s) override
         {
             const auto c = cap.getCentre();
@@ -59,12 +94,12 @@ namespace Opt::UI
             // A soft drop shadow, then the rim (a darker bevel), then the face.
             g.setColour (juce::Colours::black.withAlpha (0.35f * alpha));
             g.fillEllipse (cap.translated (1.0f, 1.5f));
-            g.setGradientFill (juce::ColourGradient (Colours::plateTop.brighter (0.35f), c.x - r, c.y - r,
-                                                     Colours::plateBottom.darker (0.45f), c.x + r, c.y + r, false));
+            g.setGradientFill (juce::ColourGradient (look.plateTop.brighter (0.35f), c.x - r, c.y - r,
+                                                     look.plateBottom.darker (0.45f), c.x + r, c.y + r, false));
             g.fillEllipse (cap);
             const auto face = cap.reduced (juce::jmax (1.5f, r * 0.09f));
-            g.setGradientFill (juce::ColourGradient (Colours::plateTop.brighter (0.22f), c.x - r * 0.6f, c.y - r * 0.7f,
-                                                     Colours::plateBottom.darker (0.18f), c.x + r * 0.6f, c.y + r * 0.8f, true));
+            g.setGradientFill (juce::ColourGradient (look.plateTop.brighter (0.22f), c.x - r * 0.6f, c.y - r * 0.7f,
+                                                     look.plateBottom.darker (0.18f), c.x + r * 0.6f, c.y + r * 0.8f, true));
             g.fillEllipse (face);
 
             // Concentric machining rings, lighter and darker in turn, so the cap reads as metal.
@@ -84,5 +119,9 @@ namespace Opt::UI
             g.setColour (juce::Colours::white.withAlpha (0.25f * alpha));
             g.drawEllipse (face, 0.6f);
         }
+
+    private:
+        int modelIndex = 0;
+        ModelLook look;
     };
 }

@@ -132,13 +132,15 @@ namespace Songsmith::UI
 
         bool isTrimNameVisible() const noexcept { return trimName.isVisible(); }
 
-        // audio-plugins#386: the panel is printed on the plugin's faceplate instead of sitting on a dark box (the Optical
-        // Leveller). The panel fills nothing, so the plate's own texture shows; the heading and outline are in the plate's
-        // dark ink; and the meters sit in a recessed dark window, so their light scales and numbers stay readable.
-        void setOnPlate (juce::Colour plateInk)
+        // audio-plugins#386, #391: the panel is printed on the plugin's faceplate instead of sitting on a dark box (the Optical
+        // Leveller). The panel fills nothing, so the plate's own texture shows everywhere, the meters' surround included (a
+        // shallow recess in the same texture, not a black window). The heading, the outline and the meters' scales and numbers
+        // are in the plate's ink: dark on a light plate, light on a dark one. Call it again when the plate changes (a new model).
+        void setOnPlate (juce::Colour plateInk, juce::Colour plateInkDim = {})
         {
             ink = plateInk;
             onPlate = true;
+            meters.setInk (plateInk, plateInkDim.isTransparent() ? plateInk.withMultipliedAlpha (0.85f) : plateInkDim);
             // The trim's value sits in a recessed dark well, like the plugin's other value fields, so it reads on the plate.
             trim.setColour (juce::Slider::textBoxBackgroundColourId, Colours::recess.withAlpha (0.9f));
             trim.setColour (juce::Slider::textBoxOutlineColourId, juce::Colours::black.withAlpha (0.5f));
@@ -149,7 +151,7 @@ namespace Songsmith::UI
         bool isOnPlate() const noexcept { return onPlate; }
         juce::Colour getHeadingColour() const noexcept { return onPlate ? ink : Colours::text; }
 
-        // The recessed window behind the meters when the panel is on a plate.
+        // The shallow recess around the meters when the panel is on a plate.
         juce::Rectangle<int> getMeterWindowBounds() const { return meters.getBounds().expanded (6, 4); }
 
         // Auto Gain is off and cannot be switched on until the plugin has the processing for it.
@@ -180,14 +182,16 @@ namespace Songsmith::UI
                 // An engraved outline on the plate: a dark line with a lit line just below it.
                 g.setColour (juce::Colours::white.withAlpha (0.18f));
                 g.drawRoundedRectangle (r.translated (0.0f, 1.0f).reduced (0.5f), 6.0f, 1.0f);
-                g.setColour (ink.withAlpha (0.45f));
+                g.setColour (ink.withAlpha (ink.getPerceivedBrightness() > 0.5f ? 0.22f : 0.45f));   // a light ink on a dark plate is softened
                 g.drawRoundedRectangle (r.reduced (0.5f), 6.0f, 1.0f);
 
-                // The meter window: recessed, in shadow at the top, catching the light on its bottom edge.
+                // The meters' surround: a shallow recess in the plate's own texture (a soft shadow along the top edge and an
+                // engraved outline), so the plate shows through and the model's colour carries into the Output section.
                 const auto w = getMeterWindowBounds().toFloat();
-                g.setGradientFill (juce::ColourGradient (Colours::recess.darker (0.3f), 0.0f, w.getY(), Colours::recess, 0.0f, w.getY() + 18.0f, false));
+                g.setGradientFill (juce::ColourGradient (juce::Colours::black.withAlpha (0.16f), 0.0f, w.getY(),
+                                                         juce::Colours::black.withAlpha (0.0f), 0.0f, w.getY() + 14.0f, false));
                 g.fillRoundedRectangle (w, 5.0f);
-                g.setColour (juce::Colours::black.withAlpha (0.6f));
+                g.setColour (juce::Colours::black.withAlpha (0.35f));
                 g.drawRoundedRectangle (w, 5.0f, 1.0f);
                 g.setColour (juce::Colours::white.withAlpha (0.22f));
                 g.drawLine (w.getX() + 5.0f, w.getBottom() + 0.5f, w.getRight() - 5.0f, w.getBottom() + 0.5f, 1.0f);

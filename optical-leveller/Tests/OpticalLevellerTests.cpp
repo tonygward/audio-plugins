@@ -18,6 +18,18 @@
 
 namespace
 {
+    // WCAG contrast ratio between two colours (1 to 21).
+    double contrast (juce::Colour a, juce::Colour b)
+    {
+        auto lum = [] (juce::Colour c)
+        {
+            auto ch = [] (juce::uint8 v) { const double x = v / 255.0; return x <= 0.03928 ? x / 12.92 : std::pow ((x + 0.055) / 1.055, 2.4); };
+            return 0.2126 * ch (c.getRed()) + 0.7152 * ch (c.getGreen()) + 0.0722 * ch (c.getBlue());
+        };
+        const double la = lum (a), lb = lum (b);
+        return (std::max (la, lb) + 0.05) / (std::min (la, lb) + 0.05);
+    }
+
     void setParam (SongsmithOpticalLevellerProcessor& p, const char* id, float value)
     {
         auto* rp = p.apvts.getParameter (id);
@@ -803,26 +815,35 @@ public:
                 p.apvts.getParameter (Opt::ditherId)->setValueNotifyingHost (1.0f);
                 expectEquals (dither.getSelectedItemIndex(), 2, where + "the box follows the parameter");
 
-                // The Output panel is printed on the faceplate: no dark box, the plate's ink, the meters in a dark window,
-                // and the trim's value in a dark well, so everything reads.
+                // audio-plugins#391: the Output panel is printed on the model's own faceplate: no dark box and no black window,
+                // the heading, scales and numbers in that plate's ink, and the trim's value in a dark well, so everything reads.
+                const auto look = Opt::UI::lookFor (model);
                 auto& panel = ed->getOutputPanel();
                 expect (panel.isOnPlate(), where + "the Output panel is on the faceplate");
-                expect (panel.getHeadingColour() == Opt::UI::Colours::plateInk, where + "its heading is in the plate's ink");
+                expect (panel.getHeadingColour() == look.ink, where + "its heading is in the plate's ink");
+                expect (panel.getMeters().getOutput().getInkText() == look.ink && panel.getMeters().getOutput().getInkDim() == look.inkDim,
+                        where + "the meter's scale and numbers are in the plate's ink");
                 expect (panel.getMeterWindowBounds().contains (panel.getMetersBounds()) && panel.getLocalBounds().contains (panel.getMeterWindowBounds()),
-                        where + "the meters sit in a recessed window inside the panel");
+                        where + "the meters sit in a shallow recess inside the panel");
                 expect (panel.getTrim().findColour (juce::Slider::textBoxBackgroundColourId).getAlpha() > 200, where + "the trim's value is in a dark well");
+                for (auto plateColour : { look.plateTop, look.plateBottom })
+                    expectGreaterOrEqual (contrast (look.inkDim, plateColour), 4.5, where + "the ink reads on the plate (4.5:1 or more)");
 
                 const auto image = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
                 const float s = ed->getContentScale();
                 auto at = [&] (juce::Point<int> designPoint) { return image.getPixelAt (juce::roundToInt ((float) designPoint.x * s), juce::roundToInt ((float) designPoint.y * s)); };
                 auto inContent = [&] (juce::Component& c) { return c.getBounds() + (c.getParentComponent() != ed->getChildComponent (0) ? c.getParentComponent()->getPosition() : juce::Point<int>()); };
                 const auto panelBounds = panel.getBounds();
+                const float plateBrightness = look.plateTop.interpolatedWith (look.plateBottom, 0.5f).getBrightness();
                 const auto plateSpot = at ({ panelBounds.getX() + 4, panelBounds.getBottom() - 4 });
-                expect (plateSpot.getBrightness() > 0.45f, where + "the panel's background is the light faceplate, not a dark box: " + juce::String (plateSpot.getBrightness()));
+                expectLessThan (std::abs (plateSpot.getBrightness() - plateBrightness), 0.1f,
+                                where + "the panel's background is the model's faceplate, not a dark box: " + juce::String (plateSpot.getBrightness()));
                 const auto window = panel.getMeterWindowBounds() + panelBounds.getPosition();
-                expect (at ({ window.getX() + 3, window.getCentreY() }).getBrightness() < 0.2f, where + "and the meter window is dark, so the light scales read");
+                const auto windowSpot = at ({ window.getX() + 3, window.getCentreY() });
+                expectLessThan (std::abs (windowSpot.getBrightness() - plateBrightness), 0.1f,
+                                where + "and so is the meters' surround, not a black window: " + juce::String (windowSpot.getBrightness()));
 
-                // Every knob cap is metal in the faceplate's grey, not the plain black cap, and its pointer is dark ink.
+                // Every knob cap is metal in the faceplate's own colour, and its pointer is in the plate's ink.
                 for (auto* slider : { &ed->getGainKnob().slider, &ed->getPeakReductionKnob().slider, &panel.getTrim() })
                 {
                     auto b = inContent (*slider);
@@ -830,11 +851,39 @@ public:
                         b = slider->getBounds() + panelBounds.getPosition();
                     const auto r = slider->getLookAndFeel().getSliderLayout (*slider).sliderBounds + b.getPosition();
                     const auto c = at (r.getCentre() + juce::Point<int> (r.getWidth() / 6, r.getHeight() / 6));   // on the cap, below right, where no pointer is at these settings
-                    expect (c.getBrightness() > 0.45f && std::abs (c.getRed() - c.getBlue()) < 30,
-                            where + slider->getTitle() + ": the cap is grey metal, not black: " + juce::String (c.getBrightness()));
-                    expect (slider->findColour (juce::Slider::rotarySliderFillColourId) == Opt::UI::Colours::plateInk, where + slider->getTitle() + ": a dark pointer");
+                    expect (std::abs (c.getBrightness() - plateBrightness) < 0.2f && std::abs (c.getRed() - c.getBlue()) < 30,
+                            where + slider->getTitle() + ": the cap is metal in the faceplate's colour: " + juce::String (c.getBrightness()));
+                    expect (slider->findColour (juce::Slider::rotarySliderFillColourId) == look.ink, where + slider->getTitle() + ": the pointer is in the plate's ink");
                 }
             }
+
+        beginTest ("audio-plugins#391: each model has its own faceplate, and switching updates the plate, knobs and Output section at once");
+        {
+            using Opt::UI::lookFor;
+            expect (lookFor (0).plateTop != lookFor (1).plateTop && lookFor (1).plateTop != lookFor (2).plateTop && lookFor (0).plateTop != lookFor (2).plateTop,
+                    "three different faceplate colours");
+            expect (lookFor (0).texture == Opt::UI::Texture::brushed && lookFor (1).texture == Opt::UI::Texture::hammered && lookFor (2).texture == Opt::UI::Texture::brushed,
+                    "Silver and Solid State brushed, Grey hammered");
+            expect (lookFor (0).plateTop == Opt::UI::Colours::plateTop && lookFor (0).ink == Opt::UI::Colours::plateInk, "Silver is the faceplate earlier versions had");
+
+            SongsmithOpticalLevellerProcessor p;
+            auto ed = make (p, Opt::EditorLayout::defaultWidth);
+            const auto spot = ed->getOutputPanel().getBounds().getBottomLeft() + juce::Point<int> (4, -4);
+            float previous = -1.0f;
+            for (int model : { 0, 1, 2, 0 })
+            {
+                setParam (p, Opt::modelId, (float) model);   // as a click on a model button, automation or a preset would
+                const auto look = lookFor (model);
+                const auto image = ed->createComponentSnapshot (ed->getLocalBounds(), true, 1.0f);
+                const float b = image.getPixelAt (spot.x, spot.y).getBrightness();
+                expect (ed->getOutputPanel().getHeadingColour() == look.ink, Opt::modelNames()[model] + ": the Output section follows at once");
+                expect (ed->getGainKnob().slider.findColour (juce::Slider::rotarySliderFillColourId) == look.ink, Opt::modelNames()[model] + ": the knobs follow at once");
+                expectLessThan (std::abs (b - look.plateTop.interpolatedWith (look.plateBottom, 0.5f).getBrightness()), 0.1f,
+                                Opt::modelNames()[model] + ": the plate follows at once, without reopening the editor");
+                expect (b != previous, Opt::modelNames()[model] + ": the plate changed");
+                previous = b;
+            }
+        }
 
         beginTest ("The faceplate is grey and textured, not flat, and the title bar keeps the suite's neutral look");
         {

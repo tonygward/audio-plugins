@@ -128,6 +128,15 @@ namespace Songsmith::UI
             }
         }
 
+        // audio-plugins#391: the colours of the column's words and numbers, for a column shown straight on a faceplate
+        // (see OutputMeterDisplay::setInk). The bars keep their own look.
+        void setInk (juce::Colour textColour, juce::Colour dimColour)
+        {
+            output.setInk (textColour, dimColour);
+            label.setColour (juce::Label::textColourId, dimColour);
+            value.setColour (juce::Label::textColourId, textColour);
+        }
+
         bool hasReduction() const noexcept { return hasGainReduction; }
         OutputMeterDisplay& getOutput() noexcept { return output; }
         GainReductionBar& getReduction() noexcept { return reduction; }
