@@ -7,6 +7,8 @@ Every Songsmith plugin, installer and release shares one version number, kept in
 
 - **Songsmith Compressor: Output Trim steps aside while Auto Gain is on.** With **Auto Gain** switched on, the small Output Trim knob is greyed out, because Auto Gain is setting the level for you; hover over it to see why. A trim you set earlier still applies, so the level never jumps when you switch Auto Gain on or off. Switch Auto Gain off to change the trim. Your saved projects and automation are unchanged; there is nothing you need to do.
 
+## 0.5.89
+
 - **Songsmith Bus Compressor: a needle Gain Reduction meter.** The row of lamps in the middle has become an analogue needle meter, like a classic console bus compressor's. The needle rests at 0 on the right and swings left as the compressor turns the level down; the exact figure is still printed underneath. Nothing about the sound or your saved settings has changed; there is nothing you need to do.
 - **A cleaner Output panel in every plugin.** The "Output Trim" words under the small trim knob have gone in the Songsmith Compressor, Bus Compressor, Optical Leveller, Passive EQ and Analog Desk, as they already had in the Songsmith EQ. Hover over the knob to see its name and what it does; the knob, its editable dB value and Auto Gain are unchanged, and the level meters get a little taller. There is nothing you need to do.
 
