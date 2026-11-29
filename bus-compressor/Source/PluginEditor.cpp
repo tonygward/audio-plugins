@@ -31,7 +31,11 @@ namespace
     // audio-plugins#393: Set Levels and its target sit in a row under the readout, so the three are centred together.
     constexpr int meterHeight = 190, readoutHeight = 28, levelsRowHeight = 26, levelsRowGap = 6;
     constexpr int rs = EditorLayout::rowShift;   // everything on the panels sits this much lower, under the configuration row
-    const juce::Rectangle<int> meterArea { EditorLayout::wellX + 16, EditorLayout::wellY + (EditorLayout::wellHeight - meterHeight - readoutHeight - levelsRowGap - levelsRowHeight) / 2, 240, meterHeight };
+    // audio-plugins#395: the only level meter is the Output one in the Output section at the far right, so the needle meter is centred
+    // in the space between the metering zone's left edge and that section.
+    constexpr int meterWidth = 240;
+    const int meterX = EditorLayout::wellX + (Songsmith::UI::OutputPanel::boundsFor (EditorLayout::designWidth, 0, 1, true).getX() - EditorLayout::wellX - meterWidth) / 2;
+    const juce::Rectangle<int> meterArea { meterX, EditorLayout::wellY + (EditorLayout::wellHeight - meterHeight - readoutHeight - levelsRowGap - levelsRowHeight) / 2, meterWidth, meterHeight };
     const juce::Rectangle<int> levelsRow { meterArea.getX(), meterArea.getBottom() + readoutHeight + levelsRowGap, meterArea.getWidth(), levelsRowHeight };
     constexpr int setLevelsWidth = 100, targetCaptionWidth = 50, targetFieldWidth = 76;
     const juce::Rectangle<int> thresholdArea { 36, 70 + rs, 250, 190 }, makeupArea { 302, 70 + rs, 250, 190 };
@@ -166,16 +170,10 @@ SongsmithBusCompressorEditor::SongsmithBusCompressorEditor (SongsmithBusCompress
     outputPanel.getTrim().updateText();
     outputPanel.setAutoGainExplanation ("It compares the loudness going in with the loudness coming out of the compressor, Make-up Gain included, and corrects the difference by up to 12 dB either way, so compressing harder is not judged better just because it is louder.");
     content.addAndMakeVisible (outputPanel);
-    inputMeterDisplay.setTooltip ("Input level of the left and right channels, before the compressor. The number under the warning is the highest sample level held "
-                                  "for 1.5 seconds. This is sample peak, not true peak. Nothing to do unless the clip warning lights: then lower the level coming in "
-                                  "from the track. Click to clear the held number.");
-    inputMeterDisplay.setTitle ("Input level");
-    content.addAndMakeVisible (inputMeterDisplay);
 
     // audio-plugins#393: the metering zone and the Output section are in the control panel's brushed graphite, not a black box. The
     // meters' scales and numbers are printed in a light ink that reads on it (4.5:1 or more).
     outputPanel.setOnPlate (Colours::text, Colours::plateInkDim);
-    inputMeterDisplay.setInk (Colours::text, Colours::plateInkDim);
 
     // audio-plugins#393: the configuration row under the title bar, outside the textured panels: Dither, then Oversampling under Bypass.
     ditherLabel.setText ("Dither", juce::dontSendNotification);
@@ -330,8 +328,6 @@ void SongsmithBusCompressorEditor::layoutContent()
 {
     meter.setBounds (meterArea);
     outputPanel.setBounds (Songsmith::UI::OutputPanel::boundsFor (designWidth, (int) Songsmith::UI::titleBarHeight + 8 + rs, contentHeight - 12, true));
-    inputMeterDisplay.setBounds (outputPanel.getX() - EditorLayout::inputMeterGap - (int) Songsmith::UI::OutputMeterDisplay::preferredWidth, outputPanel.getY(),
-                                 (int) Songsmith::UI::OutputMeterDisplay::preferredWidth, outputPanel.getHeight());
     thresholdKnob.setBounds (thresholdArea);
     makeupKnob.setBounds (makeupArea);
     attackKnob.setBounds (attackArea);
@@ -499,12 +495,6 @@ void SongsmithBusCompressorEditor::advanceMeter (float seconds)
         meterColumn.update (m.readAndResetChannel (0), m.readAndResetChannel (1), m.channels.load (std::memory_order_relaxed),
                             m.clipLatched.load (std::memory_order_relaxed), gr,
                             juce::Time::getMillisecondCounterHiRes() * 0.001, seconds);
-
-        auto& in = proc.inputMeter;
-        in.readAndReset();
-        in.clipped.store (false, std::memory_order_relaxed);
-        inputMeterDisplay.update (in.readAndResetChannel (0), in.readAndResetChannel (1), in.channels.load (std::memory_order_relaxed),
-                                  in.clipLatched.load (std::memory_order_relaxed), juce::Time::getMillisecondCounterHiRes() * 0.001, seconds);
     }
 
     content.repaint (meterArea.getX(), meterArea.getY(), meterArea.getWidth(), meterArea.getHeight() + readoutHeight);

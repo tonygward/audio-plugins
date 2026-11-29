@@ -3,6 +3,10 @@
 Every Songsmith plugin, installer and release shares one version number, kept in the `VERSION` file. Each version has one release on the [Releases page](https://github.com/tonygward/audio-plugins/releases), tagged `vX.Y.Z`. Releases from before one shared version keep the tags they had (`v0.2.0` to `v0.4.0`, `compressor-v0.1.0`, `maximizer-v0.1.0`, `studio-v1.0.0`), and the plugin changelogs ([Songsmith EQ](eq/CHANGELOG.md), [Songsmith Maximiser](maximiser/CHANGELOG.md)) hold their earlier entries. Versions 1.1.0 to 1.3.8 came first: the suite was then renumbered to 0.5.0, which is why the numbers below 0.5.0 are higher.
 
 
+## Unreleased
+
+- **Songsmith Bus Compressor: one level meter.** The extra stereo meter between the needle meter and the Output section has gone, because it looked like a second Output meter. The Output meter at the far right, beside Gain Reduction, is the only one now, and the needle meter and Set Levels are centred in the space. The sound and your settings are exactly as before, and there is nothing you need to do.
+
 ## 0.5.91
 
 - **Songsmith Passive EQ: Oversampling.** A new **Oversampling** choice (Off, 2× or 4×) sits at the right of the EQ Mode row, directly under Bypass, as in the Optical Leveller. It runs the equaliser at two or four times the sample rate inside the plugin, so a high boost or cut near the top of the hearing range keeps its intended shape. It uses more processing power and adds a little delay, which the plugin reports to your recording program so everything stays in time. It is off by default and your existing projects sound exactly as before; there is nothing you need to do.

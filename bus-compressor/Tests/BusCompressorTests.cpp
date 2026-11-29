@@ -2,6 +2,7 @@
 // and the shared Songsmith checks. The engine is tested in EngineTests.cpp.
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <cmath>
+#include <functional>
 #include <random>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
@@ -744,20 +745,40 @@ public:
                 for (size_t j = i + 1; j < knobs.size(); ++j)
                     expect (! knobs[i]->getBounds().intersects (knobs[j]->getBounds()), context + ": no two controls overlap");
 
-            // The suite's meters stay, in the right-hand zone: the needle meter, then Input, then the Gain Reduction and Output column at the far edge.
+            // The suite's meters stay, in the right-hand zone: the needle meter, then the Gain Reduction and Output column at the far edge.
             expect (zone.contains (ed->getMeter().getBounds()), context + ": the gain reduction needle meter is in the metering zone");
-            expect (zone.contains (ed->getInputMeter().getBounds()) && zone.contains (ed->getOutputPanel().getBounds()), context + ": and so are the Input meter and the Gain Reduction and Output column");
-            expect (ed->getMeter().getRight() < ed->getInputMeter().getX() && ed->getInputMeter().getRight() < ed->getOutputPanel().getX(), context + ": needle meter, Input, then the Gain Reduction and Output column, left to right");
-            expectEquals (ed->getInputMeter().getY(), ed->getOutputPanel().getY(), context + ": the Input meter is as tall as the Output panel");
-            expectEquals (ed->getInputMeter().getHeight(), ed->getOutputPanel().getHeight());
-            expect (ed->getInputMeter().getTitle() == "Input level" && ed->getInputMeter().getTooltip().isNotEmpty(), context + ": named and described");
-            std::vector<juce::Component*> parts { &ed->getMeter(), &ed->getInputMeter(), &ed->getOutputPanel() };
+            expect (zone.contains (ed->getOutputPanel().getBounds()), context + ": and so is the Gain Reduction and Output column");
+            expect (ed->getMeter().getRight() < ed->getOutputPanel().getX(), context + ": needle meter, then the Gain Reduction and Output column, left to right");
+            std::vector<juce::Component*> parts { &ed->getMeter(), &ed->getOutputPanel() };
             for (auto* k : knobs) parts.push_back (k);
             for (size_t i = 0; i < parts.size(); ++i)
                 for (size_t j = i + 1; j < parts.size(); ++j)
                     expect (! parts[i]->getBounds().intersects (parts[j]->getBounds()), context + ": nothing overlaps");
             expect (ed->getBypassButton().getRight() <= content->getWidth(), context + ": Bypass is inside");
             Songsmith::UI::Wording::expectTextFits (*this, *ed, ed->getLookAndFeel(), context);
+        }
+
+        beginTest ("audio-plugins#395: one stereo level meter only, the Output meter in the far-right Output section, with the needle meter centred in the space left");
+        for (int width : { BusComp::EditorLayout::minWidth, BusComp::EditorLayout::defaultWidth, BusComp::EditorLayout::maxWidth })
+        {
+            SongsmithBusCompressorProcessor p;
+            auto ed = make (p, width);
+            const auto context = "at " + juce::String (width) + " px";
+            std::vector<Songsmith::UI::OutputMeterDisplay*> levelMeters;
+            std::function<void (juce::Component&)> collect = [&] (juce::Component& c)
+            {
+                if (auto* m = dynamic_cast<Songsmith::UI::OutputMeterDisplay*> (&c))
+                    levelMeters.push_back (m);
+                for (auto* child : c.getChildren())
+                    collect (*child);
+            };
+            collect (*ed);
+            expectEquals ((int) levelMeters.size(), 1, context + ": a single stereo level meter");
+            expect (levelMeters.size() == 1 && levelMeters[0] == &ed->getOutputPanel().getMeters().getOutput(), context + ": and it is the Output section's");
+            expect (ed->getOutputPanel().getRight() > ed->getMeter().getRight(), context + ": the Output section is at the far right");
+            const auto zone = ed->getMeteringZoneBounds(), meter = ed->getMeter().getBounds(), out = ed->getOutputPanel().getBounds();
+            expect (std::abs ((meter.getX() - zone.getX()) - (out.getX() - meter.getRight())) <= 2, context + ": the needle meter is centred between the zone's edge and the Output section");
+            expect (ed->getSetLevelsButton().isVisible() && ed->getMeteringZoneBounds().contains (ed->getSetLevelsButton().getBounds()), context + ": Set Levels stays");
         }
 
         beginTest ("audio-plugins#393: a plain configuration row under the title bar: Oversampling under Bypass, Dither just left of it, at every size");
@@ -803,7 +824,7 @@ public:
             expectEquals (ed->getTargetField().getText(), juce::String ("-2.0 dB"), context + ": 2 dB of reduction by default");
             expect (ed->getTargetField().getTitle() == "Target Gain Reduction" && ed->getTargetField().getTooltip().isNotEmpty(), context + ": named and explained");
             expect (ed->getSetLevelsButton().getTooltip().startsWith ("Set Levels:"), context + ": Set Levels is explained");
-            for (auto* other : { (juce::Component*) &ed->getMeter(), (juce::Component*) &ed->getInputMeter(), (juce::Component*) &ed->getOutputPanel() })
+            for (auto* other : { (juce::Component*) &ed->getMeter(), (juce::Component*) &ed->getOutputPanel() })
                 expect (! other->getBounds().intersects (button) && ! other->getBounds().intersects (field), context + ": nothing overlaps them");
         }
         {
@@ -878,8 +899,7 @@ public:
             expectLessThan (std::abs (zoneLevel - panelLevel), 0.06f, context + ": the metering zone matches it, not near-black: " + juce::String (zoneLevel) + " / " + juce::String (panelLevel));
             expectLessThan (std::abs (outLevel - panelLevel), 0.06f, context + ": and so does the Output section: " + juce::String (outLevel));
             expect (ed->getOutputPanel().isOnPlate(), context + ": the Output panel is printed on the graphite");
-            expect (ed->getOutputPanel().getMeters().getOutput().getInkDim() == BusComp::UI::Colours::plateInkDim
-                        && ed->getInputMeter().getInkDim() == BusComp::UI::Colours::plateInkDim, context + ": the meter scales are in the light ink");
+            expect (ed->getOutputPanel().getMeters().getOutput().getInkDim() == BusComp::UI::Colours::plateInkDim, context + ": the meter scale is in the light ink");
         }
         {
             auto lum = [] (juce::Colour c)
@@ -1034,7 +1054,7 @@ public:
             expect (ed->getMeter().ballistics.position() < 0.1f, "and returns to 0 when nothing is happening");
         }
 
-        beginTest ("songsmithstudio#10: the Input meter shows what arrives, before the compressor, per channel, and the editor shows it");
+        beginTest ("songsmithstudio#10: the processor measures what arrives, before the compressor, per channel (audio-plugins#395: no longer shown)");
         {
             SongsmithBusCompressorProcessor p;
             prepare (p, 48000.0, 480);

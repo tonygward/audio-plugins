@@ -2,6 +2,7 @@
 // and the shared Songsmith checks. The engine is tested in EngineTests.cpp.
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <cmath>
+#include <functional>
 #include <random>
 #include <set>
 #include "PluginProcessor.h"
@@ -856,6 +857,26 @@ public:
                     expect (slider->findColour (juce::Slider::rotarySliderFillColourId) == look.ink, where + slider->getTitle() + ": the pointer is in the plate's ink");
                 }
             }
+
+        beginTest ("audio-plugins#395: one stereo level meter only, the Output meter in the far-right Output section, for every model");
+        for (int model : { 0, 1, 2 })
+        {
+            SongsmithOpticalLevellerProcessor p;
+            setParam (p, Opt::modelId, (float) model);
+            auto ed = make (p, Opt::EditorLayout::defaultWidth);
+            std::vector<Songsmith::UI::OutputMeterDisplay*> levelMeters;
+            std::function<void (juce::Component&)> collect = [&] (juce::Component& c)
+            {
+                if (auto* m = dynamic_cast<Songsmith::UI::OutputMeterDisplay*> (&c))
+                    levelMeters.push_back (m);
+                for (auto* child : c.getChildren())
+                    collect (*child);
+            };
+            collect (*ed);
+            const auto context = "model " + juce::String (model);
+            expectEquals ((int) levelMeters.size(), 1, context + ": a single stereo level meter");
+            expect (levelMeters.size() == 1 && levelMeters[0] == &ed->getOutputPanel().getMeters().getOutput(), context + ": and it is the Output section's");
+        }
 
         beginTest ("audio-plugins#391: each model has its own faceplate, and switching updates the plate, knobs and Output section at once");
         {

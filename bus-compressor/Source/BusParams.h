@@ -47,14 +47,14 @@ namespace BusComp
     {
         // songsmithstudio#10: two zones, like a hardware console. The control panel at the left holds the five controls in a grid
         // (Threshold and Make-up Gain on top, Attack, Release and Ratio below); the recessed metering zone at the right holds the gain
-        // reduction lamps and, at the far edge, the suite's Input, Gain Reduction and Output meters.
+        // reduction lamps and, at the far edge, the suite's Gain Reduction and Output meters (audio-plugins#395: the separate Input
+        // meter read as a second Output meter, so it is no longer shown; the processor still measures the input).
         // audio-plugins#393: a configuration row directly under the title bar, outside the textured panels (Dither, then Oversampling
         // right-aligned under Bypass, as in the other plugins). Everything below it sits rowShift units lower, and the window is taller by it.
         constexpr int configRowY = 58, configRowHeight = 28, rowShift = 38;
         constexpr int designWidth = 1120, contentHeight = 440 + rowShift;   // above the footer strip
         constexpr int panelX = 16, panelY = 58 + rowShift, panelWidth = 556, panelHeight = contentHeight - panelY - 10;   // the control panel
         constexpr int wellX = panelX + panelWidth + 16, wellY = panelY, wellRight = designWidth - 16, wellHeight = panelHeight;   // the metering zone
-        constexpr int inputMeterGap = 14;   // between the Input meter and the Gain Reduction / Output column
         constexpr int footerHeight = 28;                         // the latency and Processing Load strip below them
         constexpr int designHeight = contentHeight + footerHeight;
         constexpr int defaultWidth = designWidth;
