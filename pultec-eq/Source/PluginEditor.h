@@ -8,6 +8,7 @@
 #include "../../shared/Source/SongsmithOutputMeter.h"
 #include "../../shared/Source/SongsmithOutputPanel.h"
 #include "../../shared/Source/SongsmithMeterColumn.h"
+#include "../../shared/Source/SongsmithDropdown.h"
 
 // A rotary control with its name above, a printed scale around it and a readable value below.
 class PeqKnob : public juce::Component
@@ -91,6 +92,7 @@ public:
     juce::ComboBox& getModeBox() noexcept { return modeBox; }
     juce::Label& getModeLabel() noexcept { return modeLabel; }
     int getShownMode() const noexcept { return shownMode; }
+    juce::ComboBox& getOversamplingBox() noexcept { return oversamplingBox; }   // audio-plugins#376: under Bypass, on the EQ Mode row
     PeqKnob& getMidLowKnob() noexcept { return midLowKnob; }
     PeqKnob& getMidDipKnob() noexcept { return midDipKnob; }
     PeqKnob& getMidHighKnob() noexcept { return midHighKnob; }
@@ -167,6 +169,8 @@ private:
 
     juce::TextButton bypassButton { "Bypass" };
     juce::AudioProcessorValueTreeState::ButtonAttachment bypassAttachment;
+    juce::ComboBox oversamplingBox;   // audio-plugins#376: Off, 2x or 4x, at the right of the EQ Mode row, directly under Bypass
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> oversamplingAttachment;
 
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
     juce::ComboBox presetBox;

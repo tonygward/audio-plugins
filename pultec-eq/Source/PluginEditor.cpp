@@ -277,6 +277,16 @@ SongsmithPassiveEQEditor::SongsmithPassiveEQEditor (SongsmithPassiveEQProcessor&
     Songsmith::UI::styleBypassButton (bypassButton);   // the suite's Bypass red
     content.addAndMakeVisible (bypassButton);
 
+    // audio-plugins#376: Oversampling, in the configuration row directly under Bypass (as in the Optical Leveller and Analog Compressor).
+    for (int i = 0; i < oversamplingNames().size(); ++i)
+        oversamplingBox.addItem (Songsmith::UI::Dropdown::oversamplingText (i), i + 1);
+    oversamplingBox.setTitle ("Oversampling");
+    oversamplingBox.setTooltip ("Oversampling: runs the equaliser at two or four times the sample rate inside the plugin, so a high boost or cut near the top of the "
+                                "hearing range keeps its shape instead of being squeezed. Off is how earlier versions sounded. It uses more processing power and adds "
+                                "a little delay, which the plugin tells your recording program about. Nothing to do unless you want it.");
+    oversamplingAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (p.apvts, oversamplingId, oversamplingBox);
+    content.addAndMakeVisible (oversamplingBox);
+
     // The window is resized by dragging the bottom-right corner; the size is saved with the session.
     setWantsKeyboardFocus (true);
     undoButton.setTitle ("Undo");
@@ -455,6 +465,10 @@ void SongsmithPassiveEQEditor::layoutContent()
     undoButton.setBounds (header.undo);
     redoButton.setBounds (header.redo);
     bypassButton.setBounds (header.bypass);
+    {   // audio-plugins#376: Oversampling at the right of the configuration row, right-aligned directly under Bypass.
+        const int width = Songsmith::UI::Dropdown::place (oversamplingBox, 0, modeRowY, modeRowHeight);
+        oversamplingBox.setTopLeftPosition (bypassButton.getRight() - width, modeRowY);
+    }
 
     diagnostics->setBounds (0, contentHeight, designWidth, footerHeight);
 }

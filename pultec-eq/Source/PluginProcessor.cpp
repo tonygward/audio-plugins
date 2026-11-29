@@ -34,11 +34,12 @@ SongsmithPassiveEQProcessor::SongsmithPassiveEQProcessor()
     lowPassRaw            = apvts.getRawParameterValue (Peq::lowPassFrequencyId);
     outputTrimRaw         = apvts.getRawParameterValue (Peq::outputTrimId);
     autoGainRaw           = apvts.getRawParameterValue (Peq::autoGainId);
+    oversamplingRaw       = apvts.getRawParameterValue (Peq::oversamplingId);
     bypassParam           = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter (Peq::bypassId));
     jassert (lowFrequencyRaw && lowBoostRaw && lowCutRaw && highBoostFrequencyRaw && highBoostRaw
              && highBandwidthRaw && highCutFrequencyRaw && highCutRaw && bypassParam
              && modeRaw && midLowFrequencyRaw && midLowBoostRaw && midDipFrequencyRaw && midDipRaw
-             && midHighFrequencyRaw && midHighBoostRaw && highPassRaw && lowPassRaw && outputTrimRaw && autoGainRaw);
+             && midHighFrequencyRaw && midHighBoostRaw && highPassRaw && lowPassRaw && outputTrimRaw && autoGainRaw && oversamplingRaw);
 
     dryBuffer.setSize (2, 512, false, true);   // resized in prepareToPlay
 }
@@ -105,6 +106,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithPassiveEQProcessor:
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { Peq::autoGainId, 4 }, "Auto Gain", false));
 
+    // audio-plugins#376 (version 5): Oversampling. Off by default, so every earlier session sounds as it did, with no delay.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { Peq::oversamplingId, 5 }, "Oversampling", Peq::oversamplingNames(), Peq::defaultOversampling));
+
     return layout;
 }
 
@@ -152,12 +157,62 @@ void SongsmithPassiveEQProcessor::prepareToPlay (double sampleRate, int samplesP
 
     outputStage.prepare (sampleRate);
     outputStage.setTrimImmediately (outputTrimRaw->load());
+
+    // audio-plugins#376: one oversampler per factor, made here (never on the audio thread) and kept ready for a switch.
+    baseRate = sampleRate;
+    using OS = juce::dsp::Oversampling<float>;
+    for (size_t k = 1; k < oversamplers.size(); ++k)
+    {
+        if (oversamplers[k] == nullptr)
+            oversamplers[k] = std::make_unique<OS> ((size_t) SongsmithPassive::Engine::maxChannels, k, OS::filterHalfBandPolyphaseIIR, true, true);
+        oversamplers[k]->initProcessing ((size_t) dryBuffer.getNumSamples());
+        oversamplers[k]->reset();
+        osLatency[k] = juce::roundToInt (oversamplers[k]->getLatencyInSamples());
+    }
+    dryRing.setSize (2, juce::jmax (osLatency[1], osLatency[2]) + 1, false, true, true);
+    pathFade.reset (sampleRate, pathFadeSeconds);
+    pathFade.setCurrentAndTargetValue (1.0f);
     engine.setParams (getEngineParams());
-    engine.prepare (sampleRate);
-    engine.setParams (getEngineParams());
+    switchPath (getOversamplingIndex());   // prepares the engine at the rate it runs at
+
     outputMeter.channels.store (juce::jlimit (1, (int) Songsmith::UI::OutputMeterState::maxChannels, getMainBusNumOutputChannels()), std::memory_order_relaxed);
     outputMeter.resetLatch (sampleRate);   // a new session or layout starts without a warning
-    setLatencySamples (0);
+    updateLatencyNow();
+    startTimerHz (10);   // reports a changed latency to the host from the message thread, never the audio thread
+}
+
+SongsmithPassiveEQProcessor::~SongsmithPassiveEQProcessor()
+{
+    stopTimer();
+}
+
+void SongsmithPassiveEQProcessor::reset()
+{
+    engine.reset();
+    for (size_t k = 1; k < oversamplers.size(); ++k)
+        if (oversamplers[k] != nullptr)
+            oversamplers[k]->reset();
+    dryRing.clear();
+    dryRingPos = 0;
+}
+
+void SongsmithPassiveEQProcessor::updateLatencyNow()
+{
+    const int latency = osLatency[(size_t) getOversamplingIndex()];
+    if (getLatencySamples() != latency)
+        setLatencySamples (latency);   // told to the host whenever it changes
+}
+
+// Switches the engine to the rate of an Oversampling setting. Allocation-free: only coefficients are re-derived.
+void SongsmithPassiveEQProcessor::switchPath (int index) noexcept
+{
+    engine.prepare (baseRate * (double) (1 << index));
+    engine.setParams (getEngineParams());
+    if (index > 0)
+        oversamplers[(size_t) index]->reset();
+    dryRing.clear();
+    dryRingPos = 0;
+    osActive = index;
 }
 
 void SongsmithPassiveEQProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -186,14 +241,72 @@ void SongsmithPassiveEQProcessor::processBlock (juce::AudioBuffer<float>& buffer
 
         float* ch[SongsmithPassive::Engine::maxChannels] = {};
         for (int c = 0; c < numCh; ++c)
-        {
             ch[c] = buffer.getWritePointer (c, pos);
-            juce::FloatVectorOperations::copy (dryBuffer.getWritePointer (c), ch[c], num);   // the dry signal, for bypass
+
+        // audio-plugins#376: an Oversampling change fades out, switches once silent and fades back in (no clicks, nothing allocated).
+        const int wantOS = getOversamplingIndex();
+        if (wantOS != osActive)
+        {
+            if (! pathFade.isSmoothing() && pathFade.getCurrentValue() <= 0.0f)
+            {
+                switchPath (wantOS);
+                pathFade.setTargetValue (1.0f);
+            }
+            else
+            {
+                pathFade.setTargetValue (0.0f);
+            }
         }
+
+        // The dry signal for Bypass, delayed by the path's latency so it lines up with the processed one.
+        const int latency = osLatency[(size_t) osActive];
+        for (int c = 0; c < numCh; ++c)
+        {
+            auto* d = dryBuffer.getWritePointer (c);
+            if (latency == 0)
+            {
+                juce::FloatVectorOperations::copy (d, ch[c], num);
+                continue;
+            }
+            auto* ring = dryRing.getWritePointer (c);
+            const int size = dryRing.getNumSamples();
+            int w = dryRingPos;
+            for (int i = 0; i < num; ++i)
+            {
+                d[i] = ring[(w - latency + size) % size];
+                ring[w] = ch[c][i];
+                w = (w + 1) % size;
+            }
+        }
+        if (latency > 0)
+            dryRingPos = (dryRingPos + num) % dryRing.getNumSamples();
 
         // The engine always runs, even when bypassed, so un-bypassing never glitches.
         outputStage.measureInput (ch, numCh, num);   // Auto Gain compares what comes out with what went in
-        engine.process (ch, numCh, num);
+        if (osActive == 0)
+        {
+            engine.process (ch, numCh, num);
+        }
+        else
+        {
+            auto& os = *oversamplers[(size_t) osActive];
+            juce::dsp::AudioBlock<float> block (ch, (size_t) numCh, (size_t) num);
+            auto up = os.processSamplesUp (block);
+            float* upCh[SongsmithPassive::Engine::maxChannels] = {};
+            for (int c = 0; c < numCh; ++c)
+                upCh[c] = up.getChannelPointer ((size_t) c);
+            engine.process (upCh, numCh, (int) up.getNumSamples());
+            os.processSamplesDown (block);
+        }
+
+        if (pathFade.isSmoothing() || pathFade.getTargetValue() < 1.0f)
+            for (int i = 0; i < num; ++i)
+            {
+                const float g = pathFade.getNextValue();
+                for (int c = 0; c < numCh; ++c)
+                    ch[c][i] *= g;
+            }
+
         outputStage.process (ch, numCh, num, outputTrimRaw->load (std::memory_order_relaxed));   // Auto Gain, then Output Trim
 
         if (bypassMix.isSmoothing())

@@ -141,8 +141,10 @@ public:
                 // songsmithstudio#16 (version 4): the Output panel. 0 dB and off, so an older session sounds as it did.
                 { "output_trim", -24.0f, 24.0f, 0.0f, "Output Trim" },
                 { "auto_gain", 0.0f, 1.0f, 0.0f, "Auto Gain" },
+                // audio-plugins#376 (version 5): Oversampling, Off by default, so an older session sounds as it did with no delay.
+                { "oversampling", 0.0f, 2.0f, 0.0f, "Oversampling" },
             };
-            expectEquals (p.getParameters().size(), (int) std::size (rows), "the nine original parameters (never renamed) and the nine PEQ-04 ones, no more");
+            expectEquals (p.getParameters().size(), (int) std::size (rows), "the nine original parameters (never renamed), the nine PEQ-04 ones, Output Trim, Auto Gain and Oversampling, no more");
             for (const auto& r : rows)
             {
                 auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p.apvts.getParameter (r.id));
@@ -281,6 +283,82 @@ public:
             expect (out[0] != signal, "and the processing is back");
         }
 
+        beginTest ("audio-plugins#376: Oversampling is real processing, reports its latency, keeps the sound, and is Off by default");
+        {
+            const double fs = 44100.0;
+            const int n = 44100;
+            const auto tone = sine (n, 0.25f, 1000.0, fs);
+            const auto top = sine (n, 0.25f, 15000.0, fs);
+
+            SongsmithPassiveEQProcessor off;
+            expectEquals (off.getOversamplingIndex(), 0, "Off by default");
+            setParam (off, Peq::highBoostFrequencyId, 6.0f);   // 16 kHz: where the sample rate squeezes the boost most
+            setParam (off, Peq::highBoostId, 10.0f);
+            prepare (off, fs, 512);
+            expectEquals (off.getLatencySamples(), 0, "Off adds no delay");
+            const auto toneOff = run (off, { tone, tone }, 512);
+            const auto topOff = run (off, { top, top }, 512);
+
+            for (int mode : { 1, 2 })
+            {
+                const auto context = juce::String (1 << mode) + "x";
+                SongsmithPassiveEQProcessor on;
+                setParam (on, Peq::highBoostFrequencyId, 6.0f);
+                setParam (on, Peq::highBoostId, 10.0f);
+                setParam (on, Peq::oversamplingId, (float) mode);
+                prepare (on, fs, 512);
+                const int latency = on.getOversamplingLatency (mode);
+                expectGreaterThan (latency, 0, context + ": a real filter has some delay");
+                expectEquals (on.getLatencySamples(), latency, context + ": the host is told the delay");
+                expectEquals (on.getActiveOversamplingIndex(), mode, context + ": the engine runs at the chosen rate");
+
+                const auto toneOn = run (on, { tone, tone }, 512);
+                expect (toneOn[0] != toneOff[0], context + ": it is not the same processing as Off");
+                const float toneDb = juce::Decibels::gainToDecibels (rms (toneOn[0], 22050) / rms (toneOff[0], 22050));
+                expectLessThan (std::abs (toneDb), 0.5f, context + ": well below the boost, the sound is the same to within 0.5 dB");
+
+                const auto topOn = run (on, { top, top }, 512);
+                const float topDb = juce::Decibels::gainToDecibels (rms (topOn[0], 22050) / rms (topOff[0], 22050));
+                expectLessThan (std::abs (topDb), 6.0f, context + ": near the top, the boost keeps roughly its level");
+                expect (std::all_of (topOn[0].begin(), topOn[0].end(), [] (float v) { return std::isfinite (v) && std::abs (v) < 4.0f; }), context + ": clean");
+
+                // Bypassed, the dry sound comes back exactly, delayed by the same amount so it lines up.
+                setParam (on, Peq::bypassId, 1.0f);
+                run (on, { tone, tone }, 512);   // let the fade finish
+                const auto dry = run (on, { tone, tone }, 512);
+                bool aligned = true;
+                for (int i = latency; i < n; ++i)
+                    aligned = aligned && std::abs (dry[0][(size_t) i] - tone[(size_t) (i - latency)]) < 1.0e-6f;
+                expect (aligned, context + ": bypassed, the dry signal, delayed to line up");
+            }
+
+            // Changing it while playing fades around the switch: no jump, nothing broken, and the host hears the new delay.
+            {
+                SongsmithPassiveEQProcessor p;
+                setParam (p, Peq::lowBoostId, 6.0f);
+                prepare (p, fs, 256);
+                const auto first = run (p, { tone, tone }, 256);
+                setParam (p, Peq::oversamplingId, 2.0f);
+                const auto second = run (p, { tone, tone }, 256);
+                expectEquals (p.getActiveOversamplingIndex(), 2, "the switch happens");
+                float biggestStep = 0.0f;
+                for (size_t i = 1; i < second[0].size(); ++i)
+                    biggestStep = std::max (biggestStep, std::abs (second[0][i] - second[0][i - 1]));
+                expectLessThan (biggestStep, 0.3f, "no click as it switches");
+                (void) first;
+            }
+
+            // A session saved before Oversampling existed (no such parameter) loads with Off.
+            SongsmithPassiveEQProcessor p;
+            setParam (p, Peq::oversamplingId, 2.0f);
+            juce::ValueTree old (p.apvts.state.getType());
+            old.setProperty ("stateVersion", 4, nullptr);
+            old.appendChild (juce::ValueTree ("PARAM", { { "id", Peq::lowBoostId }, { "value", 5.0f } }), nullptr);
+            p.restoreFromValueTree (old);
+            expectEquals (p.getOversamplingIndex(), 0, "an older session loads with Oversampling off");
+            expectWithinAbsoluteError (getParam (p, Peq::lowBoostId), 5.0f, 1.0e-4f, "and keeps its own settings");
+        }
+
         beginTest ("Saved state round-trips every parameter and the editor's own settings");
         {
             SongsmithPassiveEQProcessor a;
@@ -293,6 +371,7 @@ public:
             setParam (a, Peq::highCutFrequencyId, 0.0f);
             setParam (a, Peq::highCutId, 4.4f);
             setParam (a, Peq::bypassId, 1.0f);
+            setParam (a, Peq::oversamplingId, 2.0f);
             a.editorWidth = 1111;
             a.presets.currentName = "My Voice";
             const auto block = stateOf (a);
@@ -302,6 +381,7 @@ public:
             for (auto* id : soundIds)
                 expectWithinAbsoluteError (getParam (b, id), getParam (a, id), 1.0e-4f, juce::String (id));
             expectEquals (getParam (b, Peq::bypassId), 1.0f);
+            expectEquals (getParam (b, Peq::oversamplingId), 2.0f, "Oversampling is saved with the session");
             expectEquals (b.editorWidth.load(), 1111);
             expectEquals (b.presets.currentName, juce::String ("My Voice"));
 
@@ -671,6 +751,37 @@ public:
             Songsmith::UI::Testing::checkGlobalBypass (*this, *ed, *p.apvts.getParameter (Peq::bypassId), "Passive EQ");
             expect (ed->getTitleBounds().getRight() < ed->getPresetBox().getX(), "the title does not overlap the preset selector");
             expect (ed->getTitleHint().getBounds() == ed->getTitleBounds(), "the hint sits exactly over the title");
+        }
+
+        beginTest ("audio-plugins#376: Oversampling sits on the EQ Mode row directly under Bypass, at every size");
+        for (int width : { Peq::EditorLayout::minWidth, Peq::EditorLayout::defaultWidth, Peq::EditorLayout::maxWidth })
+        {
+            SongsmithPassiveEQProcessor p;
+            auto ed = make (p, width);
+            const auto context = "at " + juce::String (width) + " px";
+            auto& box = ed->getOversamplingBox();
+            const auto b = box.getBounds(), bypass = ed->getBypassButton().getBounds(), mode = ed->getModeBox().getBounds();
+            expect (box.isVisible(), context + ": shown");
+            expectEquals (b.getRight(), bypass.getRight(), context + ": right-aligned with Bypass");
+            expect (b.getY() >= bypass.getBottom(), context + ": below Bypass, which keeps its title-bar place");
+            expectEquals (b.getY(), mode.getY(), context + ": on the EQ Mode row");
+            expect (b.getX() > mode.getRight(), context + ": clear of the EQ Mode dropdown");
+            expect (b.getBottom() <= Peq::EditorLayout::plateTop, context + ": above the blue panel");
+            expectEquals (box.getNumItems(), 3, context + ": Off, 2x, 4x");
+            expectEquals (box.getTitle(), juce::String ("Oversampling"), context + ": accessible name");
+            expect (box.getTooltip().startsWith ("Oversampling:"), context + ": a tooltip that says what it does");
+            for (auto* sibling : box.getParentComponent()->getChildren())
+                if (sibling != &box && sibling->isVisible() && sibling->getWidth() > 0 && sibling != box.getParentComponent())
+                    expect (! sibling->getBounds().intersects (b), context + ": nothing overlaps it");
+        }
+        {
+            SongsmithPassiveEQProcessor p;
+            auto ed = make (p, Peq::EditorLayout::defaultWidth);
+            expectEquals (ed->getOversamplingBox().getSelectedItemIndex(), 0, "shows Off by default");
+            ed->getOversamplingBox().setSelectedItemIndex (2, juce::sendNotificationSync);
+            expectEquals (p.getOversamplingIndex(), 2, "choosing 4x sets the parameter");
+            setParam (p, Peq::oversamplingId, 1.0f);
+            expectEquals (ed->getOversamplingBox().getSelectedItemIndex(), 1, "automation moves the dropdown");
         }
 
         beginTest ("Layout: the curve on top, Low, High Boost and High Cut groups left to right, each frequency switch above the knobs it belongs to");
