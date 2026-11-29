@@ -44,7 +44,7 @@ It lifts or lowers the low end and the high end in broad, gentle strokes. The co
 - **High Boost** chooses a frequency (3, 4, 5, 8, 10, 12 or 16 kHz). **Boost** lifts the top end around it, and **Bandwidth** sets how wide the lift is, from broad to narrow.
 - **High Cut** chooses a frequency (5, 10 or 20 kHz). **Cut** turns everything above it down.
 
-The curve at the top shows the combined effect, from 20 Hz to 20 kHz. The **Output** panel on the right holds the two tall meters, which show the output level of the left and right channels in dBFS, a compact **Output Trim** knob under them, and an **Auto Gain** button beside it. Like the hardware it is modelled on, a boost makes the sound louder. If you want to judge the sound rather than the volume, switch on **Auto Gain**: it compares the loudness going in with the loudness coming out and corrects the difference by up to 12 dB either way. **Output Trim** is applied after it, so your own setting always has the last word. Both start at 0 dB and off, so a session saved before they existed sounds exactly as it did. If the CLIP warning lights, lower the boosts or the Output Trim. It measures sample peak, not true peak. Everything else is the same as the other Songsmith plugins: **Bypass** at the top right, **Undo** and **Redo**, a **Preset** menu, and **Processing Load** at the bottom left.
+The curve at the top shows the combined effect, from 20 Hz to 20 kHz. The **Output** panel on the right holds the two tall meters, which show the output level of the left and right channels in dBFS, a compact **Output Trim** knob under them with its dB value (hover over it to see its name), and the **Auto Gain** button directly under that, all in one column (audio-plugins#376). Like the hardware it is modelled on, a boost makes the sound louder. If you want to judge the sound rather than the volume, switch on **Auto Gain**: it compares the loudness going in with the loudness coming out and corrects the difference by up to 12 dB either way. **Output Trim** is applied after it, so your own setting always has the last word. Both start at 0 dB and off, so a session saved before they existed sounds exactly as it did. If the CLIP warning lights, lower the boosts or the Output Trim. It measures sample peak, not true peak. Everything else is the same as the other Songsmith plugins: **Bypass** at the top right, **Undo** and **Redo**, a **Preset** menu, and **Processing Load** at the bottom left.
 
 ![Songsmith Passive EQ with the output meters showing a tone](docs/images/editor-lead-vocal-air.png)
 
@@ -97,3 +97,13 @@ cmake --build pultec-eq/build --config Release
 ```
 
 `PassiveEQTests` checks the engine ([docs/reference.md](docs/reference.md)), the plugin (identity, parameters, saved state, Bypass, presets, Undo and Redo) and the editor (layout at every size, plain wording, the response curve, the shared Songsmith look), together with the shared Songsmith checks.
+
+## One-column Output panel (audio-plugins#376)
+
+| Before (0.5.88 with the caption removed) | After |
+|---|---|
+| ![before](docs/images/peq-376/before.png) | ![after](docs/images/peq-376/after.png) |
+
+*Real screenshots rendered by the test executable (`PassiveEQTests --screenshot <file>`); 200 %: [docs/images/peq-376/after-200.png](docs/images/peq-376/after-200.png).*
+
+The Output panel is one column, as in the Songsmith EQ: the meters, then the Output Trim knob and its value, then **Auto Gain** directly under it, in the space the "Output Trim" caption used to take. The panel is narrower, so the window is 72 design units narrower too (1072 instead of 1144 at 100 %; the interface size still goes from 75 % to 300 %). Bypass stays at the top right. Nothing about the sound, the controls or your saved settings changed. This plugin has no Oversampling, so there was none to move. Test: the Output panel checks in `PassiveEQTests`. Not yet verified in a DAW.
