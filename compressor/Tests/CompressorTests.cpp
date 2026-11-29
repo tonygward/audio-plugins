@@ -503,6 +503,54 @@ public:
             Songsmith::UI::Wording::expectTextFits (*this, *ed, ed->getLookAndFeel(), context);
         }
 
+        beginTest ("audio-plugins#372: while Auto Gain is on, Output Trim is greyed out and says why; the sound and its setting are unchanged");
+        {
+            SongsmithCompressorAudioProcessor p;
+            auto ed = make (p, Comp::EditorLayout::defaultWidth);
+            auto& trim = ed->getOutputPanel().getTrim();
+            const auto normalTip = trim.getTooltip();
+            expect (trim.isEnabled() && trim.getAlpha() == 1.0f, "Auto Gain off: the knob can be turned");
+            Songsmith::UI::Testing::checkOutputTrimConvention (*this, ed->getOutputPanel(), "Auto Gain off");
+
+            // Switched on from the button (or the host: the timer reads the parameter), the knob is greyed out.
+            setParam (p, Comp::outputTrimId, -3.0f);
+            ed->getOutputPanel().getAutoGain().setToggleState (true, juce::sendNotificationSync);
+            ed->syncFromParameters();
+            expect (getParam (p, Comp::autoGainId) > 0.5f, "the button switches Auto Gain on");
+            expect (! trim.isEnabled(), "the knob cannot be turned while Auto Gain is on");
+            expect (trim.getAlpha() < 0.6f, "and is visibly dimmed");
+            expectEquals (trim.getTooltip(), SongsmithCompressorAudioProcessorEditor::outputTrimTipWhileAutoGain (-3.0));
+            expect (trim.getTooltip().startsWith ("Output Trim:") && trim.getTooltip().contains ("-3.0 dB")
+                        && trim.getTooltip().containsIgnoreCase ("switch Auto Gain off"),
+                    "the tooltip names the knob, says what the old setting still does, and how to change it");
+            expectWithinAbsoluteError (getParam (p, Comp::outputTrimId), -3.0f, 1.0e-4f, "the trim keeps its value: nothing jumps");
+            expect (SongsmithCompressorAudioProcessorEditor::outputTrimTipWhileAutoGain (0.0).contains ("Nothing to do"),
+                    "at 0 dB the tooltip reassures instead");
+            Songsmith::UI::Testing::checkOutputTrimConvention (*this, ed->getOutputPanel(), "Auto Gain on");   // still named, still showing its value
+
+            // Off again (here by automation, as a host would), the knob comes back with its normal tooltip.
+            setParam (p, Comp::autoGainId, 0.0f);
+            ed->syncFromParameters();
+            expect (trim.isEnabled() && trim.getAlpha() == 1.0f, "Auto Gain off again: the knob can be turned");
+            expectEquals (trim.getTooltip(), normalTip);
+
+            // The sound path is the suite's contract, unchanged: Output Trim applies after Auto Gain even while the knob is
+            // greyed out, so a trim set before Auto Gain keeps its effect and switching never makes the level jump.
+            const auto in = noise (48000 * 3, 0.4f, 72);
+            auto render = [&] (float trimDb)
+            {
+                SongsmithCompressorAudioProcessor q;
+                setParam (q, Comp::autoGainId, 1.0f);
+                setParam (q, Comp::outputTrimId, trimDb);
+                prepare (q, 48000.0, 512);
+                return run (q, { in, in }, 512)[0];
+            };
+            const auto flat = render (0.0f), trimmed = render (-6.0f);
+            double a = 0.0, b = 0.0;
+            for (size_t i = flat.size() / 2; i < flat.size(); ++i) { a += (double) flat[i] * flat[i]; b += (double) trimmed[i] * trimmed[i]; }
+            expectWithinAbsoluteError (10.0 * std::log10 (b / a), -6.0, 0.05, "Output Trim still applies, after Auto Gain, by exactly its own amount");
+        }
+
         beginTest ("Every control uses the shared bevelled look, the embedded typeface and the type scale");
         {
             SongsmithCompressorAudioProcessor p;
@@ -1386,11 +1434,13 @@ struct ConsoleRunner final : juce::UnitTestRunner
 
 // CompressorTests --screenshot <file.png> [--scale 2]: renders the editor with some compression on the
 // meters to a PNG, so UI changes can be checked without a host.
-// look: 0 Clean, 1 to 4 Black, Blue, Anniversary, Lindell (songsmithstudio#23)
-static int renderScreenshot (const juce::File& file, float scale, int look = 0)
+// look: 0 Clean, 1 to 4 Black, Blue, Anniversary, Lindell (songsmithstudio#23); --auto-gain switches Auto Gain on (audio-plugins#372)
+static int renderScreenshot (const juce::File& file, float scale, int look = 0, bool autoGain = false)
 {
     SongsmithCompressorAudioProcessor p;
     p.applyPreset (0);
+    if (autoGain)   // audio-plugins#372: --auto-gain, Output Trim greyed out
+        setParam (p, Comp::autoGainId, 1.0f);
     if (look > 0)
     {
         setParam (p, Comp::warmthId, 1.0f);
@@ -1408,6 +1458,7 @@ static int renderScreenshot (const juce::File& file, float scale, int look = 0)
     }
     run (p, { in, in }, 512);
     editor->updateMeters (0.02);
+    editor->syncFromParameters();
 
     const auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, scale);
     file.deleteFile();
@@ -1441,7 +1492,10 @@ int main (int argc, char* argv[])
                 if (juce::String (argv[j]) == "--warmth")
                     look = 1;
             }
-            return renderScreenshot (juce::File::getCurrentWorkingDirectory().getChildFile (argv[i + 1]), scale, look);
+            bool autoGain = false;
+            for (int j = 1; j < argc; ++j)
+                autoGain = autoGain || juce::String (argv[j]) == "--auto-gain";
+            return renderScreenshot (juce::File::getCurrentWorkingDirectory().getChildFile (argv[i + 1]), scale, look, autoGain);
         }
 
     ConsoleRunner runner;

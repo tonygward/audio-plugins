@@ -18,7 +18,7 @@ The controls float in a panel on the graph. Drag it by its background to move it
 - **Release:** how quickly the sound returns to full level.
 - **Knee:** how gradually the turning down begins around Threshold. 0 is abrupt; larger is smoother.
 - **Makeup Gain** and **Auto Makeup:** raise the level after compression. Auto Makeup matches the level for a typical signal of -18 dBFS, so you do not have to; switch it off to set Makeup Gain yourself.
-- **Output Trim** and **Auto Gain** (in the Output box): **Output Trim** is a last level change, from -24 to +24 dB, applied after everything else; it is separate from Makeup Gain. **Auto Gain** keeps the loudness the same as the sound going in, correcting by up to 12 dB either way after listening for about two seconds; with Auto Makeup on the level is already matched, so you rarely need both. Both start neutral (0 dB, off), so projects saved before they existed sound exactly as they did.
+- **Output Trim** and **Auto Gain** (in the Output box): **Output Trim** is a last level change, from -24 to +24 dB, applied after everything else; it is separate from Makeup Gain. **Auto Gain** keeps the loudness the same as the sound going in, correcting by up to 12 dB either way after listening for about two seconds; with Auto Makeup on the level is already matched, so you rarely need both. Both start neutral (0 dB, off), so projects saved before they existed sound exactly as they did. While **Auto Gain** is on, the Output Trim knob is greyed out and cannot be turned, because Auto Gain is setting the level (audio-plugins#372); hover over it to see why. A trim you set earlier still applies on top of Auto Gain, so switching Auto Gain on or off never makes the level jump; switch Auto Gain off to change it. The knob has no caption under it: hover over it to see its name.
 
   ![Output panel](../docs/screenshots/sui-16-compressor-output-panel-after.png)
 
@@ -53,3 +53,13 @@ cmake -S compressor -B compressor/build -G "Visual Studio 18 2026" -A x64 -DJUCE
 cmake --build compressor/build --config Release
 .\compressor\build\CompressorTests_artefacts\Release\CompressorTests.exe
 ```
+
+## Output Trim while Auto Gain is on (audio-plugins#372)
+
+| Auto Gain off | Auto Gain on: Output Trim greyed out |
+|---|---|
+| ![Auto Gain off](docs/images/comp-372/after.png) | ![Auto Gain on](docs/images/comp-372/after-auto-gain-on.png) |
+
+*Real screenshots, rendered by the test executable (`CompressorTests --screenshot <file> [--auto-gain]`).*
+
+The signal path is unchanged on purpose: in every Songsmith plugin, Output Trim is applied after Auto Gain and is not measured by it, so a trim set before switching Auto Gain on keeps its effect. Only the editor changed: the knob is disabled and dimmed while Auto Gain is on, and its tooltip says what the earlier setting is still doing. Host automation of Output Trim still works. Test: "audio-plugins#372" in `CompressorTests`. Not yet verified in a DAW.
