@@ -15,6 +15,7 @@
 #include "PluginEditor.h"
 #include "../../shared/Tests/SongsmithControlSheet.h"
 #include "../../shared/Tests/SongsmithUITests.h"
+#include "../../shared/Tests/SongsmithOutputPanelTests.h"
 #include "../../shared/Tests/SongsmithHeaderTests.h"
 #include "../../shared/Tests/SongsmithDiagnosticsTests.h"
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
@@ -4658,6 +4659,7 @@ public:
                 expect (panel.getTrim().getTextBoxPosition() == juce::Slider::TextBoxBelow && panel.getTrim().isTextBoxEditable()
                         && panel.getTrim().getTextBoxWidth() > 0, context + ": the dB value is still shown and editable");
                 expectEquals (autoGain.getY() - knob.getBottom(), Songsmith::UI::OutputPanel::rowGap, context + ": no gap left where the caption was");
+                Songsmith::UI::Testing::checkOutputTrimConvention (*this, panel, context);   // audio-plugins#371: the suite-wide check too
                 expect (! trimBox.intersects (autoGain) && ! trimBox.intersects (panel.getMetersBounds())
                         && ! autoGain.intersects (panel.getMetersBounds()), context + ": no overlaps in the panel");
                 expect (panel.getLocalBounds().reduced (Songsmith::UI::OutputPanel::padding, 0).contains (trimBox)

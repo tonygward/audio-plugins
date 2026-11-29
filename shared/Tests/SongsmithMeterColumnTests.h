@@ -10,6 +10,7 @@
 #include <cmath>
 #include "../Source/SongsmithMeterColumn.h"
 #include "../Source/SongsmithOutputPanel.h"
+#include "SongsmithOutputPanelTests.h"
 
 template <class Processor, class Editor>
 class SongsmithMeterColumnTests final : public juce::UnitTest
@@ -56,6 +57,10 @@ public:
                 for (auto* sibling : parent->getChildren())
                     if (sibling != &col && sibling->isVisible() && sibling->getWidth() > 0)
                         expect (! sibling->getBounds().intersects (b), "no control overlaps the meter column");
+
+            // audio-plugins#371: where the column is in the shared Output panel, its Output Trim follows the suite convention.
+            if (auto* panel = dynamic_cast<OutputPanel*> (col.getParentComponent()))
+                Testing::checkOutputTrimConvention (*this, *panel, "Output panel");
         }
 
         beginTest ("The column shows what it is fed, and clears");

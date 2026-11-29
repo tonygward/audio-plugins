@@ -27,7 +27,9 @@ namespace
 
     // Layout, in design units (EditorLayout::designWidth x EditorLayout::designHeight). songsmithstudio#10: the control panel at the left
     // (Threshold and Make-up Gain on top, Attack, Release and Ratio below), the metering zone at the right.
-    const juce::Rectangle<int> lampArea { EditorLayout::wellX + 16, EditorLayout::panelY + 18, 240, 250 };   // the gain reduction lamps
+    // audio-plugins#371: the needle gain reduction meter, with its numeric readout under it, centred down the metering zone.
+    constexpr int meterHeight = 190, readoutHeight = 28;
+    const juce::Rectangle<int> meterArea { EditorLayout::wellX + 16, EditorLayout::wellY + (EditorLayout::wellHeight - meterHeight - readoutHeight) / 2, 240, meterHeight };
     const juce::Rectangle<int> thresholdArea { 36, 70, 250, 190 }, makeupArea { 302, 70, 250, 190 };
     const juce::Rectangle<int> attackArea { 36, 270, 172, 150 }, releaseArea { 208, 270, 172, 150 }, ratioArea { 380, 270, 172, 150 };
 
@@ -139,7 +141,7 @@ SongsmithBusCompressorEditor::SongsmithBusCompressorEditor (SongsmithBusCompress
     Songsmith::UI::styleBypassButton (bypassButton);   // the suite's Bypass red
     content.addAndMakeVisible (bypassButton);
 
-    meter.setTooltip ("Gain Reduction: how much the compressor is turning the level down, in decibels. Each lamp is one decibel.");
+    meter.setTooltip ("Gain Reduction: how much the compressor is turning the level down, in decibels. The needle rests at 0 on the right and swings left as the compressor works; 1 to 4 dB is typical gentle glue on a mix.");
     meter.setTitle ("Gain Reduction");
     content.addAndMakeVisible (meter);
     meterColumn.getOutput().setTooltip ("Output level of the left and right channels, after the compressor, Make-up Gain, Auto Gain, Output Trim and Bypass. The number under the warning is the highest sample level held for 1.5 seconds. "
@@ -241,7 +243,7 @@ void SongsmithBusCompressorEditor::resized()
 
 void SongsmithBusCompressorEditor::layoutContent()
 {
-    meter.setBounds (lampArea);
+    meter.setBounds (meterArea);
     outputPanel.setBounds (Songsmith::UI::OutputPanel::boundsFor (designWidth, (int) Songsmith::UI::titleBarHeight + 8, contentHeight - 12, true));
     inputMeterDisplay.setBounds (outputPanel.getX() - EditorLayout::inputMeterGap - (int) Songsmith::UI::OutputMeterDisplay::preferredWidth, outputPanel.getY(),
                                  (int) Songsmith::UI::OutputMeterDisplay::preferredWidth, outputPanel.getHeight());
@@ -322,11 +324,11 @@ void SongsmithBusCompressorEditor::paintContent (juce::Graphics& g)
     Songsmith::UI::LookAndFeelBase::drawTitleBar (g, r.withHeight (Songsmith::UI::titleBarHeight));
     Songsmith::UI::drawTitle (g, titleBounds.toFloat(), JucePlugin_Name, Colours::text, Colours::accent);
 
-    // Numeric gain reduction under the lamps (the lamps have a quick rise and a smooth fall; this shows the value).
+    // Numeric gain reduction under the needle (the needle has a quick rise and a smooth fall; this shows the value).
     g.setColour (Colours::text);
     g.setFont (numbers (Type::heading, Weight::Medium));
     g.drawText (gainReductionText (grDisplayDb),
-                juce::Rectangle<float> ((float) lampArea.getX(), (float) lampArea.getBottom() + 6.0f, (float) lampArea.getWidth(), 22.0f),
+                juce::Rectangle<float> ((float) meterArea.getX(), (float) meterArea.getBottom() + 6.0f, (float) meterArea.getWidth(), 22.0f),
                 juce::Justification::centred);
 }
 
@@ -371,7 +373,7 @@ void SongsmithBusCompressorEditor::advanceMeter (float seconds)
                                   in.clipLatched.load (std::memory_order_relaxed), juce::Time::getMillisecondCounterHiRes() * 0.001, seconds);
     }
 
-    content.repaint (lampArea.getX(), lampArea.getY(), lampArea.getWidth(), lampArea.getHeight() + 70);
+    content.repaint (meterArea.getX(), meterArea.getY(), meterArea.getWidth(), meterArea.getHeight() + 70);
 }
 
 //==============================================================================

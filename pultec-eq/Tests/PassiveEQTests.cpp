@@ -8,6 +8,7 @@
 #include "PluginEditor.h"
 #include "../../shared/Tests/SongsmithControlSheet.h"
 #include "../../shared/Tests/SongsmithUITests.h"
+#include "../../shared/Tests/SongsmithOutputPanelTests.h"
 #include "../../shared/Tests/SongsmithHeaderTests.h"
 #include "../../shared/Tests/SongsmithDiagnosticsTests.h"
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
@@ -1179,6 +1180,7 @@ public:
             expect (panel.getTrimBounds().getY() >= panel.getMetersBounds().getBottom(), context + ": Output Trim under the meters");
             expect (panel.getAutoGainBounds().getX() >= panel.getTrimBounds().getRight() - 8, context + ": Auto Gain beside Output Trim");
             expect (! panel.getTrimBounds().intersects (panel.getAutoGainBounds()), context + ": Output Trim and Auto Gain do not overlap");
+            Songsmith::UI::Testing::checkOutputTrimConvention (*this, panel, context);   // audio-plugins#371
             expectEquals (meter.getTitle(), juce::String ("Output level"));
             expect (meter.getTooltip().contains ("not true peak") && meter.getTooltip().contains ("left and right"), context + ": the tooltip says what it measures");
             Songsmith::UI::Wording::expectTextFits (*this, *ed, ed->getLookAndFeel(), context);

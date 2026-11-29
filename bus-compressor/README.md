@@ -10,7 +10,7 @@ A bus compressor that glues a mix or a group of sounds together, inspired by the
 
 ## The layout (songsmithstudio#10)
 
-Two zones, like a console. The **control panel** at the left holds the five controls in a grid: **Threshold** and **Make-up Gain** on top, **Attack**, **Release** and **Ratio** below, with blue-capped knobs on a graphite panel. The **metering zone** at the right is recessed: the **Gain Reduction** lamps (one for each decibel), then the suite's **Input** level meter, then the **Gain Reduction** bar and the **Output** meter at the far edge. Nothing about the sound, the controls' values, the presets or the saved state changed.
+Two zones, like a console. The **control panel** at the left holds the five controls in a grid: **Threshold** and **Make-up Gain** on top, **Attack**, **Release** and **Ratio** below, with blue-capped knobs on a graphite panel. The **metering zone** at the right is recessed: the analogue **Gain Reduction** needle meter, then the suite's **Input** level meter, then the **Gain Reduction** bar and the **Output** meter at the far edge. Nothing about the sound, the controls' values, the presets or the saved state changed.
 
 - **Input meter (new):** the level arriving, per channel, before the compressor, with the same clip warning and held peak as the Output meter, so you can see level in, gain reduction and level out together.
 - **Not added:** this plugin has no sidechain high-pass filter or Mix control, so there are none on the panel; the redesign did not change what the compressor does.
@@ -31,7 +31,7 @@ It turns the loud parts of a stereo sound down a little, so the whole thing sits
 
   *A real screenshot, rendered by the test executable (`BusCompressorTests --screenshot <file>`).*
 
-The row of lamps at the top is the **Gain Reduction** meter, one lamp for each decibel. At the far right, as in every Songsmith plugin, one box headed **Output** holds a tall **Gain Reduction** bar, the **Output** meter (left and right channels, clip warning, held peak; sample peak after the compressor, Make-up Gain, Auto Gain, Output Trim and Bypass, not true peak), a small **Output Trim** knob and an **Auto Gain** button (songsmithstudio#16). Also: **Bypass** at the top right, **Undo** and **Redo**, a **Preset** menu with five starting points and your own saved presets, and **Processing Load** at the bottom left.
+The needle meter in the middle of the metering zone is the **Gain Reduction** meter (audio-plugins#371): the needle rests at **0** on the right, meaning no reduction, and swings left as the compressor turns the level down, to 20 dB at the left end; past 10 dB the scale turns red. The first few decibels, where a bus compressor usually works, have the most room on the scale. The exact figure is printed under the meter. At the far right, as in every Songsmith plugin, one box headed **Output** holds a tall **Gain Reduction** bar, the **Output** meter (left and right channels, clip warning, held peak; sample peak after the compressor, Make-up Gain, Auto Gain, Output Trim and Bypass, not true peak), a small **Output Trim** knob with its dB value (hover over it to see its name; there is no caption under it, as in every Songsmith plugin) and an **Auto Gain** button (songsmithstudio#16). Also: **Bypass** at the top right, **Undo** and **Redo**, a **Preset** menu with five starting points and your own saved presets, and **Processing Load** at the bottom left.
 
 ## Where the numbers come from
 
