@@ -28,10 +28,21 @@ namespace
     // Layout, in design units (EditorLayout::designWidth x EditorLayout::designHeight). songsmithstudio#10: the control panel at the left
     // (Threshold and Make-up Gain on top, Attack, Release and Ratio below), the metering zone at the right.
     // audio-plugins#371: the needle gain reduction meter, with its numeric readout under it, centred down the metering zone.
-    constexpr int meterHeight = 190, readoutHeight = 28;
-    const juce::Rectangle<int> meterArea { EditorLayout::wellX + 16, EditorLayout::wellY + (EditorLayout::wellHeight - meterHeight - readoutHeight) / 2, 240, meterHeight };
-    const juce::Rectangle<int> thresholdArea { 36, 70, 250, 190 }, makeupArea { 302, 70, 250, 190 };
-    const juce::Rectangle<int> attackArea { 36, 270, 172, 150 }, releaseArea { 208, 270, 172, 150 }, ratioArea { 380, 270, 172, 150 };
+    // audio-plugins#393: Set Levels and its target sit in a row under the readout, so the three are centred together.
+    constexpr int meterHeight = 190, readoutHeight = 28, levelsRowHeight = 26, levelsRowGap = 6;
+    constexpr int rs = EditorLayout::rowShift;   // everything on the panels sits this much lower, under the configuration row
+    const juce::Rectangle<int> meterArea { EditorLayout::wellX + 16, EditorLayout::wellY + (EditorLayout::wellHeight - meterHeight - readoutHeight - levelsRowGap - levelsRowHeight) / 2, 240, meterHeight };
+    const juce::Rectangle<int> levelsRow { meterArea.getX(), meterArea.getBottom() + readoutHeight + levelsRowGap, meterArea.getWidth(), levelsRowHeight };
+    constexpr int setLevelsWidth = 100, targetCaptionWidth = 50, targetFieldWidth = 76;
+    const juce::Rectangle<int> thresholdArea { 36, 70 + rs, 250, 190 }, makeupArea { 302, 70 + rs, 250, 190 };
+    const juce::Rectangle<int> attackArea { 36, 270 + rs, 172, 150 }, releaseArea { 208, 270 + rs, 172, 150 }, ratioArea { 380, 270 + rs, 172, 150 };
+
+    // audio-plugins#393: the metering zone has the control panel's brushed grain too, so the two zones read as one console.
+    struct WellGrain : Songsmith::UI::BrushedGrain
+    {
+        WellGrain() : BrushedGrain (juce::Rectangle<float> ((float) EditorLayout::wellX, (float) EditorLayout::wellY,
+                                                            (float) (EditorLayout::wellRight - EditorLayout::wellX), (float) EditorLayout::wellHeight)) {}
+    };
 
     // The control panel's fine brushed-metal grain (shared with the other plugins). Built once; the same grain every time.
     struct Grain : Songsmith::UI::BrushedGrain
@@ -161,6 +172,79 @@ SongsmithBusCompressorEditor::SongsmithBusCompressorEditor (SongsmithBusCompress
     inputMeterDisplay.setTitle ("Input level");
     content.addAndMakeVisible (inputMeterDisplay);
 
+    // audio-plugins#393: the metering zone and the Output section are in the control panel's brushed graphite, not a black box. The
+    // meters' scales and numbers are printed in a light ink that reads on it (4.5:1 or more).
+    outputPanel.setOnPlate (Colours::text, Colours::plateInkDim);
+    inputMeterDisplay.setInk (Colours::text, Colours::plateInkDim);
+
+    // audio-plugins#393: the configuration row under the title bar, outside the textured panels: Dither, then Oversampling under Bypass.
+    ditherLabel.setText ("Dither", juce::dontSendNotification);
+    ditherLabel.setFont (juce::Font (font (Type::heading, Weight::Medium)));
+    ditherLabel.setColour (juce::Label::textColourId, Colours::textDim);
+    ditherLabel.setJustificationType (juce::Justification::centredRight);
+    ditherLabel.setInterceptsMouseClicks (false, false);
+    content.addAndMakeVisible (ditherLabel);
+    ditherBox.addItemList (BusComp::ditherNames(), 1);
+    ditherBox.setTitle ("Dither");
+    ditherBox.setTooltip ("Dither: adds a very quiet noise before the output is rounded to 16 or 24 bits, so quiet fades stay smooth. "
+                          "Use it only when this plugin is the last thing before your final export at that bit depth; leave it off otherwise. Off by default.");
+    ditherAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (p.apvts, BusComp::ditherId, ditherBox);
+    content.addAndMakeVisible (ditherBox);
+    for (int i = 0; i < BusComp::oversamplingNames().size(); ++i)
+        oversamplingBox.addItem (Songsmith::UI::Dropdown::oversamplingText (i), i + 1);
+    oversamplingBox.setTitle ("Oversampling");
+    oversamplingBox.setTooltip ("Oversampling: runs the compressor at two or four times the sample rate inside the plugin, so its fast gain changes add less "
+                                "harshness to bright sounds. Off is how earlier versions sounded. It uses more processing power and adds a little delay, which "
+                                "the plugin tells your recording program about. Nothing to do unless you want it.");
+    oversamplingAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (p.apvts, BusComp::oversamplingId, oversamplingBox);
+    content.addAndMakeVisible (oversamplingBox);
+
+    // audio-plugins#393: Set Levels under the needle meter, as in the Optical Leveller and Analog Compressor, with its target beside it.
+    setLevelsButton.setTitle ("Set Levels");
+    setLevelsButton.setTooltip ("Set Levels: play a typical part of your song and the plugin suggests a Threshold that gives the Target gain reduction on average. "
+                                "Nothing changes until you press Apply, and Undo restores the old setting.");
+    setLevelsButton.onClick = [this] { beginListening(); };
+    content.addAndMakeVisible (setLevelsButton);
+    targetCaption.setText ("Target", juce::dontSendNotification);
+    targetCaption.setFont (juce::Font (font (Type::control, Weight::Medium)));
+    targetCaption.setColour (juce::Label::textColourId, Colours::plateInkDim);
+    targetCaption.setJustificationType (juce::Justification::centredRight);
+    targetCaption.setInterceptsMouseClicks (false, false);
+    content.addAndMakeVisible (targetCaption);
+    const juce::String targetTip ("Target Gain Reduction: how much Set Levels aims to turn the level down on average, in dB. -2.0 dB means 2 dB of reduction, "
+                                  "gentle glue for a mix. Click to type a new value, then press Enter. Saved with the session.");
+    targetField.setTitle ("Target Gain Reduction");
+    targetField.setTooltip (targetTip);
+    targetField.setFont (juce::Font (numbers (Type::control)));
+    targetField.setJustificationType (juce::Justification::centred);
+    targetField.setColour (juce::Label::textColourId, Colours::text);
+    targetField.setColour (juce::Label::backgroundColourId, Colours::recess.withAlpha (0.9f));   // a recessed well: it can be typed into
+    targetField.setColour (juce::Label::outlineColourId, juce::Colours::black.withAlpha (0.5f));
+    targetField.setColour (juce::Label::backgroundWhenEditingColourId, Colours::recess);
+    targetField.setColour (juce::Label::textWhenEditingColourId, Colours::text);
+    targetField.setColour (juce::Label::outlineWhenEditingColourId, Songsmith::UI::Colours::edge);
+    targetField.setEditable (false, true, false);
+    targetField.onTextChange = [this]
+    {
+        double v = 0.0;
+        if (Calibration::parseTarget (targetField.getText(), v))
+            setTargetDb (v);
+        else
+            setTargetDb (proc.setLevelsTargetDb.load());   // not a number: keep the old value
+    };
+    content.addAndMakeVisible (targetField);
+    levelsDialog.setAccent (Colours::accent);
+    levelsDialog.applyTooltip = "Apply: set Threshold to the suggestion. Undo restores the old setting.";
+    levelsDialog.finishTooltip = "Finish Listening: stop listening and see the suggested Threshold. Nothing changes until you press Apply.";
+    levelsDialog.enableTarget ("Target Gain Reduction", targetTip, (double) proc.setLevelsTargetDb.load(),
+                               [] (double v) { return Calibration::targetText (v); },
+                               [] (const juce::String& t, double& v) { return Calibration::parseTarget (t, v); });
+    levelsDialog.onFinish = [this] { finishListening(); };
+    levelsDialog.onApply = [this] { applyProposal(); };
+    levelsDialog.onCancel = [this] { cancelLevels(); };
+    levelsDialog.onTargetEdited = [this] (double v) { setTargetDb (v); updateLevelsProposal(); };
+    setTargetDb (proc.setLevelsTargetDb.load());
+
     // The window is resized by dragging the bottom-right corner; the size is saved with the session.
     setWantsKeyboardFocus (true);
     undoButton.setTitle ("Undo");
@@ -188,6 +272,7 @@ SongsmithBusCompressorEditor::SongsmithBusCompressorEditor (SongsmithBusCompress
     content.addAndMakeVisible (*diagnostics);
 
     content.addAndMakeVisible (titleHint);   // the plugin name explains the plugin
+    content.addChildComponent (levelsDialog);   // last: it floats over everything else while Set Levels is open
 
     layoutContent();
 
@@ -244,7 +329,7 @@ void SongsmithBusCompressorEditor::resized()
 void SongsmithBusCompressorEditor::layoutContent()
 {
     meter.setBounds (meterArea);
-    outputPanel.setBounds (Songsmith::UI::OutputPanel::boundsFor (designWidth, (int) Songsmith::UI::titleBarHeight + 8, contentHeight - 12, true));
+    outputPanel.setBounds (Songsmith::UI::OutputPanel::boundsFor (designWidth, (int) Songsmith::UI::titleBarHeight + 8 + rs, contentHeight - 12, true));
     inputMeterDisplay.setBounds (outputPanel.getX() - EditorLayout::inputMeterGap - (int) Songsmith::UI::OutputMeterDisplay::preferredWidth, outputPanel.getY(),
                                  (int) Songsmith::UI::OutputMeterDisplay::preferredWidth, outputPanel.getHeight());
     thresholdKnob.setBounds (thresholdArea);
@@ -265,7 +350,34 @@ void SongsmithBusCompressorEditor::layoutContent()
     redoButton.setBounds (header.redo);
     bypassButton.setBounds (header.bypass);
 
+    {   // audio-plugins#393: the configuration row: Oversampling right-aligned directly under Bypass, Dither just left of it.
+        constexpr int rowY = EditorLayout::configRowY, rowH = EditorLayout::configRowHeight;
+        const int osWidth = Songsmith::UI::Dropdown::place (oversamplingBox, 0, rowY, rowH);
+        oversamplingBox.setTopLeftPosition (bypassButton.getRight() - osWidth, rowY);
+        const int ditherWidth = Songsmith::UI::Dropdown::place (ditherBox, 0, rowY, rowH);
+        const int ditherX = oversamplingBox.getX() - 8 - ditherWidth;
+        ditherBox.setTopLeftPosition (ditherX, rowY);
+        constexpr int ditherLabelWidth = 56;
+        ditherLabel.setBounds (ditherX - 4 - ditherLabelWidth, rowY, ditherLabelWidth, rowH);
+    }
+    {   // audio-plugins#393: Set Levels and its Target, centred under the readout.
+        const int width = setLevelsWidth + 8 + targetCaptionWidth + 4 + targetFieldWidth;
+        int x = levelsRow.getCentreX() - width / 2;
+        setLevelsButton.setBounds (x, levelsRow.getY(), setLevelsWidth, levelsRow.getHeight());
+        x += setLevelsWidth + 8;
+        targetCaption.setBounds (x, levelsRow.getY(), targetCaptionWidth, levelsRow.getHeight());
+        x += targetCaptionWidth + 4;
+        targetField.setBounds (x, levelsRow.getY() + 1, targetFieldWidth, levelsRow.getHeight() - 2);
+    }
+    levelsDialog.setBounds (0, 0, designWidth, contentHeight);
+    levelsDialog.setPanelAnchor (setLevelsButton.getBounds());
+
     diagnostics->setBounds (0, contentHeight, designWidth, footerHeight);
+}
+
+juce::Rectangle<int> SongsmithBusCompressorEditor::getReadoutBounds() const noexcept
+{
+    return { meterArea.getX(), meterArea.getBottom() + 6, meterArea.getWidth(), 22 };
 }
 
 void SongsmithBusCompressorEditor::paint (juce::Graphics& g)
@@ -310,9 +422,19 @@ void SongsmithBusCompressorEditor::paintContent (juce::Graphics& g)
         g.drawLine (panel.getX() + 28.0f, rowY + 1.0f, panel.getRight() - 28.0f, rowY + 1.0f, 1.0f);
     }
     {
+        // audio-plugins#393: the metering zone is the same brushed graphite as the control panel (it was near-black), still sunk
+        // a little into the surface so the two zones stay distinct; the meters' scales are in a light ink that reads on it.
         const auto well = getMeteringZoneBounds().toFloat();
-        g.setGradientFill (juce::ColourGradient (Colours::well.darker (0.3f), well.getX(), well.getY(), Colours::well.brighter (0.05f), well.getX(), well.getBottom(), false));
+        g.setGradientFill (juce::ColourGradient (Colours::consoleTop.darker (0.08f), well.getX(), well.getY(), Colours::consoleBottom, well.getX(), well.getBottom(), false));
         g.fillRoundedRectangle (well, 10.0f);
+        {
+            juce::Graphics::ScopedSaveState state (g);
+            juce::Path clip;
+            clip.addRoundedRectangle (well, 10.0f);
+            g.reduceClipRegion (clip);
+            static const WellGrain grain;
+            grain.draw (g);
+        }
         // sunk into the surface: a dark upper edge and a lit lower edge
         g.setColour (juce::Colours::black.withAlpha (0.7f));
         g.drawRoundedRectangle (well.reduced (0.5f), 10.0f, 1.2f);
@@ -339,6 +461,18 @@ juce::String SongsmithBusCompressorEditor::gainReductionText (float db)
 
 void SongsmithBusCompressorEditor::advanceMeter (float seconds)
 {
+    levelsDialog.tick();   // audio-plugins#393: Set Levels
+    if (levelsDialog.getStage() == Songsmith::UI::SetLevelsDialog::Stage::listening)
+    {
+        auto& cap = proc.levelCapture;
+        if (! cap.isActive() && cap.getSamples() > 0)
+            finishListening();   // the buffer filled up: that is enough
+        else
+            levelsDialog.updateListening (cap.hasHeardSound(),
+                                          cap.hasHeardSound() ? "Listening: " + juce::String (cap.getSeconds(), 1) + " seconds. Play a typical part, then press Finish Listening."
+                                                              : juce::String ("Waiting for audio. Start playing your song, then press Finish Listening."));
+    }
+
     {   // The correction Auto Gain is applying is a measured fact, shown in the tooltip (the button is too small for it).
         juce::String ag ("It compares the loudness going in with the loudness coming out of the compressor, Make-up Gain included, and corrects the difference by up to 12 dB either way, so compressing harder is not judged better just because it is louder.");
         if (proc.isAutoGainOn())
@@ -373,7 +507,97 @@ void SongsmithBusCompressorEditor::advanceMeter (float seconds)
                                   in.clipLatched.load (std::memory_order_relaxed), juce::Time::getMillisecondCounterHiRes() * 0.001, seconds);
     }
 
-    content.repaint (meterArea.getX(), meterArea.getY(), meterArea.getWidth(), meterArea.getHeight() + 70);
+    content.repaint (meterArea.getX(), meterArea.getY(), meterArea.getWidth(), meterArea.getHeight() + readoutHeight);
+}
+
+//==============================================================================
+// Set Levels (audio-plugins#393, as in the Optical Leveller). Listening only copies sound; the analysis runs here, on the message
+// thread, once the musician presses Finish Listening. Threshold is written only by Apply, as one Undo step.
+void SongsmithBusCompressorEditor::setTargetDb (double reductionDb)
+{
+    const float v = juce::jlimit (Calibration::minTargetDb, Calibration::maxTargetDb, (float) reductionDb);
+    proc.setLevelsTargetDb.store (v);
+    targetField.setText (Calibration::targetText (v), juce::dontSendNotification);
+    levelsDialog.setTargetValue (v);
+}
+
+bool SongsmithBusCompressorEditor::levelsSettingsUnchanged() const
+{
+    auto value = [this] (const char* id) { return proc.apvts.getRawParameterValue (id)->load(); };
+    return std::abs (value (thresholdId) - levelsSettings.thresholdDial) < 0.005f
+           && juce::roundToInt (value (ratioId)) == levelsSettings.ratioIndex
+           && juce::roundToInt (value (attackId)) == levelsSettings.attackIndex
+           && juce::roundToInt (value (releaseId)) == levelsSettings.releaseIndex;
+}
+
+void SongsmithBusCompressorEditor::beginListening()
+{
+    auto value = [this] (const char* id) { return proc.apvts.getRawParameterValue (id)->load(); };
+    levelsSettings.thresholdDial = value (thresholdId);
+    levelsSettings.ratioIndex = juce::roundToInt (value (ratioId));
+    levelsSettings.attackIndex = juce::roundToInt (value (attackId));
+    levelsSettings.releaseIndex = juce::roundToInt (value (releaseId));
+    levelsResult = {};
+    levelsDialog.setTargetValue (proc.setLevelsTargetDb.load());
+    proc.levelCapture.start();
+    levelsDialog.beginListening ("Waiting for audio. Start playing your song, then press Finish Listening.");
+}
+
+void SongsmithBusCompressorEditor::updateLevelsProposal()
+{
+    if (levelsDialog.getStage() != Songsmith::UI::SetLevelsDialog::Stage::proposal)
+        return;
+    auto& cap = proc.levelCapture;
+    const float* in[2] = { cap.channel (0), cap.channel (1) };
+    levelsResult = Calibration::analyse (in, cap.getNumChannels(), cap.getSamples(), cap.getSampleRate(), levelsSettings,
+                                         (float) levelsDialog.getTargetValue());
+    levelsDialog.showProposal (Calibration::messageFor (levelsResult), levelsResult.usable());
+}
+
+void SongsmithBusCompressorEditor::finishListening()
+{
+    if (levelsDialog.getStage() != Songsmith::UI::SetLevelsDialog::Stage::listening)
+        return;
+    proc.levelCapture.stop();
+    if (! levelsSettingsUnchanged())
+    {
+        levelsResult = {};
+        levelsDialog.showNotice ("Threshold, Ratio, Attack or Release changed while listening, so the result would not fit. Press Set Levels to try again.");
+        return;
+    }
+    levelsDialog.showProposal ({}, false);   // switches to the proposal stage; the analysis fills the message
+    updateLevelsProposal();
+    if (! levelsResult.usable())
+        levelsDialog.showNotice (Calibration::messageFor (levelsResult));   // silence or too short: nothing to apply
+}
+
+void SongsmithBusCompressorEditor::applyProposal()
+{
+    if (levelsDialog.getStage() != Songsmith::UI::SetLevelsDialog::Stage::proposal || ! levelsResult.usable())
+        return;
+    if (! levelsSettingsUnchanged())   // never write over a change the musician or host automation made meanwhile
+    {
+        levelsDialog.showNotice ("Threshold, Ratio, Attack or Release changed since listening, so nothing was applied. Press Set Levels to try again.");
+        return;
+    }
+    const auto result = levelsResult;
+    proc.history.runStep ("set levels", [&]
+    {
+        auto* p = proc.apvts.getParameter (thresholdId);
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (p->convertTo0to1 (result.thresholdDial));
+        p->endChangeGesture();
+    });
+    levelsResult = {};
+    levelsDialog.closeNow();   // Apply is the confirmation: the panel closes at once, and the knob shows the new value
+    refreshHistoryButtons();
+}
+
+void SongsmithBusCompressorEditor::cancelLevels()
+{
+    proc.levelCapture.stop();
+    levelsResult = {};
+    levelsDialog.closeNow();   // Cancel changes nothing
 }
 
 //==============================================================================

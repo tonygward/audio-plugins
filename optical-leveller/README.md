@@ -107,7 +107,25 @@ Oversampling moved from above Peak Reduction to the right of the new row, so the
 *Real screenshots rendered by the test executable (`OpticalLevellerTests --screenshot <file> --model 0|1|2`); a 200 % one is in [docs/images/opt-386/after-silver-200.png](docs/images/opt-386/after-silver-200.png).*
 
 - **Dither** sits immediately left of Oversampling on the Model row, as in the Maximiser, with the same choices (Off, 16-bit, 24-bit) and the same TPDF dither, now shared by both plugins. It is the last thing before Bypass, so the untouched sound when bypassed is never dithered. Use it only when this plugin is the last thing before your final export at that bit depth; otherwise leave it off. It is off by default, presets never change it, and projects saved before it existed open with it off and sound exactly the same.
-- **Output panel:** the dark box has gone; the panel is printed on the same brushed faceplate as the rest of the plugin, with its meters in a recessed dark window so their scales stay readable. The "Output Trim" words under the trim knob have gone (hover over the knob to see its name), as in every Songsmith plugin.
+- **Output panel:** the dark box has gone; the panel is printed on the same faceplate as the rest of the plugin (since audio-plugins#391 the meters sit in a shallow recess in the same texture rather than a dark window). The "Output Trim" words under the trim knob have gone (hover over the knob to see its name), as in every Songsmith plugin.
 - **Knobs:** Gain, Peak Reduction and Output Trim have spun-metal caps in the faceplate's grey with a dark pointer, instead of plain black caps. The three models share one faceplate, so their knobs look the same.
+
+## A faceplate for each model (audio-plugins#391)
+
+| | Before (0.5.90) | After |
+|---|---|---|
+| Silver | (unchanged) | ![Silver](docs/images/opt-391/after-silver.png) |
+| Grey | ![before](docs/images/opt-391/before-grey.png) | ![after](docs/images/opt-391/after-grey.png) |
+| Solid State | ![before](docs/images/opt-391/before-solid-state.png) | ![after](docs/images/opt-391/after-solid-state.png) |
+
+*Real screenshots rendered by the test executable (`OpticalLevellerTests --screenshot <file> --model 0|1|2`); 200 %: [docs/images/opt-391/after-grey-200.png](docs/images/opt-391/after-grey-200.png).*
+
+Each model has its own faceplate again, and the knobs and the Output section follow it. These are original designs, not copies of any hardware faceplate.
+
+- **Silver:** light brushed silver with dark printing, as before.
+- **Grey:** a darker grey with a hammered finish (a fine mottled texture instead of the brushed grain), with light printing.
+- **Solid State:** black anodised and brushed, with light printing.
+
+The shaded spun-metal knob caps from 0.5.90 stay, in each model's own colour (silver, grey or black), with the pointer in the plate's ink. The Output section no longer has a black window behind its meters: they sit in a shallow recess in the same texture, with the meter's scale, numbers and the Gain Reduction label in the plate's ink (4.5:1 contrast or more). Switching model updates everything at once, without reopening the window. Layout, controls, meters, sound and parameters are unchanged. Tests: the audio-plugins#386 and #391 editor tests in `OpticalLevellerTests` (every model at three sizes, and switching while open). Not yet verified in a DAW.
 
 Tests: "audio-plugins#386: Dither ..." (default, older sessions, 16- and 24-bit rounding, presets, Bypass) and "audio-plugins#386: Dither just left of Oversampling ..." (placement, the panel on the plate, the knob caps, at every size and model) in `OpticalLevellerTests`. Not yet verified in a DAW.

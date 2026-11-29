@@ -26,6 +26,9 @@ namespace Peq
     inline constexpr const char* outputTrimId         = "output_trim";          // dB, 0 by default (version 4; songsmithstudio#16)
     inline constexpr const char* autoGainId           = "auto_gain";            // on or off, off by default (version 4)
     inline constexpr float minOutputTrimDb = -24.0f, maxOutputTrimDb = 24.0f;
+    inline constexpr const char* oversamplingId       = "oversampling";         // choice: Off, 2x, 4x (version 5; audio-plugins#376)
+    inline juce::StringArray oversamplingNames() { return { "Off", "2x", "4x" }; }
+    constexpr int defaultOversampling = 0;   // Off: how every session saved before it existed sounded, with no delay
     inline constexpr const char* modeId               = "eq_mode";              // choice: Tone Shaper, Mid Shaper, Frequency Filter
     inline constexpr const char* midLowFrequencyId    = "mid_low_frequency";    // choice: 200, 300, 500, 700 Hz, 1 kHz
     inline constexpr const char* midLowBoostId        = "mid_low_boost";        // 0 to 10 dB

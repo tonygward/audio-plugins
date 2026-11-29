@@ -7,6 +7,8 @@
 #include "../../shared/Source/SongsmithGuidance.h"
 #include "../../shared/Source/SongsmithMeterColumn.h"
 #include "../../shared/Source/SongsmithOutputPanel.h"
+#include "../../shared/Source/SongsmithDropdown.h"
+#include "../../shared/Source/SongsmithSetLevels.h"
 
 // A rotary control with its name above, a printed scale around it and a readable value below. It works for the
 // stepped controls too: their scale marks are the steps, and their value text is the step's name.
@@ -65,6 +67,21 @@ public:
     BusKnob& getReleaseKnob() noexcept { return releaseKnob; }
     BusKnob& getMakeupKnob() noexcept { return makeupKnob; }
     juce::Rectangle<int> getDiagnosticsBounds() const { return diagnostics->getBounds(); }
+
+    // audio-plugins#393: the configuration row (Dither, Oversampling under Bypass) and Set Levels under the needle meter.
+    juce::ComboBox& getDitherBox() noexcept { return ditherBox; }
+    juce::Label& getDitherLabel() noexcept { return ditherLabel; }
+    juce::ComboBox& getOversamplingBox() noexcept { return oversamplingBox; }
+    juce::Button& getSetLevelsButton() noexcept { return setLevelsButton; }
+    juce::Label& getTargetField() noexcept { return targetField; }
+    juce::Label& getTargetCaption() noexcept { return targetCaption; }
+    Songsmith::UI::SetLevelsDialog& getSetLevelsDialog() noexcept { return levelsDialog; }
+    juce::Rectangle<int> getReadoutBounds() const noexcept;   // the "Gain Reduction x dB" text under the needle
+    void beginListening();
+    void finishListening();
+    void applyProposal();
+    void cancelLevels();
+    const BusComp::Calibration::Result& getLevelsResult() const noexcept { return levelsResult; }
     void advanceMeter (float seconds);
 
     // Text the editor paints (the wording tests read these).
@@ -77,6 +94,9 @@ private:
     void rebuildPresetMenu();
     void presetChosen();
     void savePresetAsync();
+    void updateLevelsProposal();
+    bool levelsSettingsUnchanged() const;
+    void setTargetDb (double reductionDb);   // the field, the panel and the saved value, together
 
     // All controls live here, laid out in design units, then scaled as one.
     struct Content : juce::Component
@@ -107,6 +127,18 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> outputTrimAttachment;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> autoGainAttachment;
     juce::String lastAutoGainText;
+
+    // audio-plugins#393: Dither and Oversampling on the configuration row under the title bar.
+    juce::Label ditherLabel;
+    juce::ComboBox ditherBox, oversamplingBox;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ditherAttachment, oversamplingAttachment;
+
+    // audio-plugins#393: Set Levels under the needle meter, with its editable target beside it (2 dB of reduction by default).
+    juce::TextButton setLevelsButton { "Set Levels" };
+    juce::Label targetCaption, targetField;
+    Songsmith::UI::SetLevelsDialog levelsDialog;
+    BusComp::Calibration::Settings levelsSettings;   // what the proposal was measured with
+    BusComp::Calibration::Result levelsResult;
     float grDisplayDb = 0.0f;
 
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };

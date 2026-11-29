@@ -39,6 +39,19 @@ namespace Songsmith::UI
         // dB marks drawn on the scale.
         static constexpr float scaleMarks[] = { 6.0f, 0.0f, -6.0f, -12.0f, -24.0f, -48.0f };
 
+        // audio-plugins#391: the colours of the words and numbers printed beside the bars (L, R, the scale and the held peak).
+        // By default the suite's light text, for a dark panel; a plugin that shows the meter straight on a light faceplate
+        // passes the faceplate's dark ink, so the scale stays readable there. The bars themselves are unchanged.
+        void setInk (juce::Colour textColour, juce::Colour dimColour)
+        {
+            inkText = textColour;
+            inkDim = dimColour;
+            customInk = true;
+            repaint();
+        }
+        juce::Colour getInkText() const noexcept { return inkText; }
+        juce::Colour getInkDim() const noexcept  { return inkDim; }
+
         OutputMeterDisplay()
         {
             setTooltip ("Output peak for each channel, measured after the EQ and the output gain. The number under the clip "
@@ -181,7 +194,7 @@ namespace Songsmith::UI
         bool isPeakOver() const noexcept                      { return getHoldDb() > minDb && isOverFullScale (getHoldDb()); }
         juce::Colour getPeakColour() const
         {
-            return isPeakOver() ? juce::Colour (0xffff5c5c) : Colours::textDim;
+            return isPeakOver() ? overColour() : inkDim;
         }
 
         // The text under CLIP: the highest held peak, or a dash when there's no signal.
@@ -240,7 +253,7 @@ namespace Songsmith::UI
 
                 if (numChannels == 2)   // Left and Right, as on a mixer strip
                 {
-                    g.setColour (Colours::textDim);
+                    g.setColour (inkDim);
                     g.setFont (font);
                     g.drawText (c == 0 ? "L" : "R", juce::Rectangle<float> (bar.getX(), bar.getY() - namesHeight, bar.getWidth(), namesHeight),
                                 juce::Justification::centred, false);
@@ -255,12 +268,12 @@ namespace Songsmith::UI
             for (auto db : scaleMarks)
             {
                 const float ty = toY (db);
-                g.setColour (db == 0.0f ? zeroLineColour.withMultipliedAlpha (2.0f) : gridMajorColour);
+                g.setColour (customInk ? inkDim.withAlpha (db == 0.0f ? 0.9f : 0.5f) : (db == 0.0f ? zeroLineColour.withMultipliedAlpha (2.0f) : gridMajorColour));
                 g.fillRect (juce::Rectangle<float> (r.getRight(), ty - 0.5f / s, 3.0f, juce::jmax (1.0f / s, 1.0f)));
 
                 if (shown.contains (db))
                 {
-                    g.setColour (db == 0.0f ? Colours::text : Colours::textDim);
+                    g.setColour (db == 0.0f ? inkText : inkDim);
                     g.drawText (db > 0.0f ? "+" + juce::String ((int) db) : juce::String ((int) db),
                                 juce::Rectangle<float> (labelX, ty - 7.0f, labelW, 14.0f),
                                 juce::Justification::centredLeft, false);
@@ -295,6 +308,10 @@ namespace Songsmith::UI
         float getChannelHoldDb (int channel) const noexcept { return holdDb[juce::jlimit (0, 1, channel)]; }
 
     private:
+        // A dark red reads on a light faceplate; the bright red on the suite's dark panel.
+        juce::Colour overColour() const { return inkText.getPerceivedBrightness() < 0.5f ? juce::Colour (0xffb3261e) : juce::Colour (0xffff5c5c); }
+        juce::Colour inkText = Colours::text, inkDim = Colours::textDim;
+        bool customInk = false;
         float level[2] = { -100.0f, -100.0f }, holdDb[2] = { -100.0f, -100.0f };
         double holdTime[2] = { 0.0, 0.0 };
         int numChannels = 2;

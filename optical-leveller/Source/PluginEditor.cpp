@@ -53,6 +53,36 @@ namespace
                                                                          (float) designWidth - 10.0f, (float) contentHeight - 6.0f)) {}
     };
 
+    // audio-plugins#391: the Grey model's hammered finish, a fine mottle of lighter and darker dabs instead of the brushed grain.
+    // Vector paths built once from a fixed seed, so it is the same every time and scales with the editor.
+    struct Hammered
+    {
+        juce::Path light, dark;
+
+        Hammered()
+        {
+            const auto area = juce::Rectangle<float>::leftTopRightBottom (10.0f, (float) plateTop - 2.0f, (float) designWidth - 10.0f, (float) contentHeight - 6.0f);
+            juce::Random random (2028);
+            for (float y = area.getY(); y < area.getBottom(); y += 7.0f)
+                for (float x = area.getX(); x < area.getRight(); x += 7.0f)
+                {
+                    const float d = 2.5f + random.nextFloat() * 4.0f;
+                    const float cx = x + random.nextFloat() * 7.0f, cy = y + random.nextFloat() * 7.0f;
+                    if (cx + d > area.getRight() || cy + d > area.getBottom())
+                        continue;
+                    (random.nextBool() ? light : dark).addEllipse (cx, cy, d, d * (0.7f + random.nextFloat() * 0.6f));
+                }
+        }
+
+        void draw (juce::Graphics& g) const
+        {
+            g.setColour (juce::Colours::white.withAlpha (0.045f));
+            g.fillPath (light);
+            g.setColour (juce::Colours::black.withAlpha (0.07f));
+            g.fillPath (dark);
+        }
+    };
+
     void drawScrew (juce::Graphics& g, juce::Point<float> c, float slotAngle)
     {
         const float r = 4.6f;
@@ -159,7 +189,10 @@ void OptKnob::resized()
 void OptKnob::paint (juce::Graphics& g)
 {
     auto r = getLocalBounds().toFloat();
-    g.setColour (Colours::plateInk);
+    // audio-plugins#391: the name and the scale are printed in the ink of the model's faceplate.
+    auto* optLnf = dynamic_cast<Opt::UI::LookAndFeel*> (&getLookAndFeel());
+    const auto look = optLnf != nullptr ? optLnf->getLook() : Opt::UI::lookFor (0);
+    g.setColour (look.ink);
     g.setFont (font (Type::heading, Weight::SemiBold));
     g.drawText (name, r.removeFromTop (20.0f), juce::Justification::centred);
 
@@ -174,7 +207,7 @@ void OptKnob::paint (juce::Graphics& g)
     {
         const float pos = (float) range.convertTo0to1 (value);
         const float angle = params.startAngleRadians + pos * (params.endAngleRadians - params.startAngleRadians);
-        g.setColour (Colours::plateInkDim);
+        g.setColour (look.inkDim);
         g.drawLine ({ c.getPointOnCircumference (radius + 2.0f, angle), c.getPointOnCircumference (radius + 6.0f, angle) }, 1.2f);
         const auto t = c.getPointOnCircumference (radius + 18.0f, angle);
         g.drawText (label, juce::Rectangle<float> (24.0f, 14.0f).withCentre (t), juce::Justification::centred);
@@ -452,15 +485,24 @@ void SongsmithOpticalLevellerEditor::paintContent (juce::Graphics& g)
     const auto r = juce::Rectangle<float> (0.0f, 0.0f, (float) designWidth, (float) designHeight);
     Songsmith::UI::LookAndFeelBase::drawPanel (g, r);
 
-    // Faceplate: grey, with the suite's fine brushed grain over it, a lit inner edge and four screws. All vector, so it scales.
+    // Faceplate: the model's own colour and texture (audio-plugins#391), a lit inner edge and four screws. All vector, so it scales.
+    const auto look = lnf.getLook();
     {
         const auto plate = juce::Rectangle<float> (6.0f, (float) plateTop, (float) designWidth - 12.0f,
                                                    (float) contentHeight - (float) plateTop - 6.0f);   // below the Model | Oversampling row
-        g.setGradientFill (juce::ColourGradient (Colours::plateTop, 0.0f, plate.getY(), Colours::plateBottom, 0.0f, plate.getBottom(), false));
+        g.setGradientFill (juce::ColourGradient (look.plateTop, 0.0f, plate.getY(), look.plateBottom, 0.0f, plate.getBottom(), false));
         g.fillRoundedRectangle (plate, 8.0f);
 
-        static const Grain grain;
-        grain.draw (g);
+        if (look.texture == Texture::hammered)
+        {
+            static const Hammered hammered;
+            hammered.draw (g);
+        }
+        else
+        {
+            static const Grain grain;
+            grain.draw (g);
+        }
         g.setColour (juce::Colours::white.withAlpha (0.06f));
         g.drawRoundedRectangle (plate, 8.0f, 1.0f);
         g.setColour (juce::Colours::black.withAlpha (0.25f));
@@ -474,15 +516,19 @@ void SongsmithOpticalLevellerEditor::paintContent (juce::Graphics& g)
     Songsmith::UI::LookAndFeelBase::drawTitleBar (g, r.withHeight (Songsmith::UI::titleBarHeight));
     Songsmith::UI::drawTitle (g, titleBounds.toFloat(), JucePlugin_Name, Colours::text, Colours::accent);
 
-    // audio-plugins#386: the Output panel is printed on the faceplate (no dark box); its meters sit in their own recessed window.
+    // audio-plugins#386, #391: the Output panel is printed on the faceplate in the model's texture (no dark box, no black window).
 
-    // Section rules between the knobs and the meter.
-    g.setColour (juce::Colours::black.withAlpha (0.28f));
+    // Section rules between the knobs and the meter: engraved, a dark line with a lit one beside it.
     for (float x : { 244.0f, 516.0f })
+    {
+        g.setColour (juce::Colours::black.withAlpha (0.32f));
         g.drawLine (x, 70.0f + (float) fs, x, 336.0f + (float) fs, 1.0f);
+        g.setColour (juce::Colours::white.withAlpha (0.10f));
+        g.drawLine (x + 1.0f, 70.0f + (float) fs, x + 1.0f, 336.0f + (float) fs, 1.0f);
+    }
 
     // Numeric gain reduction under the needle (the needle has VU ballistics; this shows the value).
-    g.setColour (Colours::plateInk);
+    g.setColour (look.ink);
     g.setFont (numbers (Type::heading, Weight::Medium));
     g.drawText (gainReductionText (grDisplayDb),
                 juce::Rectangle<float> ((float) meterArea.getX(), (float) meterModes.getBottom() + 6.0f, (float) meterArea.getWidth(), 20.0f),
@@ -499,6 +545,12 @@ void SongsmithOpticalLevellerEditor::refreshModel()
 {
     for (int i = 0; i < SongsmithOptical::numModels; ++i)
         modelButtons[(size_t) i].setToggleState (i == modelShown, juce::dontSendNotification);
+
+    // audio-plugins#391: the faceplate, the knob caps and the Output section follow the model, at once.
+    lnf.setModel (modelShown);
+    const auto look = lnf.getLook();
+    outputPanel.setOnPlate (look.ink, look.inkDim);
+    content.repaint();
 }
 
 void SongsmithOpticalLevellerEditor::refreshButtons()

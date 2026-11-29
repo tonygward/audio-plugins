@@ -83,7 +83,7 @@ Your presets (only if you have saved some)
 ## Good to know
 
 - **Sessions and presets stay safe.** The parameter names, the plugin identity and the saved format never change for existing sessions. The modes added new parameters (every amount at zero, every filter Off, the mode on Tone Shaper), so an older session or preset file loads as Tone Shaper with the sound it always had. A preset saved now stores the mode and every mode's settings.
-- **No delay.** It adds no latency, so there is nothing to compensate for.
+- **No delay unless you choose Oversampling.** With Oversampling off (the default) it adds no latency. At 2× or 4× it adds a few samples of delay, which it reports to your recording program, so everything stays in time.
 - **Switching a frequency does not click.** The old and new filters are blended over 20 milliseconds.
 - **Resizable.** Drag the bottom-right corner, from 75 % to 300 %. The size is saved with the session.
 - **Status:** not yet verified in a real host, no level-matched listening notes have been recorded, and Joe Gilder's tone-shaping tutorials have not been reviewed. See [docs/presets.md](docs/presets.md#before-this-is-release-ready).
@@ -106,4 +106,14 @@ cmake --build pultec-eq/build --config Release
 
 *Real screenshots rendered by the test executable (`PassiveEQTests --screenshot <file>`); 200 %: [docs/images/peq-376/after-200.png](docs/images/peq-376/after-200.png).*
 
-The Output panel is one column, as in the Songsmith EQ: the meters, then the Output Trim knob and its value, then **Auto Gain** directly under it, in the space the "Output Trim" caption used to take. The panel is narrower, so the window is 72 design units narrower too (1072 instead of 1144 at 100 %; the interface size still goes from 75 % to 300 %). Bypass stays at the top right. Nothing about the sound, the controls or your saved settings changed. This plugin has no Oversampling, so there was none to move. Test: the Output panel checks in `PassiveEQTests`. Not yet verified in a DAW.
+The Output panel is one column, as in the Songsmith EQ: the meters, then the Output Trim knob and its value, then **Auto Gain** directly under it, in the space the "Output Trim" caption used to take. The panel is narrower, so the window is 72 design units narrower too (1072 instead of 1144 at 100 %; the interface size still goes from 75 % to 300 %). Bypass stays at the top right. Nothing about the sound, the controls or your saved settings changed. Test: the Output panel checks in `PassiveEQTests`. Not yet verified in a DAW.
+
+## Oversampling (audio-plugins#376)
+
+| Before | After |
+|---|---|
+| ![before](docs/images/peq-376-oversampling/before.png) | ![after](docs/images/peq-376-oversampling/after.png) |
+
+*Real screenshots rendered by the test executable (`PassiveEQTests --screenshot <file>`); 200 %: [docs/images/peq-376-oversampling/after-200.png](docs/images/peq-376-oversampling/after-200.png).*
+
+**Oversampling** (Off, 2× or 4×) sits at the right of the EQ Mode row, directly under Bypass, as in the Optical Leveller and the Analog Compressor. It runs the equaliser at two or four times the host's sample rate, through half-band filters, so a high boost or cut near the top of the hearing range keeps its shape instead of being squeezed by the sample rate. It is off by default, and a session saved before it existed loads with it off and sounds exactly as it did. When on, it adds a few samples of delay, reported to the host; Bypass delays the dry sound by the same amount so it lines up, and changing the setting while playing fades around the switch so it does not click. Starting points leave it alone. Tests: the Oversampling checks in `PassiveEQTests` (latency, sound below the boost within 0.5 dB, aligned Bypass, no click on a switch, older sessions, and its place under Bypass at every size). Not yet verified in a DAW.

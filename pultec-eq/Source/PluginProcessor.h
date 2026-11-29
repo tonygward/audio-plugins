@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include <juce_dsp/juce_dsp.h>
 #include "PeqParams.h"
 #include "PeqPresets.h"
 #include "PassiveEngine.h"
@@ -10,20 +11,22 @@
 #include "../../shared/Source/SongsmithOutputMeter.h"
 #include "../../shared/Source/SongsmithOutputStage.h"
 
-class SongsmithPassiveEQProcessor : public juce::AudioProcessor
+class SongsmithPassiveEQProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
     // Saved-state format. 1 = the three frequency switches, the four amounts, the bandwidth, Bypass, and the editor's
     // width and preset name. Bump it when the meaning of saved data changes, and migrate in restoreFromValueTree().
-    static constexpr int stateVersion = 4;   // 2: PEQ-04 added the EQ Mode and its controls (older sessions load as Tone Shaper)
+    static constexpr int stateVersion = 5;   // 2: PEQ-04 added the EQ Mode and its controls (older sessions load as Tone Shaper)
                                               // 4: songsmithstudio#16 added Output Trim and Auto Gain (older sessions load at 0 dB with Auto Gain off)
                                               // 3: PEQ-05 added 150 and 500 Hz High-Pass and 3 kHz Low-Pass steps (version 2 filter positions are remapped)
+                                              // 5: audio-plugins#376 added Oversampling (older sessions load with it Off, as they always sounded)
 
     SongsmithPassiveEQProcessor();
+    ~SongsmithPassiveEQProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
-    void reset() override { engine.reset(); }
+    void reset() override;
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
@@ -80,6 +83,11 @@ public:
     float getAutoGainAppliedDb() const noexcept { return outputStage.getAutoGainAppliedDb(); }
     bool isAutoGainOn() const noexcept { return autoGainRaw->load (std::memory_order_relaxed) > 0.5f; }
 
+    // audio-plugins#376: latency of an Oversampling setting (0 = Off, 1 = 2x, 2 = 4x), in samples, valid after prepareToPlay.
+    int getOversamplingLatency (int index) const noexcept { return osLatency[(size_t) juce::jlimit (0, 2, index)]; }
+    int getActiveOversamplingIndex() const noexcept { return osActive; }
+    int getOversamplingIndex() const noexcept { return juce::jlimit (0, 2, juce::roundToInt (oversamplingRaw->load (std::memory_order_relaxed))); }   // the setting
+
     static constexpr double bypassFadeSeconds = 0.02;
     static inline const juce::Identifier versionId { "stateVersion" }, uiId { "UI" };
 
@@ -104,12 +112,27 @@ private:
     std::atomic<float>* lowPassRaw = nullptr;
     std::atomic<float>* outputTrimRaw = nullptr;
     std::atomic<float>* autoGainRaw = nullptr;
+    std::atomic<float>* oversamplingRaw = nullptr;
     Songsmith::OutputStage outputStage;   // Auto Gain, then Output Trim, after the equaliser (songsmithstudio#16)
 
     SongsmithPassive::Engine engine;
     int currentProgram = 0;
 
-    // Bypass: a short linear cross-fade between the processed and the dry signal. No latency, so the dry signal needs no delay.
+    // audio-plugins#376: Oversampling. The equaliser runs at 2x or 4x the host rate, through half-band polyphase IIR stages
+    // with whole-sample latency, so boosts and cuts near the top of the range keep their shape.
+    void switchPath (int index) noexcept;
+    void updateLatencyNow();
+    void timerCallback() override { updateLatencyNow(); }
+    std::array<std::unique_ptr<juce::dsp::Oversampling<float>>, 3> oversamplers;   // [1] = 2x, [2] = 4x
+    std::array<int, 3> osLatency { 0, 0, 0 };
+    int osActive = 0;
+    double baseRate = 44100.0;
+    juce::AudioBuffer<float> dryRing;   // the dry signal delayed by the latency, for Bypass
+    int dryRingPos = 0;
+    juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> pathFade { 1.0f };   // fades out and back in around a switch
+    static constexpr double pathFadeSeconds = 0.01;
+
+    // Bypass: a short linear cross-fade between the processed and the dry signal (delayed by the Oversampling latency).
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> bypassMix { 0.0f };   // 1 = fully bypassed
     juce::AudioBuffer<float> dryBuffer;
 

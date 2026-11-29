@@ -23,6 +23,9 @@ namespace BusComp::UI
         inline const juce::Colour consoleTop    { 0xff3a3d42 };   // the control panel, lit from the top
         inline const juce::Colour consoleBottom { 0xff26282c };
         inline const juce::Colour well          { 0xff16181b };   // the recessed metering zone
+        // audio-plugins#393: a light ink for scales and captions printed straight on the graphite (5:1 or more on it; the shared dim
+        // text is too faint there).
+        inline const juce::Colour plateInkDim   { 0xffb8b9b6 };
         inline const juce::Colour meterFace  { 0xfff1e6c8 };
         inline const juce::Colour meterInk   { 0xff2a2620 };
         inline const juce::Colour meterRed   { 0xffb8402e };
