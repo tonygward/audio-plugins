@@ -240,6 +240,20 @@ SongsmithOpticalLevellerEditor::SongsmithOpticalLevellerEditor (SongsmithOptical
     oversamplingAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (p.apvts, oversamplingId, oversamplingBox);
     content.addAndMakeVisible (oversamplingBox);
 
+    // audio-plugins#386: Dither, as in the Maximiser (the same names, tooltip and processing).
+    ditherBox.addItemList (Opt::ditherNames(), 1);
+    ditherBox.setTitle ("Dither");
+    ditherBox.setTooltip ("Dither: adds a very quiet noise before the output is rounded to 16 or 24 bits, so quiet fades stay smooth. "
+                          "Use it only when this plugin is the last thing before your final export at that bit depth; leave it off otherwise. Off by default.");
+    ditherAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (p.apvts, ditherId, ditherBox);
+    content.addAndMakeVisible (ditherBox);
+    ditherLabel.setText ("Dither", juce::dontSendNotification);
+    ditherLabel.setFont (juce::Font (font (Type::heading, Weight::Medium)));
+    ditherLabel.setColour (juce::Label::textColourId, Colours::textDim);
+    ditherLabel.setJustificationType (juce::Justification::centredRight);
+    ditherLabel.setInterceptsMouseClicks (false, false);
+    content.addAndMakeVisible (ditherLabel);
+
     setLevelsButton.setTitle ("Set Levels");
     setLevelsButton.setTooltip ("Set Levels: play a typical part of your song, choose how much gain reduction you want on average, and the plugin suggests a Peak Reduction setting. "
                                 "Nothing changes until you press Apply, and Undo restores the old setting.");
@@ -284,6 +298,7 @@ SongsmithOpticalLevellerEditor::SongsmithOpticalLevellerEditor (SongsmithOptical
     outputPanel.getTrim().setRange (Opt::minOutputTrimDb, Opt::maxOutputTrimDb, 0.1);
     outputPanel.getTrim().updateText();
     outputPanel.setAutoGainExplanation ("It compares the loudness going in with the loudness coming out of the leveller, Gain included, and corrects the difference by up to 12 dB either way, so levelling harder is not judged better just because it is louder.");
+    outputPanel.setOnPlate (Colours::plateInk);   // audio-plugins#386: the faceplate's texture, not a dark box
     content.addAndMakeVisible (outputPanel);
 
     // The window is resized by dragging the bottom-right corner; the size is saved with the session.
@@ -402,6 +417,12 @@ void SongsmithOpticalLevellerEditor::layoutContent()
     {   // songsmithstudio#22: Oversampling at the right of the configuration row, right-aligned with the Output panel.
         const int width = Songsmith::UI::Dropdown::place (oversamplingBox, 0, modeRowY, modeRowHeight);
         oversamplingBox.setTopLeftPosition (outputPanel.getRight() - width, modeRowY);
+        // audio-plugins#386: Dither immediately left of Oversampling, its label left of it, as in the Maximiser.
+        const int ditherWidth = Songsmith::UI::Dropdown::place (ditherBox, 0, modeRowY, modeRowHeight);
+        const int ditherX = oversamplingBox.getX() - 8 - ditherWidth;
+        ditherBox.setTopLeftPosition (ditherX, modeRowY);
+        const int ditherLabelWidth = 56;
+        ditherLabel.setBounds (ditherX - 4 - ditherLabelWidth, modeRowY, ditherLabelWidth, modeRowHeight);
     }
     modelLabel.setBounds (configMargin, modeRowY, modelLabelWidth, modeRowHeight);
     {
@@ -453,9 +474,7 @@ void SongsmithOpticalLevellerEditor::paintContent (juce::Graphics& g)
     Songsmith::UI::LookAndFeelBase::drawTitleBar (g, r.withHeight (Songsmith::UI::titleBarHeight));
     Songsmith::UI::drawTitle (g, titleBounds.toFloat(), JucePlugin_Name, Colours::text, Colours::accent);
 
-    // The right-hand meters sit on their own dark panel, so their light labels stay readable on the lighter plate.
-    g.setColour (Colours::panel.withAlpha (0.92f));
-    g.fillRoundedRectangle (outputPanel.getBounds().toFloat(), 6.0f);   // the Output panel draws its own edge on top of this dark backing
+    // audio-plugins#386: the Output panel is printed on the faceplate (no dark box); its meters sit in their own recessed window.
 
     // Section rules between the knobs and the meter.
     g.setColour (juce::Colours::black.withAlpha (0.28f));

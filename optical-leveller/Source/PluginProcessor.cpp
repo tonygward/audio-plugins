@@ -25,7 +25,8 @@ SongsmithOpticalLevellerProcessor::SongsmithOpticalLevellerProcessor()
 
     outputTrimRaw = apvts.getRawParameterValue (Opt::outputTrimId);
     autoGainRaw   = apvts.getRawParameterValue (Opt::autoGainId);
-    jassert (outputTrimRaw && autoGainRaw);
+    ditherRaw     = apvts.getRawParameterValue (Opt::ditherId);
+    jassert (outputTrimRaw && autoGainRaw && ditherRaw);
     dryBuffer.setSize (2, 512, false, true);   // resized in prepareToPlay
 }
 
@@ -58,6 +59,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithOpticalLevellerProc
     // Added in version 4 (songsmithstudio#22). Silver by default, the engine every earlier session used.
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { Opt::modelId, 4 }, "Model", Opt::modelNames(), Opt::defaultModel));
+
+    // Added in version 5 (audio-plugins#386). Off by default, so every earlier session sounds exactly as it did.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { Opt::ditherId, 5 }, "Dither", Opt::ditherNames(), Opt::defaultDither));
 
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { Opt::bypassId, 1 }, "Bypass", false));
@@ -96,6 +101,7 @@ void SongsmithOpticalLevellerProcessor::prepareToPlay (double sampleRate, int sa
     bypassMix.setCurrentAndTargetValue (bypassParam->get() ? 1.0f : 0.0f);
     outputStage.prepare (sampleRate);
     outputStage.setTrimImmediately (outputTrimRaw->load());
+    dither.reset();
 
     levelCapture.prepare (sampleRate, juce::jmax (1, getTotalNumInputChannels()));
     baseRate = sampleRate;
@@ -168,6 +174,7 @@ void SongsmithOpticalLevellerProcessor::processBlock (juce::AudioBuffer<float>& 
     float reduction = 0.0f, outputPower = 0.0f, blockPeak = 0.0f;
     const bool bypassedNow = bypassParam->get();
     outputStage.beginBlock (isAutoGainOn());
+    dither.setDepth ((Songsmith::Dither::Depth) juce::jlimit (0, 2, juce::roundToInt (ditherRaw->load (std::memory_order_relaxed))));
 
     for (int pos = 0; pos < total;)
     {
@@ -244,6 +251,7 @@ void SongsmithOpticalLevellerProcessor::processBlock (juce::AudioBuffer<float>& 
             }
 
         outputStage.process (ch, numCh, num, outputTrimRaw->load (std::memory_order_relaxed));   // Auto Gain, then Output Trim
+        dither.process (ch, numCh, num);   // audio-plugins#386: last, at the host's rate, before the Bypass mix (the dry sound is never dithered)
 
         if (bypassMix.isSmoothing())
         {

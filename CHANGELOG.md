@@ -3,6 +3,12 @@
 Every Songsmith plugin, installer and release shares one version number, kept in the `VERSION` file. Each version has one release on the [Releases page](https://github.com/tonygward/audio-plugins/releases), tagged `vX.Y.Z`. Releases from before one shared version keep the tags they had (`v0.2.0` to `v0.4.0`, `compressor-v0.1.0`, `maximizer-v0.1.0`, `studio-v1.0.0`), and the plugin changelogs ([Songsmith EQ](eq/CHANGELOG.md), [Songsmith Maximiser](maximiser/CHANGELOG.md)) hold their earlier entries. Versions 1.1.0 to 1.3.8 came first: the suite was then renumbered to 0.5.0, which is why the numbers below 0.5.0 are higher.
 
 
+## Unreleased
+
+- **Songsmith Optical Leveller: Dither, and a metal finish.** A **Dither** choice (Off, 16-bit or 24-bit) now sits just left of Oversampling, as in the Maximiser. Leave it off unless the leveller is the last thing before your final export at that bit depth. It is off by default and your existing projects sound exactly as before. The Output panel now sits on the same brushed faceplate as the rest of the plugin instead of a dark box, and the knobs have metal caps to match. There is nothing you need to do.
+- **Songsmith Compressor: Output Trim steps aside while Auto Gain is on.** With **Auto Gain** switched on, the small Output Trim knob is greyed out, because Auto Gain is setting the level for you; hover over it to see why. A trim you set earlier still applies, so the level never jumps when you switch Auto Gain on or off. Switch Auto Gain off to change the trim. Your saved projects and automation are unchanged; there is nothing you need to do.
+- **Songsmith Passive EQ: a slimmer Output panel.** The Output Trim knob and **Auto Gain** now sit in one column under the meters, with Auto Gain directly under the knob, as in the Songsmith EQ. The window is a little narrower as a result. Nothing about the sound or your saved settings has changed; there is nothing you need to do.
+
 ## 0.5.89
 
 - **Songsmith Bus Compressor: a needle Gain Reduction meter.** The row of lamps in the middle has become an analogue needle meter, like a classic console bus compressor's. The needle rests at 0 on the right and swings left as the compressor turns the level down; the exact figure is still printed underneath. Nothing about the sound or your saved settings has changed; there is nothing you need to do.
