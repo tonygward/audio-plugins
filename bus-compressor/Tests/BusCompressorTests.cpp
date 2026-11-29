@@ -566,10 +566,10 @@ public:
                 for (size_t j = i + 1; j < knobs.size(); ++j)
                     expect (! knobs[i]->getBounds().intersects (knobs[j]->getBounds()), context + ": no two controls overlap");
 
-            // The suite's meters stay, in the right-hand zone: the lamps, then Input, then the Gain Reduction and Output column at the far edge.
-            expect (zone.contains (ed->getMeter().getBounds()), context + ": the gain reduction lamps are in the metering zone");
+            // The suite's meters stay, in the right-hand zone: the needle meter, then Input, then the Gain Reduction and Output column at the far edge.
+            expect (zone.contains (ed->getMeter().getBounds()), context + ": the gain reduction needle meter is in the metering zone");
             expect (zone.contains (ed->getInputMeter().getBounds()) && zone.contains (ed->getOutputPanel().getBounds()), context + ": and so are the Input meter and the Gain Reduction and Output column");
-            expect (ed->getMeter().getRight() < ed->getInputMeter().getX() && ed->getInputMeter().getRight() < ed->getOutputPanel().getX(), context + ": lamps, Input, then the Gain Reduction and Output column, left to right");
+            expect (ed->getMeter().getRight() < ed->getInputMeter().getX() && ed->getInputMeter().getRight() < ed->getOutputPanel().getX(), context + ": needle meter, Input, then the Gain Reduction and Output column, left to right");
             expectEquals (ed->getInputMeter().getY(), ed->getOutputPanel().getY(), context + ": the Input meter is as tall as the Output panel");
             expectEquals (ed->getInputMeter().getHeight(), ed->getOutputPanel().getHeight());
             expect (ed->getInputMeter().getTitle() == "Input level" && ed->getInputMeter().getTooltip().isNotEmpty(), context + ": named and described");
@@ -669,15 +669,37 @@ public:
             Songsmith::Diagnostics::Testing::checkFooterLayout (*this, p, "Bus Compressor");
         }
 
-        beginTest ("The meter: one lamp for each decibel, a quick rise, a smooth fall, and the readout wording");
+        beginTest ("audio-plugins#371: the needle meter reads gain reduction in dB, 0 at rest on the right, with a quick rise, a smooth fall and the readout wording");
         {
             using namespace BusComp::UI;
-            expectEquals (lampsLit (0.0f), 0);
-            expectEquals (lampsLit (0.99f), 0, "a lamp lights when its whole decibel is reached");
-            expectEquals (lampsLit (1.0f), 1);
-            expectEquals (lampsLit (3.4f), 3);
-            expectEquals (lampsLit (25.0f), numLamps, "and the row stops at 20");
-            expectEquals (lampsLit (-4.0f), 0);
+            expectEquals (needleFraction (0.0f), 0.0f, "0 dB is no reduction: the needle's rest position");
+            expectEquals (needleAngle (0.0f), needleSwing, "which is the right-hand end of the scale");
+            expectEquals (needleAngle (BusComp::meterMaxDb), -needleSwing, "20 dB is the left-hand end");
+            expectEquals (needleFraction (-4.0f), 0.0f, "nothing below 0");
+            expectEquals (needleFraction (35.0f), 1.0f, "and the needle stops at 20");
+            float previous = needleAngle (0.0f);
+            for (float db = 0.25f; db <= BusComp::meterMaxDb; db += 0.25f)
+            {
+                expect (needleAngle (db) < previous, "more reduction always moves the needle further left");
+                previous = needleAngle (db);
+            }
+            // Accuracy: the needle and the printed numbers use the same function, so the needle points at the number it
+            // reads, and the first few decibels get more room than the last (where a bus compressor rarely goes).
+            for (int mark : meterScaleMarks)
+                expectWithinAbsoluteError (needleFraction ((float) mark), std::sqrt ((float) mark / BusComp::meterMaxDb), 1.0e-6f);
+            expect (needleFraction (4.0f) - needleFraction (0.0f) > 2.0f * (needleFraction (20.0f) - needleFraction (16.0f)),
+                    "0 to 4 dB takes more than twice the room of 16 to 20 dB");
+            expect (meterScaleMarks.front() == 0 && meterScaleMarks.back() == (int) BusComp::meterMaxDb, "the scale is numbered from 0 to 20");
+
+            NeedleMeter m;
+            m.setSize (240, 190);
+            const auto pivot = m.getPivot();
+            expect (m.getNeedleTip().getY() < pivot.getY(), "the needle points up from its pivot");
+            expect (m.getNeedleTip().getX() > pivot.getX(), "at rest it leans right, at 0");
+            m.setReading (20.0f, 0.01f);
+            expect (m.getNeedleTip().getX() < pivot.getX(), "at 20 dB it leans left");
+            expect (m.getFace().contains (m.getNeedleTip()) && m.getFace().contains (pivot), "the needle stays on the face");
+            expectEquals (m.getTitle(), juce::String ("Gain Reduction"), "named for screen readers");
 
             Ballistics b;
             b.reset();
@@ -698,9 +720,9 @@ public:
             auto ed = make (p, BusComp::EditorLayout::defaultWidth);
             run (p, { noise (48000, 0.7f, 31), noise (48000, 0.7f, 32) }, 480);
             ed->advanceMeter (0.5f);
-            expect (ed->getMeter().ballistics.position() > 2.0f, "the lamps have lit");
+            expect (ed->getMeter().ballistics.position() > 2.0f, "the needle has moved");
             ed->advanceMeter (2.0f);
-            expect (ed->getMeter().ballistics.position() < 0.1f, "and go out again when nothing is happening");
+            expect (ed->getMeter().ballistics.position() < 0.1f, "and returns to 0 when nothing is happening");
         }
 
         beginTest ("songsmithstudio#10: the Input meter shows what arrives, before the compressor, per channel, and the editor shows it");
@@ -778,7 +800,7 @@ static int renderScreenshot (const juce::File& file, float scale, int preset)
     p.setCurrentProgram (juce::jlimit (0, p.getNumPrograms() - 1, preset));
     prepare (p, 48000.0, 512);
     std::unique_ptr<SongsmithBusCompressorEditor> editor (dynamic_cast<SongsmithBusCompressorEditor*> (p.createEditor()));
-    // Four seconds of a steady, uneven tone peaking around -8 dBFS, so the lamps have something to show.
+    // Four seconds of a steady, uneven tone peaking around -8 dBFS, so the needle has something to show.
     std::vector<float> in (192000);
     for (size_t i = 0; i < in.size(); ++i)
     {

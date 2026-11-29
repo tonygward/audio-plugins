@@ -16,6 +16,11 @@
 // above Auto Gain instead of beside it (a narrower panel, stackedWidthFor, with a shorter meter); the
 // Songsmith EQ does. A plugin with no Auto Gain yet calls setAutoGainAvailable (false) and the button is shown
 // switched off with a tooltip saying so, never hidden, so the layout is the same suite-wide.
+//
+// audio-plugins#371: the suite-wide Output Trim convention. The knob keeps its editable dB value, but there is no
+// permanently visible "Output Trim" caption under it: the knob says so in its hover tooltip and its accessible title,
+// and the layout gives the space back (to the meter). setTrimNameVisible (true) brings the caption back for a plugin
+// that has a reason to; none does today.
 namespace Songsmith::UI
 {
     class OutputPanel : public juce::Component
@@ -87,7 +92,7 @@ namespace Songsmith::UI
             trimName.setColour (juce::Label::textColourId, Colours::textDim);
             trimName.setJustificationType (juce::Justification::centred);
             trimName.setInterceptsMouseClicks (false, false);
-            addAndMakeVisible (trimName);
+            addChildComponent (trimName);   // audio-plugins#371: hidden by default; the knob's tooltip names it
 
             autoGain.setButtonText ("Auto Gain");
             autoGain.setTitle ("Auto Gain");
@@ -114,8 +119,8 @@ namespace Songsmith::UI
 
         bool isStacked() const noexcept { return stacked; }
 
-        // audio-plugins#380: hide the "Output Trim" caption under the knob's value (the Songsmith EQ does). The knob keeps
-        // its "Output Trim" tooltip and accessible title, and the stacked layout closes the gap it leaves.
+        // audio-plugins#380, #371: show or hide the "Output Trim" caption under the knob's value; hidden by default. The
+        // knob keeps its "Output Trim" tooltip and accessible title either way, and both layouts close the gap it leaves.
         void setTrimNameVisible (bool shouldShow)
         {
             if (trimName.isVisible() != shouldShow)
@@ -188,14 +193,16 @@ namespace Songsmith::UI
                 return;
             }
 
-            auto lower = area.removeFromBottom (trimRowHeight);
+            const int rowHeight = trimName.isVisible() ? trimRowHeight : trimRowHeight - 18;   // without the caption, the meter gets the space
+            auto lower = area.removeFromBottom (rowHeight);
             area.removeFromBottom (rowGap);
             meters.setBounds (area.withTrimmedLeft (area.getWidth() - MeterColumn::widthFor (meters.hasReduction())));
 
             // The trim knob at the left of the row, Auto Gain immediately beside it.
             auto knobArea = lower.removeFromLeft (trimSize + 16);
             trim.setBounds (knobArea.removeFromTop (trimRowHeight - 18));
-            trimName.setBounds (knobArea.withHeight (18));
+            if (trimName.isVisible())
+                trimName.setBounds (knobArea.withHeight (18));
             lower.removeFromLeft (rowGap - 8);
             autoGain.setBounds (lower.withSizeKeepingCentre (juce::jmin (lower.getWidth(), autoGainWidth), autoGainHeight)
                                      .withY (trim.getY() + (trimSize - autoGainHeight) / 2));

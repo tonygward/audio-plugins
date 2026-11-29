@@ -7,6 +7,7 @@
 #include "PluginEditor.h"
 #include "../../shared/Tests/SongsmithControlSheet.h"
 #include "../../shared/Tests/SongsmithUITests.h"
+#include "../../shared/Tests/SongsmithOutputPanelTests.h"
 #include "../../shared/Tests/SongsmithHeaderTests.h"
 #include "../../shared/Tests/SongsmithDiagnosticsTests.h"
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
@@ -414,6 +415,7 @@ public:
             expect (ed->getContent().getLocalBounds().contains (outPanel.getBounds()), context + ": inside the editor");
             expect (outPanel.getMetersBounds().getBottom() <= outPanel.getTrimBounds().getY() && outPanel.getTrimBounds().getBottom() <= outPanel.getHeight(), context + ": the trim sits under the meters, inside the panel");
             expect (outPanel.getAutoGainBounds().getX() >= outPanel.getTrimBounds().getRight() - 1 && outPanel.getAutoGainBounds().getRight() <= outPanel.getWidth(), context + ": Auto Gain is beside the trim");
+            Songsmith::UI::Testing::checkOutputTrimConvention (*this, outPanel, context);   // audio-plugins#371
             expect (graph.contains (ed->getPauseButton().getBounds()), context + ": the Pause button is on the graph");
             expect (! ed->getPauseButton().getBounds().intersects (panelBounds), context + ": and clear of the panel at its default place");
             Songsmith::UI::Wording::expectTextFits (*this, *ed, ed->getLookAndFeel(), context);

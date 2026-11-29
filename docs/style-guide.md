@@ -103,6 +103,14 @@ Each plugin has one accent colour, used for the product name in the title, lit b
 
 The EQ and the maximiser share their accent today; a separate colour for one of them is a decision for a later task.
 
+## Output Trim
+
+**Suite-wide convention (audio-plugins#371).** Wherever an Output Trim control exists, it keeps its knob, its numerical dB value (editable) and its function, but has **no permanently visible "Output Trim" caption**. The knob names itself in its hover tooltip ("Output Trim: ...") and its accessible title, so screen readers and hosts still say "Output Trim". The space the caption took goes back to the layout, never to an empty gap, at every model and interface size.
+
+- The shared Output panel (`shared/Source/SongsmithOutputPanel.h`) does this by default; `setTrimNameVisible (true)` would bring a caption back, and no plugin does. It applies to the panel's side-by-side and stacked layouts.
+- `Songsmith::UI::Testing::checkOutputTrimConvention` (`shared/Tests/SongsmithOutputPanelTests.h`) checks it in every plugin with the panel (Songsmith EQ, Compressor, Bus Compressor, Optical Leveller, Passive EQ and Analog Desk). A plugin with its own Output Trim outside the panel follows the same rule and adds the same checks.
+- Don't add an Output Trim where a plugin has none, or remove one to save space. The Analog Compressor's full-size **Output** knob is a main control, not a trim, and keeps its name.
+
 ## Latency and Processing Load strip
 
 **Right-hand meters (SUI-23).** Every plugin has an **Output** level meter at the far right of its editor, and every plugin that turns the level down also has a labelled **Gain Reduction** bar beside it, laid out like the Songsmith Compressor (the reference). Use `Songsmith::UI::MeterColumn` (`shared/Source/SongsmithMeterColumn.h`): it holds the shared Output meter and the Gain Reduction bar in the suite's tubular look and red reduction colour, and `MeterColumn::boundsFor()` and `contentRightEdge()` place it and keep the plugin's own controls clear. Equalisers show Output only, never a made-up Gain Reduction. Output is sample peak, not true peak. A plugin's own character meter (needle, lamps) may stay on its faceplate. `test/suite-meters.test.mjs` fails if a plugin lacks the meters. See [docs/meter-audit-sui-23.md](meter-audit-sui-23.md).

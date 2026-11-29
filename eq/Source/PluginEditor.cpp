@@ -154,7 +154,7 @@ SongsmithEQAudioProcessorEditor::SongsmithEQAudioProcessorEditor (SongsmithEQAud
     outputSlider.updateText();
     outputPanel.setAutoGainExplanation ("For an equaliser, it compares the loudness going in with the loudness coming out over two seconds, and corrects by up to 12 dB either way, so a boost is not judged better just because it is louder.");
     outputPanel.setStacked (true);   // songsmithstudio#24: Output Trim directly above Auto Gain, with a shorter meter
-    outputPanel.setTrimNameVisible (false);   // audio-plugins#380: no caption under the value; "Output Trim" is the knob's tooltip
+    // audio-plugins#380, #371: no caption under the trim's value (the shared panel's default); "Output Trim" is the knob's tooltip
     content.addAndMakeVisible (outputPanel);
 
     bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
