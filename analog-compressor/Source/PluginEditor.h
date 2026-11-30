@@ -85,6 +85,8 @@ public:
     juce::Button& getRedoButton() noexcept { return redoButton; }
     juce::Button& getBypassButton() noexcept { return bypassButton; }
     juce::ComboBox& getOversamplingBox() noexcept { return oversampling; }
+    juce::ComboBox& getDitherBox() noexcept { return ditherBox; }       // audio-plugins#401
+    juce::Label& getDitherLabel() noexcept { return ditherLabel; }
     juce::Rectangle<int> getTitleBounds() const noexcept { return titleBounds; }
 
     void setUiScale (float scale);
@@ -239,6 +241,9 @@ private:
     float grDisplayDb = 0.0f;
 
     juce::ComboBox oversampling;
+    juce::Label ditherLabel;   // audio-plugins#401: Dither, directly left of Oversampling
+    juce::ComboBox ditherBox;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ditherAttachment;
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
     IgnoreBelowControl ignoreBelow;   // detector cutoff slider, directly under the Input knob (ACOMP-19)
     juce::ComboBox presetBox;

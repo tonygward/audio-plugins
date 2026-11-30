@@ -82,7 +82,7 @@ public:
 
             // Saving now records the new version, and loading that back keeps everything.
             expectEquals (oldSession.createState().getProperty ("stateVersion", 0).operator int(), SongsmithPassiveEQProcessor::stateVersion);
-            expectEquals (SongsmithPassiveEQProcessor::stateVersion, 6);   // 4: songsmithstudio#16 added Output Trim and Auto Gain; 5: audio-plugins#376 added Oversampling; 6: audio-plugins#397
+            expectEquals (SongsmithPassiveEQProcessor::stateVersion, 7);   // 4: songsmithstudio#16 added Output Trim and Auto Gain; 5: audio-plugins#376 added Oversampling; 6: audio-plugins#397; 7: audio-plugins#401 added Dither
         }
 
         beginTest ("Backward compatibility: a preset file saved before the modes loads as Tone Shaper, even from another mode");
@@ -529,55 +529,68 @@ public:
     {
         namespace L = Peq::EditorLayout;
 
-        beginTest ("One EQ Mode dropdown, in its own row under the title bar and outside the blue panel, lists exactly the three modes");
+        beginTest ("audio-plugins#401: one button per EQ Mode, in its own row under the title bar and outside the blue panel, exactly the three modes");
         {
             SongsmithPassiveEQProcessor p;
             auto ed = make (p, L::defaultWidth);
-            auto& box = ed->getModeBox();
-            expectEquals (box.getNumItems(), 3);
-            expectEquals (box.getItemText (0), juce::String ("Tone Shaper"));
-            expectEquals (box.getItemText (1), juce::String ("Mid Shaper"));
-            expectEquals (box.getItemText (2), juce::String ("Frequency Filter"));
-            expectEquals (box.getSelectedItemIndex(), 0, "Tone Shaper is the default and is shown");
+            expectEquals (ed->getNumModeButtons(), 3);
+            expectEquals (ed->getModeButton (0).getButtonText(), juce::String ("Tone Shaper"));
+            expectEquals (ed->getModeButton (1).getButtonText(), juce::String ("Mid Shaper"));
+            expectEquals (ed->getModeButton (2).getButtonText(), juce::String ("Frequency Filter"));
+            expect (ed->getModeButton (0).getToggleState() && ! ed->getModeButton (1).getToggleState() && ! ed->getModeButton (2).getToggleState(),
+                    "Tone Shaper is the default, and only its button is lit");
             expectEquals (ed->getShownMode(), 0);
-            expect (box.isVisible() && box.getHeight() >= 26, "visible and an easy click target");
-            expect (box.getTitle() == "EQ Mode", "accessible name");
-            expect (ed->getModeLabel().getText() == "EQ Mode" && ed->getModeLabel().getRight() <= box.getX(), "captioned, to its left");
-            expect (box.getY() >= (int) Songsmith::UI::titleBarHeight, "directly under the title bar");
-            expect (box.getBottom() < L::plateTop, "outside the blue panel: the panel starts below the row");
-            expect (box.getBottom() <= ed->getCurveBounds().getY(), "above the response graph");
+            const auto row = ed->getModeButtonsBounds();
+            expect (ed->getModeLabel().getText() == "EQ Mode" && ed->getModeLabel().getRight() <= row.getX(), "captioned, to their left");
+            expect (row.getY() >= (int) Songsmith::UI::titleBarHeight, "directly under the title bar");
+            expect (row.getBottom() < L::plateTop, "outside the blue panel: the panel starts below the row");
+            expect (row.getBottom() <= ed->getCurveBounds().getY(), "above the response graph");
+            juce::String help;
+            for (int i = 0; i < 3; ++i)
+            {
+                auto& b = ed->getModeButton (i);
+                expect (b.isVisible() && b.getHeight() >= 26, "visible and an easy click target");
+                expect (b.getTitle() == "EQ Mode " + b.getButtonText(), "accessible name");
+                const auto font = b.getLookAndFeel().getTextButtonFont (b, b.getHeight());
+                expect (b.getWidth() >= Songsmith::UI::Dropdown::textWidth (b.getButtonText(), font) + 12, "its word fits: " + b.getButtonText());
+                if (i > 0)
+                    expect (ed->getModeButton (i - 1).getRight() < b.getX() && ed->getModeButton (i - 1).getY() == b.getY(), "side by side, in order, not overlapping");
+                for (const auto* name : { "EQP-1A", "MEQ-5", "HLF-3C" })
+                    expect (! b.getButtonText().contains (name), "classic names are help text, never the mode names");
+                help << b.getTooltip();
+            }
             for (const auto* word : { "Tone Shaper", "Mid Shaper", "Frequency Filter", "EQP-1A", "MEQ-5", "HLF-3C" })
-                expect (box.getTooltip().contains (word), juce::String ("the help names ") + word);
-            for (const auto* name : { "EQP-1A", "MEQ-5", "HLF-3C" })
-                for (int i = 0; i < box.getNumItems(); ++i)
-                    expect (! box.getItemText (i).contains (name), "classic names are help text, never the mode names");
+                expect (help.contains (word), juce::String ("the help names ") + word);
+            expect (row.getRight() < ed->getDitherLabel().getX(), "clear of Dither and Oversampling at the right of the row");
         }
 
         beginTest ("Choosing a mode writes the parameter; automation, presets and restored sessions update the dropdown and the controls");
         {
             SongsmithPassiveEQProcessor p;
             auto ed = make (p, L::defaultWidth);
-            ed->getModeBox().setSelectedItemIndex (1, juce::sendNotificationSync);
+            ed->getModeButton (1).onClick();   // as a click does
             expectEquals (getParam (p, Peq::modeId), 1.0f, "chosen by the musician");
             expectEquals (ed->getShownMode(), 1);
+            expect (ed->getModeButton (1).getToggleState() && ! ed->getModeButton (0).getToggleState(), "the chosen mode is lit");
+            expect (p.history.canUndo(), "one Undo step");
             setParam (p, Peq::modeId, 2.0f);
-            expectEquals (ed->getModeBox().getSelectedItemIndex(), 2, "automation moves the dropdown");
+            expect (ed->getModeButton (2).getToggleState() && ! ed->getModeButton (1).getToggleState(), "automation lights its button");
             expectEquals (ed->getShownMode(), 2);
             p.presets.loadFactory (6);   // a Mid Shaper starting point
-            expectEquals (ed->getModeBox().getSelectedItemIndex(), 1, "a starting point selects its mode");
+            expect (ed->getModeButton (1).getToggleState(), "a starting point selects its mode");
 
             auto q = std::make_unique<SongsmithPassiveEQProcessor>();
             const auto block = stateOf (p);
             q->setStateInformation (block.getData(), (int) block.getSize());
             auto e2 = make (*q, L::defaultWidth);
-            expectEquals (e2->getModeBox().getSelectedItemIndex(), 1, "a restored session opens in its mode");
+            expect (e2->getModeButton (1).getToggleState(), "a restored session opens in its mode");
             expectEquals (e2->getShownMode(), 1);
 
             // An old session opens as Tone Shaper.
             SongsmithPassiveEQProcessor old;
             old.restoreFromValueTree (makeVersion1Session (2.0f, 4.0f, 3.0f, 3.0f, 0.0f, 5.0f, 1.0f, 0.0f));
             auto e3 = make (old, L::defaultWidth);
-            expectEquals (e3->getModeBox().getSelectedItemIndex(), 0);
+            expect (e3->getModeButton (0).getToggleState());
             expect (e3->getLowBoostKnob().isVisible() && ! e3->getMidDipKnob().isVisible(), "with the Tone Shaper controls");
         }
 
@@ -594,7 +607,7 @@ public:
             expect (ed->getLowBoostKnob().isVisible() == tone && ed->getLowSwitch().isVisible() == tone && ed->getHighCutKnob().isVisible() == tone, context + ": Tone Shaper controls");
             expect (ed->getMidLowKnob().isVisible() == mid && ed->getMidDipKnob().isVisible() == mid && ed->getMidHighKnob().isVisible() == mid
                         && ed->getMidDipSwitch().isVisible() == mid, context + ": Mid Shaper controls");
-            expect (ed->getHighPassSwitch().isVisible() == filter && ed->getLowPassSwitch().isVisible() == filter, context + ": Frequency Filter controls");
+            expect (ed->getHighPassKnob().isVisible() == filter && ed->getLowPassKnob().isVisible() == filter, context + ": Frequency Filter controls");
 
             struct Item { juce::Component* c; juce::Rectangle<int> group; };
             std::vector<Item> items;
@@ -607,7 +620,7 @@ public:
                           { &ed->getMidDipSwitch(), ed->getMidDipGroup() }, { &ed->getMidDipKnob(), ed->getMidDipGroup() },
                           { &ed->getMidHighSwitch(), ed->getMidHighGroup() }, { &ed->getMidHighKnob(), ed->getMidHighGroup() } };
             else
-                items = { { &ed->getHighPassSwitch(), ed->getHighPassGroup() }, { &ed->getLowPassSwitch(), ed->getLowPassGroup() } };
+                items = { { &ed->getHighPassKnob(), ed->getHighPassGroup() }, { &ed->getLowPassKnob(), ed->getLowPassGroup() } };
 
             const juce::Rectangle<int> design (0, 0, L::designWidth, L::contentHeight);
             for (const auto& it : items)
@@ -645,13 +658,65 @@ public:
             expectEquals (getParam (p, Peq::midDipFrequencyId), 7.0f);
             expect (dip.getButton (7).getToggleState() && ! dip.getButton (4).getToggleState(), "the chosen one is lit");
 
+        }
+
+        beginTest ("audio-plugins#401: the Frequency Filter's frequencies are stepped knobs: every position, Off included, printed and clickable, nothing in between");
+        for (int width : { L::minWidth, L::defaultWidth, L::maxWidth })
+        {
+            SongsmithPassiveEQProcessor p;
             setParam (p, Peq::modeId, 2.0f);
-            auto f = make (p, L::defaultWidth);
-            expectEquals (f->getHighPassSwitch().getButton (0).getButtonText(), juce::String ("Off"));
-            expectEquals (f->getHighPassSwitch().getNumButtons(), 11);   // audio-plugins#397: the HLF-3C's positions
-            expectEquals (f->getLowPassSwitch().getNumButtons(), 11);
-            f->getLowPassSwitch().getButton (3).onClick();
+            auto f = make (p, width);
+            const auto context = "at " + juce::String (width) + " px";
+            struct K { PeqSteppedKnob* knob; const char* id; juce::StringArray names; juce::Rectangle<int> group; };
+            const K knobs[] = { { &f->getHighPassKnob(), Peq::highPassFrequencyId, Peq::frequencyNamesWithOff (SongsmithPassive::highPassFrequencies), f->getHighPassGroup() },
+                                { &f->getLowPassKnob(), Peq::lowPassFrequencyId, Peq::frequencyNamesWithOff (SongsmithPassive::lowPassFrequencies), f->getLowPassGroup() } };
+            for (const auto& k : knobs)
+            {
+                auto& knob = *k.knob;
+                const auto name = knob.slider.getTitle() + " " + context;
+                expectEquals (knob.getNumSteps(), 11, name + ": the HLF-3C's eleven positions (audio-plugins#397)");
+                expectEquals (k.names[0], juce::String ("Off"), name + ": Off is kept");
+                expectEquals (knob.slider.getInterval(), 1.0, name + ": positions only, no continuous frequency");
+                expectEquals (knob.slider.getMaximum(), 10.0, name);
+                expect (k.group.contains (knob.getBounds()), name + ": inside its group");
+
+                // Each printed position: inside the knob's area, clear of every other one and of the knob itself; clicking it chooses it.
+                for (int i = 0; i < knob.getNumSteps(); ++i)
+                {
+                    const auto r = knob.getStepBounds (i);
+                    expect (knob.getLocalBounds().toFloat().contains (r), name + ": position " + juce::String (i) + " is inside the control");
+                    {   // clear of the knob's round face: the label's nearest point is outside its circle
+                        const auto sb = knob.slider.getBounds().toFloat();
+                        const auto c = sb.getCentre();
+                        const juce::Point<float> nearest (juce::jlimit (r.getX(), r.getRight(), c.x), juce::jlimit (r.getY(), r.getBottom(), c.y));
+                        expect (nearest.getDistanceFrom (c) > sb.getWidth() * 0.5f + 2.0f, name + ": printed clear of the knob");
+                    }
+                    for (int j = i + 1; j < knob.getNumSteps(); ++j)
+                        expect (! r.intersects (knob.getStepBounds (j)), name + ": positions " + juce::String (i) + " and " + juce::String (j) + " do not overlap");
+                }
+                for (int i = 0; i < knob.getNumSteps(); ++i)
+                {
+                    knob.clickStep (i);
+                    expectEquals (getParam (p, k.id), (float) i, name + ": clicking position " + juce::String (i) + " chooses it");
+                    expectEquals (knob.getSelected(), i, name);
+                    expectEquals ((int) knob.slider.getValue(), i, name + ": the knob points at it");
+                    expectEquals (knob.getValueText(), k.names[i], name + ": and shows its name");
+                    expectEquals (knob.slider.getTextFromValue (knob.slider.getValue()), k.names[i], name + ": a screen reader hears the frequency");
+                }
+                // Turning the knob lands on a position only.
+                knob.slider.setValue (4.4, juce::sendNotificationSync);
+                expectEquals (getParam (p, k.id), 4.0f, name + ": turning snaps to a position");
+                // Automation and presets move the knob.
+                setParam (p, k.id, 7.0f);
+                expectEquals (knob.getSelected(), 7, name + ": automation moves it");
+            }
+            // One click is one Undo step.
+            p.history.clear();
+            f->getLowPassKnob().clickStep (3);
             expectEquals (getParam (p, Peq::lowPassFrequencyId), 3.0f);
+            expect (p.history.canUndo(), "a click can be undone");
+            p.history.undo();
+            expectEquals (getParam (p, Peq::lowPassFrequencyId), 7.0f, "Undo goes back to the position before the click");
         }
 
         beginTest ("The response display is the engine's own response in every mode and follows the settings");

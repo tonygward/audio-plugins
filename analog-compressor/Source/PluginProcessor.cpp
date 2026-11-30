@@ -26,6 +26,7 @@ SongsmithAnalogCompressorProcessor::SongsmithAnalogCompressorProcessor()
     gentleRatioParam = apvts.getRawParameterValue (ID::ratioTwoToOne);
     grOffParam = apvts.getRawParameterValue (ID::grOff);
     oversamplingParam = apvts.getRawParameterValue (ID::oversampling);
+    ditherParam = apvts.getRawParameterValue (ID::dither);
     autoGainParam = apvts.getRawParameterValue (ID::autoGain);
     allButtonsParam = apvts.getRawParameterValue (ID::allButtons);
     lowCutParam = apvts.getRawParameterValue (ID::detectorLowCut);
@@ -93,6 +94,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithAnalogCompressorPro
     // sessions and presets (which have no model) sound exactly as they did. Slow Attack is Off by default.
     layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ID::model, 6 }, "Model", modelNames(), modelDefault));
     layout.add (std::make_unique<AudioParameterBool> (ParameterID { ID::slowAttack, 6 }, "Slow Attack", false));
+
+    // Added in state version 9 (audio-plugins#401): the suite's final-stage Dither, Off by default, so older sessions sound exactly as they did.
+    layout.add (std::make_unique<AudioParameterChoice> (ParameterID { ID::dither, 9 }, "Dither",
+                                                        Songsmith::ConfigRow::ditherNames(), Songsmith::ConfigRow::defaultDither));
 
     return layout;
 }
@@ -225,6 +230,7 @@ void SongsmithAnalogCompressorProcessor::prepareToPlay (double sampleRate, int /
 
     switchPath (getOversamplingIndex());
     engine.reset();
+    dither.reset();
 
     updateLatencyNow();
     startTimerHz (10);
@@ -286,6 +292,7 @@ void SongsmithAnalogCompressorProcessor::processBlock (juce::AudioBuffer<float>&
     engine.setDetectorLowCutHz (currentIgnoreBelowHz());   // detector only; the audio path is never filtered
     // The model's harmonic colour. The factor is smoothed, so switching model during playback does not click.
     fetFactor.setTargetValue ((isAllButtonsOn() ? FET::FetCell::allButtonsFactor : 1.0f) * FET::voicingFor (getModelIndex()).colourScale);
+    dither.setDepth ((Songsmith::Dither::Depth) juce::jlimit (0, 2, juce::roundToInt (ditherParam->load (std::memory_order_relaxed))));
 
     for (int pos = 0; pos < n; pos += chunkSize)
     {
@@ -386,6 +393,8 @@ void SongsmithAnalogCompressorProcessor::processChunk (float* const* ch, int num
             for (int c = 0; c < numCh; ++c)
                 ch[c][i] *= g;
         }
+
+    dither.process (ch, numCh, num);   // audio-plugins#401: last, at the host's rate, before the Bypass mix
 
     // Bypass. The engine has run either way (ACOMP-18), so un-bypassing continues from the gain
     // reduction the current audio implies instead of a value frozen when bypass engaged, as in

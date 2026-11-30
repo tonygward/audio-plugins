@@ -12,6 +12,7 @@
 #include "../../shared/Tests/SongsmithHeaderTests.h"
 #include "../../shared/Tests/SongsmithDiagnosticsTests.h"
 #include "../../shared/Tests/SongsmithMeterColumnTests.h"
+#include "../../shared/Tests/SongsmithConfigRowTests.h"
 #include "EngineMeasure.h"
 #include "ColourMeasure.h"
 
@@ -131,7 +132,7 @@ struct AutoGainTests final : juce::UnitTest
             expect (getParam (p, ID::autoGain) < 0.5f && ! p.isAutoGainOn(), "Auto Gain off");
             expectWithinAbsoluteError (getParam (p, ID::input), 6.0f, 1.0e-3f);
             expectWithinAbsoluteError (getParam (p, ID::output), -3.5f, 1.0e-3f, "the Output setting is kept");
-            expectEquals (SongsmithAnalogCompressorProcessor::stateVersion, 8);
+            expectEquals (SongsmithAnalogCompressorProcessor::stateVersion, 9);
         }
 
         beginTest ("audio-plugins#370: Output moves the level by exactly its own amount");
@@ -178,6 +179,7 @@ struct IdentityTests final : juce::UnitTest
             { "ignoreBelowHz", 0.0f, 500.0f, 0.0f, 5 }, // ACOMP-16: continuous Ignore Below (0 = Off, else 20 to 500 Hz)
             { "model",        0.0f,  3.0f, 0.0f, 6 },   // ACOMP-10: 0 = Rev D Blackface (the original), 1 Rev A, 2 1176AE, 3 Lindell-inspired
             { "slowAttack",   0.0f,  1.0f, 0.0f, 6 },   // ACOMP-10: 1176AE only
+            { "dither",       0.0f,  2.0f, 0.0f, 9 },   // audio-plugins#401: Off, 16-bit, 24-bit; Off, so an older session sounds as it did
         };
 
         expectEquals (p.getParameters().size(), (int) std::size (expected), "no parameters added or removed silently");
@@ -784,7 +786,7 @@ struct EditorRefinementTests final : juce::UnitTest
             }
         }
 
-        beginTest ("Ignore peaks below is a horizontal slider in its own row directly under Set Levels (ACOMP-16, moved by audio-plugins#370)");
+        beginTest ("Ignore peaks below is a horizontal slider in its own row directly above Set Levels (ACOMP-16, moved by audio-plugins#370 and #401)");
         {
             auto& ib = ed->getIgnoreBelow();
             auto& inputKnob = ed->getKnob (ID::input);
@@ -796,7 +798,7 @@ struct EditorRefinementTests final : juce::UnitTest
             expect (juce::Rectangle<int> (0, 0, designWidth, contentHeight).contains (ib.getBounds()), "inside the controls area");
             expectEquals (ib.getX(), inputKnob.getX(), "left-aligned with Input");
             expectEquals (ib.getRight(), outputKnob.getRight(), "as wide as Input and Output together");
-            expect (ib.getY() >= setLevels.getBottom() && ib.getY() - setLevels.getBottom() <= 8, "directly below Set Levels, in a row of its own");
+            expect (setLevels.getY() >= ib.getBottom() && setLevels.getY() - ib.getBottom() <= 8, "directly above Set Levels, in a row of its own (audio-plugins#401)");
             expect (ib.getX() == setLevels.getX() && ib.getRight() == setLevels.getRight(), "aligned with Set Levels");
             expect (! ib.getBounds().intersects (inputKnob.getBounds()) && ! ib.getBounds().intersects (outputKnob.getBounds()), "not overlapping the knobs");
             expect (! ib.getBounds().intersects (ed->getMeterColumn().getBounds()), "nor the meter column");
@@ -1236,6 +1238,56 @@ static TransparencyTests transparencyTests;
 static StateTests stateTests;
 static EditorTests editorTests;
 static EditorRefinementTests editorRefinementTests;
+
+//==============================================================================
+// audio-plugins#401: Dither, directly left of Oversampling on the configuration row.
+class ConfigRowTests final : public juce::UnitTest
+{
+public:
+    ConfigRowTests() : juce::UnitTest ("Analog Compressor Dither and Oversampling (audio-plugins#401)", "FET") {}
+
+    void runTest() override
+    {
+        Songsmith::ConfigRowTests::checkProcessing<SongsmithAnalogCompressorProcessor> (*this, ID::dither, ID::oversampling);
+
+        {
+            SongsmithAnalogCompressorProcessor p;
+            SongsmithAnalogCompressorEditor ed (p);
+            Songsmith::ConfigRowTests::checkLayout (*this, ed.getBypassButton(), ed.getDitherLabel(), ed.getDitherBox(), ed.getOversamplingBox(),
+                                                    FET::plateTop, FET::designWidth);
+            expect (ed.getModelButtonsBounds().getRight() < ed.getDitherLabel().getX(), "the Model buttons end before Dither begins");
+        }
+
+        beginTest ("audio-plugins#401: a session saved before (version 8) opens with Dither Off; starting points leave it alone");
+        {
+            SongsmithAnalogCompressorProcessor a;
+            Songsmith::ConfigRowTests::setChoice (a, ID::dither, 2);
+            juce::MemoryBlock block;
+            a.getStateInformation (block);
+            const auto s = juce::ValueTree::fromXml (*juce::AudioProcessor::getXmlFromBinary (block.getData(), (int) block.getSize()));
+            expectEquals ((int) s.getProperty ("stateVersion"), 9, "saved as version 9");
+            juce::ValueTree old (s.getType());
+            old.setProperty ("stateVersion", 8, nullptr);
+            for (int i = 0; i < s.getNumChildren(); ++i)
+                if (s.getChild (i).getProperty ("id").toString() != ID::dither)
+                    old.appendChild (s.getChild (i).createCopy(), nullptr);
+            SongsmithAnalogCompressorProcessor b;
+            Songsmith::ConfigRowTests::setChoice (b, ID::dither, 1);
+            { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (*old.createXml(), mb); b.setStateInformation (mb.getData(), (int) mb.getSize()); }
+            expectEquals (Songsmith::ConfigRowTests::choice (b, ID::dither)->getIndex(), 0, "Dither Off");
+
+            SongsmithAnalogCompressorProcessor c;
+            { juce::MemoryBlock mb; juce::AudioProcessor::copyXmlToBinary (*s.createXml(), mb); c.setStateInformation (mb.getData(), (int) mb.getSize()); }
+            expectEquals (Songsmith::ConfigRowTests::choice (c, ID::dither)->getIndex(), 2, "a version 9 session keeps 24-bit Dither");
+            for (int i = 0; i < c.getNumPrograms(); ++i)
+            {
+                c.setCurrentProgram (i);
+                expectEquals (Songsmith::ConfigRowTests::choice (c, ID::dither)->getIndex(), 2, "a starting point leaves Dither alone");
+            }
+        }
+    }
+};
+static ConfigRowTests configRowTests;
 
 // AnalogCompressorTests --timing: measured attack and release (definitions in docs/engine.md).
 static int runTimingReport()

@@ -45,6 +45,16 @@ The preset menu has starting points named for what they are used for (for exampl
 - **Compressor Ratio** goes up to **Limiter**; the thresholds and trims cover the console's ranges (at -18 dBFS = 0 dBu).
 - **Your projects** open with Fast Attack on wherever the attack was 2 ms or less. [docs/engine.md](docs/engine.md) lists every figure, the manual's own words and the test for each.
 
+## Dither and Oversampling (audio-plugins#401)
+
+| Before | After |
+|---|---|
+| ![Songsmith Analog Desk, before](docs/images/desk-401/before.png) | ![Songsmith Analog Desk, after](docs/images/desk-401/after.png) |
+
+*Real screenshots at 100 %, rendered by the test executable (`AnalogDeskTests --screenshot <file>`); the "before" is 0.5.94.*
+
+A new row under the title bar holds **Dither** and **Oversampling**, as in the other Songsmith plugins; the four modules moved down to make room. Dither and Oversampling sit together at the right of the row under the title bar, outside the panel: Oversampling directly under Bypass, Dither directly to its left. Both are **Off** by default, so your projects sound exactly as before. **Dither** (Off, 16-bit, 24-bit) adds a very quiet noise before the output is rounded to 16 or 24 bits; turn it on only when this plugin is the last thing before an export at that bit depth. **Oversampling** (Off, 2×, 4×) runs the processing at two or four times the sample rate; it uses more processing power and adds a little delay, which the plugin tells your recording program about. Starting points and presets never change either. Here Oversampling runs the whole strip, so the Drive, the compressor and the gate add less harshness to bright sounds.
+
 ## Where the numbers come from
 
 Since audio-plugins#397 the ranges are the SSL 4000 E's, as published in Waves' SSL E-Channel manual, and a test compares the engine with each of them (`Tests/ReferenceTests.cpp`, `shared/reference-measurements/analog-desk.json`). [docs/engine.md](docs/engine.md) lists each figure, the manual's words, what is a Songsmith choice (the automatic attack's timing, the Drive, the knees) and the test that checks each. The engine has not been compared with a measurement of a real console. The starting points are Songsmith starting points, not copies of anyone's settings.

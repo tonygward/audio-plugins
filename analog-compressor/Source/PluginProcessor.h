@@ -13,6 +13,8 @@
 #include "../../shared/Source/SongsmithHeader.h"
 #include "../../shared/Source/SongsmithOutputMeter.h"
 #include "../../shared/Source/SongsmithOutputStage.h"
+#include "../../shared/Source/SongsmithDither.h"
+#include "../../shared/Source/SongsmithConfigRow.h"
 
 class SongsmithAnalogCompressorProcessor : public juce::AudioProcessor, private juce::Timer
 {
@@ -28,7 +30,9 @@ public:
     // hidden parameter so old automation still works; whichever of the two changed last decides.
     // 6 = adds the Model choice and the 1176AE Slow Attack switch (ACOMP-10). Sessions from 1-5 have no model and load
     // index 0, the original Rev D Blackface, with Slow Attack Off: they sound exactly as before.
-    static constexpr int stateVersion = 8;   // 7: songsmithstudio#16 added Auto Gain; 8: audio-plugins#370 removed it (every session loads with it off)
+    // 7: songsmithstudio#16 added Auto Gain; 8: audio-plugins#370 removed it (every session loads with it off);
+    // 9: audio-plugins#401 added Dither (a session saved before opens with it Off, as it sounded).
+    static constexpr int stateVersion = 9;
 
     SongsmithAnalogCompressorProcessor();
     ~SongsmithAnalogCompressorProcessor() override;
@@ -137,6 +141,8 @@ private:
     std::atomic<float>* gentleRatioParam = nullptr;
     std::atomic<float>* grOffParam = nullptr;
     std::atomic<float>* oversamplingParam = nullptr;
+    std::atomic<float>* ditherParam = nullptr;       // audio-plugins#401
+    Songsmith::Dither dither;                        // audio-plugins#401: last, at the host's rate, before Bypass (the dry sound is never dithered)
     std::atomic<float>* allButtonsParam = nullptr;
     std::atomic<float>* lowCutParam = nullptr;       // legacy six-step choice (hidden)
     std::atomic<float>* ignoreBelowParam = nullptr;  // continuous Hz, 0 = Off

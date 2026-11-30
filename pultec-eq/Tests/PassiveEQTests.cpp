@@ -14,6 +14,7 @@
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
 #include "../../shared/Tests/SongsmithUpdateTests.h"
 #include "../../shared/Tests/SongsmithBeforeAfterTests.h"
+#include "../../shared/Tests/SongsmithConfigRowTests.h"
 #include "SongsmithWording.h"
 
 namespace
@@ -143,8 +144,10 @@ public:
                 { "auto_gain", 0.0f, 1.0f, 0.0f, "Auto Gain" },
                 // audio-plugins#376 (version 5): Oversampling, Off by default, so an older session sounds as it did with no delay.
                 { "oversampling", 0.0f, 2.0f, 0.0f, "Oversampling" },
+                // audio-plugins#401 (version 7): Dither, Off by default, so an older session sounds as it did.
+                { "dither", 0.0f, 2.0f, 0.0f, "Dither" },
             };
-            expectEquals (p.getParameters().size(), (int) std::size (rows), "the nine original parameters (never renamed), the nine PEQ-04 ones, Output Trim, Auto Gain and Oversampling, no more");
+            expectEquals (p.getParameters().size(), (int) std::size (rows), "the nine original parameters (never renamed), the nine PEQ-04 ones, Output Trim, Auto Gain, Oversampling and Dither, no more");
             for (const auto& r : rows)
             {
                 auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p.apvts.getParameter (r.id));
@@ -760,12 +763,12 @@ public:
             auto ed = make (p, width);
             const auto context = "at " + juce::String (width) + " px";
             auto& box = ed->getOversamplingBox();
-            const auto b = box.getBounds(), bypass = ed->getBypassButton().getBounds(), mode = ed->getModeBox().getBounds();
+            const auto b = box.getBounds(), bypass = ed->getBypassButton().getBounds(), mode = ed->getModeButtonsBounds();
             expect (box.isVisible(), context + ": shown");
             expectEquals (b.getRight(), bypass.getRight(), context + ": right-aligned with Bypass");
             expect (b.getY() >= bypass.getBottom(), context + ": below Bypass, which keeps its title-bar place");
             expectEquals (b.getY(), mode.getY(), context + ": on the EQ Mode row");
-            expect (b.getX() > mode.getRight(), context + ": clear of the EQ Mode dropdown");
+            expect (b.getX() > mode.getRight(), context + ": clear of the EQ Mode buttons");
             expect (b.getBottom() <= Peq::EditorLayout::plateTop, context + ": above the blue panel");
             expectEquals (box.getNumItems(), 3, context + ": Off, 2x, 4x");
             expectEquals (box.getTitle(), juce::String ("Oversampling"), context + ": accessible name");
@@ -1343,6 +1346,55 @@ public:
 static PassiveEQPluginTests passiveEQPluginTests;
 static OutputStageTests outputStageTests;
 static PassiveEQEditorTests passiveEQEditorTests;
+
+//==============================================================================
+// audio-plugins#401: Dither, directly left of Oversampling on the EQ Mode row.
+class PassiveEQConfigRowTests final : public juce::UnitTest
+{
+public:
+    PassiveEQConfigRowTests() : juce::UnitTest ("Passive EQ Dither and Oversampling (audio-plugins#401)", "PassiveEQ") {}
+
+    void runTest() override
+    {
+        Songsmith::ConfigRowTests::checkProcessing<SongsmithPassiveEQProcessor> (*this, Peq::ditherId, Peq::oversamplingId);
+
+        for (int width : { Peq::EditorLayout::minWidth, Peq::EditorLayout::defaultWidth, Peq::EditorLayout::maxWidth })
+        {
+            SongsmithPassiveEQProcessor p;
+            p.editorWidth = width;
+            std::unique_ptr<SongsmithPassiveEQEditor> ed (dynamic_cast<SongsmithPassiveEQEditor*> (p.createEditor()));
+            Songsmith::ConfigRowTests::checkLayout (*this, ed->getBypassButton(), ed->getDitherLabel(), ed->getDitherBox(), ed->getOversamplingBox(),
+                                                    Peq::EditorLayout::plateTop, Peq::EditorLayout::designWidth);
+        }
+
+        beginTest ("audio-plugins#401: a session saved before (version 6) opens with Dither Off; starting points leave it alone");
+        {
+            SongsmithPassiveEQProcessor a;
+            Songsmith::ConfigRowTests::setChoice (a, Peq::ditherId, 2);
+            auto s = a.createState();
+            expectEquals ((int) s.getProperty ("stateVersion"), 7, "saved as version 7");
+            juce::ValueTree old (s.getType());
+            old.setProperty ("stateVersion", 6, nullptr);
+            for (int i = 0; i < s.getNumChildren(); ++i)
+                if (s.getChild (i).getProperty ("id").toString() != Peq::ditherId)
+                    old.appendChild (s.getChild (i).createCopy(), nullptr);
+            SongsmithPassiveEQProcessor b;
+            Songsmith::ConfigRowTests::setChoice (b, Peq::ditherId, 1);
+            b.restoreFromValueTree (old);
+            expectEquals (Songsmith::ConfigRowTests::choice (b, Peq::ditherId)->getIndex(), 0, "Dither Off");
+
+            SongsmithPassiveEQProcessor c;
+            c.restoreFromValueTree (s);
+            expectEquals (Songsmith::ConfigRowTests::choice (c, Peq::ditherId)->getIndex(), 2, "a version 7 session keeps 24-bit Dither");
+            for (int i = 0; i < c.getNumPrograms(); ++i)
+            {
+                c.setCurrentProgram (i);
+                expectEquals (Songsmith::ConfigRowTests::choice (c, Peq::ditherId)->getIndex(), 2, "a starting point leaves Dither alone");
+            }
+        }
+    }
+};
+static PassiveEQConfigRowTests passiveEQConfigRowTests;
 
 #include "ModePluginTests.h"   // PEQ-04: the EQ Mode (parameters, sessions, presets, editor)
 

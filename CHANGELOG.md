@@ -3,6 +3,13 @@
 Every Songsmith plugin, installer and release shares one version number, kept in the `VERSION` file. Each version has one release on the [Releases page](https://github.com/tonygward/audio-plugins/releases), tagged `vX.Y.Z`. Releases from before one shared version keep the tags they had (`v0.2.0` to `v0.4.0`, `compressor-v0.1.0`, `maximizer-v0.1.0`, `studio-v1.0.0`), and the plugin changelogs ([Songsmith EQ](eq/CHANGELOG.md), [Songsmith Maximiser](maximiser/CHANGELOG.md)) hold their earlier entries. Versions 1.1.0 to 1.3.8 came first: the suite was then renumbered to 0.5.0, which is why the numbers below 0.5.0 are higher.
 
 
+## Unreleased
+
+- **Dither and Oversampling in more plugins, in the same place in every one.** The Songsmith Compressor and Analog Desk now have **Dither** and **Oversampling** on a row of their own just under Bypass, and the Analog Compressor, Passive EQ and EQ gain **Dither**, directly to the left of Oversampling, as the Bus Compressor, Optical Leveller and Maximiser already had. Both are off unless you turn them on, so your projects sound exactly as before. Turn Dither on only when the plugin is the last thing before an export at 16 or 24 bits; Oversampling can make bright, hard-worked sounds a little smoother, at the cost of more processing power and a small delay that your recording program makes up for.
+- **Songsmith Passive EQ: buttons for the EQ Mode, and knobs for the Frequency Filter.** The three modes, Tone Shaper, Mid Shaper and Frequency Filter, are now buttons side by side instead of a dropdown. The High-Pass and Low-Pass frequencies are stepped knobs, like the original unit's, with every position, including Off, printed around them; turn the knob or click a printed frequency. Every setting you had is kept.
+- **Songsmith Analog Compressor: Set Levels moved below Ignore peaks below.** Nothing else on the faceplate moves.
+- **Songsmith Maximiser: Set Levels moved to the bottom**, below the Integrated LUFS reading and its Reset.
+
 ## 0.5.94
 
 - **Songsmith Analog Compressor: the 8, 12 and 20 ratios now compress at their full ratio.** On loud peaks the 8:1, 12:1 and 20:1 buttons used to act more like 7, 9.5 and 13 to 1; they now hold exactly 8, 12 and 20 to 1 once the level is well over the threshold, as published for the original (4:1 already did). Around the usual working level the amount of compression is the same as before, so projects sound almost the same; on very loud peaks they are held about 1 dB more firmly. There is nothing you need to do.

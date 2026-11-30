@@ -46,6 +46,16 @@ This version has not yet been checked in a DAW.
 
 More detail: [engine notes](docs/engine.md), [graph, panel and meters](docs/display.md), [preset notes](docs/presets.md).
 
+## Dither and Oversampling (audio-plugins#401)
+
+| Before | After |
+|---|---|
+| ![Songsmith Compressor, before](docs/images/comp-401/before.png) | ![Songsmith Compressor, after](docs/images/comp-401/after.png) |
+
+*Real screenshots at 100 %, rendered by the test executable (`CompressorTests --screenshot <file>`); the "before" is 0.5.94.*
+
+A new row under the title bar holds **Dither** and **Oversampling**, as in the other Songsmith plugins; the graph and the Output panel moved down to make room. Dither and Oversampling sit together at the right of the row under the title bar, outside the panel: Oversampling directly under Bypass, Dither directly to its left. Both are **Off** by default, so your projects sound exactly as before. **Dither** (Off, 16-bit, 24-bit) adds a very quiet noise before the output is rounded to 16 or 24 bits; turn it on only when this plugin is the last thing before an export at that bit depth. **Oversampling** (Off, 2×, 4×) runs the processing at two or four times the sample rate; it uses more processing power and adds a little delay, which the plugin tells your recording program about. Starting points and presets never change either. Here Oversampling runs the compressor, so its fast gain changes and Analog Warmth add less harshness to bright sounds.
+
 ## Building
 
 ```powershell

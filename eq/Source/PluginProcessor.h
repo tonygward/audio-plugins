@@ -15,6 +15,8 @@
 #include "../../shared/Source/SongsmithDiagnostics.h"
 #include "../../shared/Source/SongsmithBeforeAfter.h"
 #include "../../shared/Source/SongsmithOutputMeter.h"
+#include "../../shared/Source/SongsmithDither.h"
+#include "../../shared/Source/SongsmithConfigRow.h"
 
 namespace EQ
 {
@@ -27,7 +29,8 @@ class SongsmithEQAudioProcessor : public juce::AudioProcessor, private juce::Tim
 {
 public:
     static constexpr int numBands = EQ::numBands;
-    static constexpr int stateVersion = 2;   // 1 = v0.1 (3 fixed bell bands), 2 = 24-band bank
+    // 1 = v0.1 (3 fixed bell bands), 2 = 24-band bank, 3 = audio-plugins#401 added Dither (older sessions load with it Off, as they sounded)
+    static constexpr int stateVersion = 3;
 
     SongsmithEQAudioProcessor();
     ~SongsmithEQAudioProcessor() override;
@@ -213,6 +216,8 @@ private:
     std::atomic<float>* gainScaleRaw = nullptr;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> outputGain { 1.0f };
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> bypassMix { 0.0f };   // 1 = fully bypassed
+    std::atomic<float>* ditherRaw = nullptr;   // audio-plugins#401
+    Songsmith::Dither dither;                  // audio-plugins#401: after Output Trim, before the Bypass mix (the dry sound is never dithered)
     juce::AudioBuffer<float> dryBuffer;
     static constexpr double outputGainSmoothingSeconds = 0.02, bypassFadeSeconds = 0.02;
 

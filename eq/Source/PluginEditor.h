@@ -41,6 +41,9 @@ public:
     Songsmith::UI::OutputPanel& getOutputPanel() noexcept { return outputPanel; }
     juce::Button& getAccurateHighsButton() noexcept { return accurateHighsButton; }   // tests (EQ-44)
     juce::ComboBox& getOversamplingBox() noexcept   { return oversamplingBox; }
+    juce::Button& getBypassButton() noexcept        { return bypassButton; }   // tests (audio-plugins#401)
+    juce::ComboBox& getDitherBox() noexcept         { return ditherBox; }     // audio-plugins#401: directly left of Oversampling
+    juce::Label& getDitherLabel() noexcept          { return ditherLabel; }
     juce::ComboBox& getRangeBox() noexcept { return rangeBox; }         // the Graph Range, above the dB scale (songsmithstudio#17)
     juce::ComboBox& getGuideBox() noexcept { return guideBox; }         // the Frequency Guide's instrument
     float getContentScale() const noexcept   { return contentScale; }   // design units -> window pixels
@@ -90,6 +93,9 @@ private:
     Songsmith::UI::OutputPanel outputPanel { false };
     juce::Slider& outputSlider = outputPanel.getTrim();
     juce::TextButton bypassButton { "Bypass" }, accurateHighsButton { "Accurate Highs" };
+    juce::Label ditherLabel;   // audio-plugins#401
+    juce::ComboBox ditherBox;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ditherAttachment;
     juce::TextButton guideButton { "Frequency Guide" };   // EQ-32: the listening regions behind the graph
     juce::ComboBox guideBox;                              // which instrument the guide is for
     juce::TextButton pianoButton { "Piano" };   // piano strip on/off (task 28)

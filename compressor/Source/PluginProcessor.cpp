@@ -35,10 +35,18 @@ SongsmithCompressorAudioProcessor::SongsmithCompressorAudioProcessor()
     outputTrimRaw = apvts.getRawParameterValue (Comp::outputTrimId);
     autoGainRaw   = apvts.getRawParameterValue (Comp::autoGainId);
     jassert (outputTrimRaw && autoGainRaw);
+    ditherRaw       = apvts.getRawParameterValue (Comp::ditherId);
+    oversamplingRaw = apvts.getRawParameterValue (Comp::oversamplingId);
+    jassert (ditherRaw && oversamplingRaw);
     jassert (thresholdRaw && ratioRaw && attackRaw && releaseRaw && kneeRaw && makeupRaw && mixRaw && autoMakeupParam && warmthParam && warmthModelParam && bypassParam);
     apvts.addParameterListener (Comp::warmthModelId, &modelListener);
 
     dryBuffer.setSize (2, 512, false, true);   // resized in prepareToPlay
+}
+
+SongsmithCompressorAudioProcessor::~SongsmithCompressorAudioProcessor()
+{
+    stopTimer();
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout SongsmithCompressorAudioProcessor::createParameterLayout()
@@ -98,6 +106,12 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithCompressorAudioProc
         juce::AudioParameterFloatAttributes().withLabel ("dB")));
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { Comp::autoGainId, 4 }, "Auto Gain", false));
 
+    // Version 5 (audio-plugins#401): Dither and Oversampling, both Off by default, so a session saved before sounds exactly as it did.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { Comp::ditherId, 5 }, "Dither",
+                                                              Songsmith::ConfigRow::ditherNames(), Songsmith::ConfigRow::defaultDither));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { Comp::oversamplingId, 5 }, "Oversampling",
+                                                              Songsmith::ConfigRow::oversamplingNames(), Songsmith::ConfigRow::defaultOversampling));
+
     return layout;
 }
 
@@ -141,6 +155,8 @@ void SongsmithCompressorAudioProcessor::prepareToPlay (double sampleRate, int sa
     engine.prepare (sampleRate);
     engine.setParams (getEngineParams());
     engine.reset();
+    dither.reset();
+    oversampling.prepare (sampleRate, dryBuffer.getNumSamples());   // audio-plugins#401: the first block prepares the engine at the rate it runs at
 
     columnLength = juce::jmax (1, juce::roundToInt (sampleRate * Comp::graphColumnSeconds));
     columnRemaining = columnLength;
@@ -149,12 +165,21 @@ void SongsmithCompressorAudioProcessor::prepareToPlay (double sampleRate, int sa
     outputMeter.channels.store (juce::jlimit (1, (int) Songsmith::UI::OutputMeterState::maxChannels, getMainBusNumOutputChannels()), std::memory_order_relaxed);
     outputMeter.resetLatch (sampleRate);   // a new session or layout starts without a warning
 
-    setLatencySamples (0);
+    updateLatencyNow();
+    startTimerHz (10);   // reports a changed latency to the host from the message thread, never the audio thread
+}
+
+void SongsmithCompressorAudioProcessor::updateLatencyNow()
+{
+    const int latency = oversampling.latencyFor (getOversamplingIndex());
+    if (getLatencySamples() != latency)
+        setLatencySamples (latency);   // told to the host whenever it changes
 }
 
 void SongsmithCompressorAudioProcessor::reset()
 {
     engine.reset();
+    oversampling.reset();
 }
 
 void SongsmithCompressorAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -178,6 +203,9 @@ void SongsmithCompressorAudioProcessor::processBlock (juce::AudioBuffer<float>& 
     float blockPeak = 0.0f, reduction = 0.0f;
     const bool bypassedNow = bypassParam->get();
     outputStage.beginBlock (isAutoGainOn());
+    dither.setDepth ((Songsmith::Dither::Depth) juce::jlimit (0, 2, juce::roundToInt (ditherRaw->load (std::memory_order_relaxed))));
+    const int wantOversampling = getOversamplingIndex();
+    const auto params = getEngineParams();
 
     for (int pos = 0; pos < total;)
     {
@@ -186,17 +214,22 @@ void SongsmithCompressorAudioProcessor::processBlock (juce::AudioBuffer<float>& 
         float inPeak = 0.0f;
 
         float* ch[SongsmithComp::Engine::maxChannels] = {};
+        float* dry[SongsmithComp::Engine::maxChannels] = {};
         for (int c = 0; c < numCh; ++c)
         {
             ch[c] = buffer.getWritePointer (c, pos);
+            dry[c] = dryBuffer.getWritePointer (c);
             inPeak = juce::jmax (inPeak, buffer.getMagnitude (c, pos, num));
-            juce::FloatVectorOperations::copy (dryBuffer.getWritePointer (c), ch[c], num);   // the dry signal, for bypass
         }
 
-        // The engine always runs, even when bypassed, so un-bypassing never glitches.
+        // The engine always runs, even when bypassed, so un-bypassing never glitches. audio-plugins#401: at the Oversampling
+        // setting's rate; the dry signal for Bypass comes back delayed by that setting's latency.
         outputStage.measureInput (ch, numCh, num);   // Auto Gain compares what comes out with what went in
-        engine.process (ch, numCh, num);
+        oversampling.process (ch, numCh, num, wantOversampling, dry,
+                              [this, &params] (double rate) { engine.prepare (rate); engine.setParams (params); },
+                              [this] (float* const* c, int n, int s) { engine.process (c, n, s); });
         outputStage.process (ch, numCh, num, outputTrimRaw->load (std::memory_order_relaxed));   // Auto Gain, then Output Trim
+        dither.process (ch, numCh, num);   // audio-plugins#401: last, at the host's rate, before the Bypass mix
         const float chunkReduction = engine.readMeters().gainReductionDb;
         reduction = juce::jmax (reduction, chunkReduction);
 

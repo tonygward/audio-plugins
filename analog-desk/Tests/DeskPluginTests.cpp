@@ -14,6 +14,7 @@
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
 #include "../../shared/Tests/SongsmithUpdateTests.h"
 #include "../../shared/Tests/SongsmithBeforeAfterTests.h"
+#include "../../shared/Tests/SongsmithConfigRowTests.h"
 #include "SongsmithWording.h"
 
 namespace
@@ -97,7 +98,8 @@ namespace
         { "gate_on", 0.0f }, { "gate_expander", 0.0f }, { "gate_threshold", -48.0f }, { "gate_range", 20.0f }, { "gate_attack", 1.0f },
         { "gate_hold", 0.1f }, { "gate_release", 0.3f },
         { "auto_gain", 0.0f }, { "bypass", 0.0f },
-        { "comp_fast_attack", 0.0f }, { "gate_fast_attack", 0.0f } };   // audio-plugins#397 (version 3); comp_attack, gate_attack and gate_hold no longer do anything
+        { "comp_fast_attack", 0.0f }, { "gate_fast_attack", 0.0f },   // audio-plugins#397 (version 3); comp_attack, gate_attack and gate_hold no longer do anything
+        { "dither", 0.0f }, { "oversampling", 0.0f } };               // audio-plugins#401 (version 4), both Off
 }
 
 //==============================================================================
@@ -647,6 +649,8 @@ public:
             shown.insert (ed->getBypassButton().getTitle());
             shown.insert (ed->getOutputPanel().getTrim().getTitle());       // songsmithstudio#16: the Output panel's Output Trim ...
             shown.insert (ed->getOutputPanel().getAutoGain().getTitle());   // ... and Auto Gain
+            shown.insert (ed->getDitherBox().getTitle());                   // audio-plugins#401: the configuration row
+            shown.insert (ed->getOversamplingBox().getTitle());
             // audio-plugins#397: the three retired controls (Attack and Hold) are kept for old sessions but have no control on the strip.
             int retired = 0;
             for (auto* prm : p.getParameters())
@@ -832,7 +836,64 @@ public:
     }
 };
 
+//==============================================================================
+// audio-plugins#401: Dither and Oversampling on the configuration row under Bypass.
+class AnalogDeskConfigRowTests final : public juce::UnitTest
+{
+public:
+    AnalogDeskConfigRowTests() : juce::UnitTest ("Analog Desk Dither and Oversampling (audio-plugins#401)", "AnalogDeskPlugin") {}
+
+    void runTest() override
+    {
+        Songsmith::ConfigRowTests::checkProcessing<SongsmithAnalogDeskProcessor> (*this, Desk::ditherId, Desk::oversamplingId);
+
+        {
+            SongsmithAnalogDeskProcessor p;
+            SongsmithAnalogDeskEditor ed (p);
+            Songsmith::ConfigRowTests::checkLayout (*this, ed.getBypassButton(), ed.getDitherLabel(), ed.getDitherBox(), ed.getOversamplingBox(),
+                                                    Desk::EditorLayout::moduleTop, Desk::EditorLayout::designWidth);
+        }
+
+        beginTest ("audio-plugins#401: a session saved before (version 3) opens with Dither and Oversampling Off, and starting points leave them alone");
+        {
+            SongsmithAnalogDeskProcessor a;
+            Songsmith::ConfigRowTests::setChoice (a, Desk::ditherId, 2);
+            Songsmith::ConfigRowTests::setChoice (a, Desk::oversamplingId, 2);
+            auto s = a.createState();
+            expectEquals ((int) s.getProperty ("stateVersion"), 4, "saved as version 4");
+
+            juce::ValueTree old (s.getType());
+            old.setProperty ("stateVersion", 3, nullptr);
+            for (int i = 0; i < s.getNumChildren(); ++i)
+            {
+                const auto child = s.getChild (i);
+                const auto id = child.getProperty ("id").toString();
+                if (id != Desk::ditherId && id != Desk::oversamplingId)
+                    old.appendChild (child.createCopy(), nullptr);
+            }
+            SongsmithAnalogDeskProcessor b;
+            Songsmith::ConfigRowTests::setChoice (b, Desk::ditherId, 1);
+            Songsmith::ConfigRowTests::setChoice (b, Desk::oversamplingId, 1);
+            b.restoreFromValueTree (old);
+            expectEquals (Songsmith::ConfigRowTests::choice (b, Desk::ditherId)->getIndex(), 0, "Dither Off");
+            expectEquals (Songsmith::ConfigRowTests::choice (b, Desk::oversamplingId)->getIndex(), 0, "Oversampling Off");
+
+            SongsmithAnalogDeskProcessor c;
+            c.restoreFromValueTree (s);
+            expectEquals (Songsmith::ConfigRowTests::choice (c, Desk::ditherId)->getIndex(), 2, "a version 4 session keeps 24-bit Dither");
+            expectEquals (Songsmith::ConfigRowTests::choice (c, Desk::oversamplingId)->getIndex(), 2, "and 4x");
+            for (int i = 0; i < c.getNumPrograms(); ++i)
+            {
+                c.setCurrentProgram (i);
+                expectEquals (Songsmith::ConfigRowTests::choice (c, Desk::oversamplingId)->getIndex(), 2, "a starting point leaves Oversampling alone");
+                expectEquals (Songsmith::ConfigRowTests::choice (c, Desk::ditherId)->getIndex(), 2, "and Dither");
+            }
+        }
+    }
+};
+
 static AnalogDeskPluginTests analogDeskPluginTests;
+static AnalogDeskConfigRowTests analogDeskConfigRowTests;
 static AnalogDeskOutputStageTests analogDeskOutputStageTests;
 static AnalogDeskEditorTests analogDeskEditorTests;
 

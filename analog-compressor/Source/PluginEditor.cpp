@@ -369,9 +369,10 @@ SongsmithAnalogCompressorEditor::SongsmithAnalogCompressorEditor (SongsmithAnalo
 
     for (int i = 0; i < oversamplingNames().size(); ++i)
         oversampling.addItem (oversamplingText (i), i + 1);
-    oversampling.setTooltip ("Runs the compressor at a higher rate inside the plugin, for a cleaner top end when compressing hard. "
-                             "Uses more processing power and adds a little delay.");
+    oversampling.setTitle ("Oversampling");
+    oversampling.setTooltip (Songsmith::ConfigRow::oversamplingTooltip ("compressor", "its top end stays cleaner when compressing hard"));
     content.addAndMakeVisible (oversampling);
+    Songsmith::ConfigRow::setUpDither (content, p.apvts, ID::dither, ditherLabel, ditherBox, ditherAttachment);   // audio-plugins#401
     oversampling.setSelectedItemIndex ((int) p.apvts.getRawParameterValue (ID::oversampling)->load(), juce::dontSendNotification);
 
     const juce::String ignoreBelowTip ("Ignore peaks below: the compressor ignores bass below this frequency when deciding how much to compress. "
@@ -623,8 +624,9 @@ void SongsmithAnalogCompressorEditor::layoutContent()
     // the secondary row under the title bar, right-aligned with the meter.
     {
         // The width follows the text; the right edge stays level with the meter column.
-        Songsmith::UI::Dropdown::place (oversampling, 0, oversamplingY, oversamplingHeight);
-        oversampling.setTopLeftPosition (FET::designWidth - FET::configMargin - oversampling.getWidth(), oversamplingY);
+        // audio-plugins#401: Dither directly to its left, on the same row (the suite's configuration row).
+        Songsmith::ConfigRow::Controls::placeDitherAndOversampling (ditherLabel, ditherBox, oversampling, FET::designWidth - FET::configMargin,
+                                                                   oversamplingY, oversamplingHeight);
     }
 
     diagnostics->setBounds (0, FET::contentHeight, FET::designWidth, FET::footerHeight);

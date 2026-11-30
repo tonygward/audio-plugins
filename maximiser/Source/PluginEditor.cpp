@@ -347,16 +347,16 @@ void SongsmithMaximiserAudioProcessorEditor::layoutContent()
     thresholdLabel.setBounds (76, top, 100, labelH);
     thresholdSlider.setBounds (86, meterTop, 80, faderBottom - meterTop);
 
-    // audio-plugins#379: the centre group between the two faders, top to bottom: Link (near the top, where the faders
-    // start), Set Levels directly beneath it, then the Integrated LUFS reading it sets and its Reset.
+    // audio-plugins#379: the centre group between the two faders. audio-plugins#401 moved Set Levels to the bottom: top to bottom,
+    // Link (near the top, where the faders start), the Integrated LUFS reading and its Reset, then Set Levels beneath them.
     constexpr int centreX = 172, centreW = 150;
     const auto centred = [&] (int w, int y, int h) { return juce::Rectangle<int> (centreX + (centreW - w) / 2, y, w, h); };
     linkButton.setBounds (centred (56, meterTop + 12, 28));
-    setLevelButton.setBounds (centred (120, linkButton.getBottom() + 14, 28));
-    integratedCaption.setBounds (centred (centreW, setLevelButton.getBottom() + 22, 20));
+    integratedCaption.setBounds (centred (centreW, linkButton.getBottom() + 22, 20));
     integratedValue.setBounds (centred (120, integratedCaption.getBottom() + 4, 32).withWidth (76));
     integratedUnit.setBounds (integratedValue.getRight() + 2, integratedValue.getY() + 8, 42, 20);
     loudnessResetButton.setBounds (centred (84, integratedValue.getBottom() + 8, 26));
+    setLevelButton.setBounds (centred (120, loudnessResetButton.getBottom() + 22, 28));
 
     ceilingLabel.setBounds (centreX + centreW + 2, top, 100, labelH);
     ceilingSlider.setBounds (ceilingLabel.getX() + 10, meterTop, 80, faderBottom - meterTop);

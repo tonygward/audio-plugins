@@ -35,6 +35,10 @@ public:
     int getLook() const noexcept                  { return shownLook; }  // 0 Clean, 1 to 4 the models, -1 the classic sound of an older session
     juce::Button& getPauseButton() noexcept       { return pauseButton; }
     juce::ComboBox& getPresetBox() noexcept       { return presetBox; }
+    // audio-plugins#401: the configuration row under Bypass: Dither, then Oversampling.
+    juce::ComboBox& getDitherBox() noexcept       { return configRow.ditherBox; }
+    juce::Label& getDitherLabel() noexcept        { return configRow.ditherLabel; }
+    juce::ComboBox& getOversamplingBox() noexcept { return configRow.oversamplingBox; }
     juce::Slider& getThresholdSlider() noexcept   { return thresholdSlider; }
     juce::Slider& getRatioSlider() noexcept       { return ratioSlider; }
     juce::Slider& getAttackSlider() noexcept      { return attackSlider; }
@@ -102,6 +106,7 @@ private:
 
     juce::TextButton bypassButton { "Bypass" }, undoButton { "Undo" }, redoButton { "Redo" };
     juce::ComboBox presetBox;
+    Songsmith::ConfigRow::Controls configRow;   // audio-plugins#401
     juce::Rectangle<int> titleBounds;   // the product name, painted
 
     std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> thresholdAttachment, ratioAttachment, attackAttachment,
