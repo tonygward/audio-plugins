@@ -9,6 +9,7 @@
 #include "../../shared/Source/SongsmithOutputPanel.h"
 #include "../../shared/Source/SongsmithMeterColumn.h"
 #include "../../shared/Source/SongsmithDropdown.h"
+#include "../../shared/Source/SongsmithConfigRow.h"
 
 // A rotary control with its name above, a printed scale around it and a readable value below.
 class PeqKnob : public juce::Component
@@ -58,6 +59,42 @@ private:
     int rows = 1;
 };
 
+// audio-plugins#401: a stepped rotary switch, like the original units' frequency knobs. It only rests on its positions (no
+// continuous frequency); each position is printed around it, and clicking a printed position chooses it. Dragging and clicking are
+// each one automation gesture, so one Undo step.
+class PeqSteppedKnob : public juce::Component, public juce::SettableTooltipClient
+{
+public:
+    // 'scale' is what is printed at each position, 'names' the full value (the readout and what a screen reader announces);
+    // 'unit' is printed in the gap under the knob.
+    PeqSteppedKnob (juce::AudioProcessorValueTreeState& state, const char* paramId, const juce::StringArray& scale, const juce::StringArray& names,
+                    const juce::String& unit, const juce::String& title, const juce::String& tooltip);
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+    void mouseDown (const juce::MouseEvent&) override;
+    void mouseMove (const juce::MouseEvent&) override;
+
+    int getNumSteps() const noexcept { return scale.size(); }
+    int getSelected() const noexcept { return selected; }
+    // Where position i is printed (and can be clicked), in this component's coordinates.
+    juce::Rectangle<float> getStepBounds (int index) const;
+    // Chooses a position as the musician would by clicking its printed name.
+    void clickStep (int index);
+    juce::String getValueText() const { return names[selected]; }
+
+    juce::Slider slider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox };
+
+private:
+    int stepAt (juce::Point<float> p) const;
+
+    juce::StringArray scale, names;
+    juce::String unit;
+    juce::ParameterAttachment attachment;
+    int selected = 0;
+    bool updating = false;
+};
+
 class SongsmithPassiveEQEditor : public juce::AudioProcessorEditor, private juce::Timer
 {
 public:
@@ -88,9 +125,15 @@ public:
     PeqKnob& getHighBoostKnob() noexcept { return highBoostKnob; }
     PeqKnob& getBandwidthKnob() noexcept { return bandwidthKnob; }
     PeqKnob& getHighCutKnob() noexcept { return highCutKnob; }
-    // PEQ-04: the EQ Mode dropdown (in its own row under the title bar, outside the blue panel) and the controls of each mode.
-    juce::ComboBox& getModeBox() noexcept { return modeBox; }
+    // PEQ-04: the EQ Mode (in its own row under the title bar, outside the blue panel) and the controls of each mode. audio-plugins#401:
+    // one button per mode (Tone Shaper, Mid Shaper, Frequency Filter), as the other plugins choose a model or mode, in place of a dropdown.
+    juce::TextButton& getModeButton (int index) noexcept { return modeButtons[(size_t) index]; }
+    int getNumModeButtons() const noexcept { return (int) modeButtons.size(); }
+    juce::Rectangle<int> getModeButtonsBounds() const noexcept;
     juce::Label& getModeLabel() noexcept { return modeLabel; }
+    // audio-plugins#401: Dither, directly left of Oversampling on the same row.
+    juce::ComboBox& getDitherBox() noexcept { return ditherBox; }
+    juce::Label& getDitherLabel() noexcept { return ditherLabel; }
     int getShownMode() const noexcept { return shownMode; }
     juce::ComboBox& getOversamplingBox() noexcept { return oversamplingBox; }   // audio-plugins#376: under Bypass, on the EQ Mode row
     PeqKnob& getMidLowKnob() noexcept { return midLowKnob; }
@@ -99,8 +142,9 @@ public:
     PeqSwitch& getMidLowSwitch() noexcept { return midLowSwitch; }
     PeqSwitch& getMidDipSwitch() noexcept { return midDipSwitch; }
     PeqSwitch& getMidHighSwitch() noexcept { return midHighSwitch; }
-    PeqSwitch& getHighPassSwitch() noexcept { return highPassSwitch; }
-    PeqSwitch& getLowPassSwitch() noexcept { return lowPassSwitch; }
+    // audio-plugins#401: the Frequency Filter's two frequencies are stepped knobs (they were rows of buttons).
+    PeqSteppedKnob& getHighPassKnob() noexcept { return highPassKnob; }
+    PeqSteppedKnob& getLowPassKnob() noexcept { return lowPassKnob; }
     juce::Rectangle<int> getMidLowGroup() const noexcept;
     juce::Rectangle<int> getMidDipGroup() const noexcept;
     juce::Rectangle<int> getMidHighGroup() const noexcept;
@@ -159,9 +203,10 @@ private:
     PeqKnob lowBoostKnob, lowCutKnob, highBoostKnob, bandwidthKnob, highCutKnob;
 
     // PEQ-04: Mid Shaper and Frequency Filter controls (shown only in their mode), and the mode selector.
-    PeqSwitch midLowSwitch, midDipSwitch, midHighSwitch, highPassSwitch, lowPassSwitch;
+    PeqSwitch midLowSwitch, midDipSwitch, midHighSwitch;
+    PeqSteppedKnob highPassKnob, lowPassKnob;   // audio-plugins#401
     PeqKnob midLowKnob, midDipKnob, midHighKnob;
-    juce::ComboBox modeBox;
+    std::array<juce::TextButton, 3> modeButtons;   // audio-plugins#401: Tone Shaper, Mid Shaper, Frequency Filter
     juce::Label modeLabel;
     juce::ParameterAttachment modeAttachment;
     int shownMode = 0;
@@ -171,6 +216,9 @@ private:
     juce::AudioProcessorValueTreeState::ButtonAttachment bypassAttachment;
     juce::ComboBox oversamplingBox;   // audio-plugins#376: Off, 2x or 4x, at the right of the EQ Mode row, directly under Bypass
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> oversamplingAttachment;
+    juce::Label ditherLabel;   // audio-plugins#401
+    juce::ComboBox ditherBox;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ditherAttachment;
 
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
     juce::ComboBox presetBox;

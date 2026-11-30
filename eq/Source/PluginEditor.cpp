@@ -107,6 +107,7 @@ SongsmithEQAudioProcessorEditor::SongsmithEQAudioProcessorEditor (SongsmithEQAud
                                 "at 44.1/48 kHz. Adds a few samples of latency in zero-latency mode; in linear-phase "
                                 "mode it only changes the design (no extra latency).");
     content.addAndMakeVisible (oversamplingBox);
+    Songsmith::ConfigRow::setUpDither (content, processor.apvts, EQ::ditherId, ditherLabel, ditherBox, ditherAttachment);   // audio-plugins#401
 
     // EQ-44: beside Oversampling, the other way to keep high bands accurate.
     accurateHighsAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
@@ -523,6 +524,11 @@ void SongsmithEQAudioProcessorEditor::layoutContent()
         // The Gain Scale control was removed from the window (songsmithstudio#17); its parameter stays, so a session that saved a
         // scale keeps the sound. The band count sits next to Accurate Highs when there is room.
         oversamplingBox.setBounds (row.removeFromRight (comboWidth (oversamplingBox)));   // songsmithstudio#17: the rightmost control of its row
+        // audio-plugins#401: Dither directly left of Oversampling, with its caption, as in every Songsmith plugin.
+        row.removeFromRight (Songsmith::ConfigRow::Controls::gap);
+        ditherBox.setBounds (row.removeFromRight (comboWidth (ditherBox)));
+        row.removeFromRight (Songsmith::ConfigRow::Controls::labelGap);
+        ditherLabel.setBounds (row.removeFromRight (Songsmith::ConfigRow::Controls::labelWidth));
         row.removeFromRight (gap);
         accurateHighsButton.setBounds (row.removeFromRight (buttonWidth ({ accurateHighsButton.getButtonText() })));   // right beside Oversampling, the setting it is the alternative to
         row.removeFromRight (gap);

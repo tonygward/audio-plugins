@@ -169,6 +169,10 @@ SongsmithCompressorAudioProcessorEditor::SongsmithCompressorAudioProcessorEditor
     redoButton.setExplicitFocusOrder (3);
     bypassButton.setExplicitFocusOrder (4);
 
+    // audio-plugins#401: the configuration row under the title bar, outside the graph: Dither, then Oversampling under Bypass.
+    configRow.setUp (content, proc.apvts, Comp::ditherId, Comp::oversamplingId,
+                     Songsmith::ConfigRow::oversamplingTooltip ("compressor", "its fast gain changes and Analog Warmth add less harshness to bright sounds"));
+
     reductionMeter.setTooltip ("Gain Reduction: how much the compressor is turning the level down right now, 0 to 24 dB. "
                                "This is the reduction alone; Makeup Gain is separate and is not subtracted");
     outputMeter.setTooltip ("Output level for each channel, after compression, Makeup Gain, Analog Warmth, Auto Gain, Output Trim, Mix and Bypass. "
@@ -245,11 +249,12 @@ void SongsmithCompressorAudioProcessorEditor::layoutContent()
         undoButton.setBounds (header.undo);
         redoButton.setBounds (header.redo);
         bypassButton.setBounds (header.bypass);
+        configRow.place (header.bypass.getRight(), Comp::EditorLayout::configRowY, Comp::EditorLayout::configRowHeight);   // audio-plugins#401
     }
 
     // Right edge: the suite's Output panel (songsmithstudio#16), full height at the far right: Gain Reduction and the Output meter,
     // then a compact Output Trim and Auto Gain.
-    const int top = (int) Songsmith::UI::titleBarHeight + 8, bottom = designH - 12, height = bottom - top;
+    const int top = (int) Songsmith::UI::titleBarHeight + 8 + Comp::EditorLayout::rowShift, bottom = designH - 12, height = bottom - top;
     outputPanel.setBounds (Songsmith::UI::OutputPanel::boundsFor (designW, top, bottom, true));
 
     // The graph fills the rest.

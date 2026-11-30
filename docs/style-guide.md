@@ -112,6 +112,14 @@ The EQ and the maximiser share their accent today; a separate colour for one of 
 - `Songsmith::UI::Testing::checkOutputTrimConvention` (`shared/Tests/SongsmithOutputPanelTests.h`) checks it in every plugin with the panel (Songsmith EQ, Compressor, Bus Compressor, Optical Leveller, Passive EQ and Analog Desk). A plugin with its own Output Trim outside the panel follows the same rule and adds the same checks.
 - Don't add an Output Trim where a plugin has none, or remove one to save space. The Analog Compressor's full-size **Output** knob is a main control, not a trim, and keeps its name.
 
+## Dither and Oversampling row
+
+**Suite-wide convention (audio-plugins#401).** Every plugin that changes the sound has a configuration row directly under the title bar, outside the textured panels, with **Dither** and then **Oversampling** at its right: Oversampling right-aligned under Bypass, and Dither, with its "Dither" caption, directly to its left. A plugin's own row controls (a Model or EQ Mode choice, Accurate Highs) sit to the left of them on the same row.
+
+- Both are host parameters, **Off by default**, so a session saved before a plugin had them sounds exactly as it did; starting points and presets never change them. Dither: Off, 16-bit, 24-bit (the shared TPDF `Songsmith::Dither`, last in the chain, after Output Trim and before the Bypass mix, so the dry sound is never dithered). Oversampling: Off, 2×, 4×, with its delay reported to the host and the Bypass sound delayed to match.
+- Use `shared/Source/SongsmithConfigRow.h` for the controls, wording, tooltips and placement, and `shared/Source/SongsmithOversamplingPath.h` for a new Oversampling path. `shared/Tests/SongsmithConfigRowTests.h` checks the processing (defaults, latency, Bypass alignment, a click-free switch, 16-bit rounding) and the layout in each plugin.
+- The Plugin Analyzer and the Audio Analyzer measure sound and never change it, so they have neither.
+
 ## Latency and Processing Load strip
 
 **Right-hand meters (SUI-23).** Every plugin has an **Output** level meter at the far right of its editor, and every plugin that turns the level down also has a labelled **Gain Reduction** bar beside it, laid out like the Songsmith Compressor (the reference). Use `Songsmith::UI::MeterColumn` (`shared/Source/SongsmithMeterColumn.h`): it holds the shared Output meter and the Gain Reduction bar in the suite's tubular look and red reduction colour, and `MeterColumn::boundsFor()` and `contentRightEdge()` place it and keep the plugin's own controls clear. Equalisers show Output only, never a made-up Gain Reduction. Output is sample peak, not true peak. A plugin's own character meter (needle, lamps) may stay on its faceplate. `test/suite-meters.test.mjs` fails if a plugin lacks the meters. See [docs/meter-audit-sui-23.md](meter-audit-sui-23.md).

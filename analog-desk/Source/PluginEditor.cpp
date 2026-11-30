@@ -263,6 +263,10 @@ SongsmithAnalogDeskEditor::SongsmithAnalogDeskEditor (SongsmithAnalogDeskProcess
 
     content.addAndMakeVisible (titleHint);   // the plugin name explains the plugin
 
+    // audio-plugins#401: the configuration row under the title bar, outside the modules: Dither, then Oversampling under Bypass.
+    configRow.setUp (content, proc.apvts, ditherId, oversamplingId,
+                     Songsmith::ConfigRow::oversamplingTooltip ("strip", "its Drive, compressor and gate add less harshness to bright sounds"));
+
     layoutContent();
 
     // Drag-resizing keeps the design proportions. The saved width is read first: setting the limits resizes the window.
@@ -363,6 +367,7 @@ void SongsmithAnalogDeskEditor::layoutContent()
     undoButton.setBounds (header.undo);
     redoButton.setBounds (header.redo);
     bypassButton.setBounds (header.bypass);
+    configRow.place (header.bypass.getRight(), EL::configRowY, EL::configRowHeight);   // audio-plugins#401
 
     diagnostics->setBounds (0, contentHeight, designWidth, footerHeight);
 }

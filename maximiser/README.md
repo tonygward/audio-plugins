@@ -2,6 +2,16 @@
 
 A look-ahead brickwall maximiser built from the Waves L1 manuals' published behaviour. It is a sibling of `eq/` (JUCE + CMake).
 
+## Set Levels at the bottom (audio-plugins#401)
+
+| Before | After |
+|---|---|
+| ![Songsmith Maximiser, before](docs/images/max-401/before.png) | ![Songsmith Maximiser, after](docs/images/max-401/after.png) |
+
+*Real screenshots at 100 %, rendered by the test executable (`MaximiserTests --screenshot <file>`); the "before" is 0.5.94.*
+
+Between the faders, top to bottom: **Link**, the **Integrated LUFS** reading and its **Reset**, then **Set Levels** at the bottom. Dither and Oversampling were already on the row under Bypass, in the suite's place.
+
 ## Build and test
 
 ```
@@ -107,7 +117,7 @@ A Songsmith addition: the Waves L1 had no loudness meter. Since MAX-09 the edito
 
 ## Set Levels (songsmithstudio#18)
 
-**Set Levels**, directly beneath Link and above the Integrated LUFS reading (audio-plugins#379; it was called Set Level until then), brings the output to a loudness you choose. Press it, play your song (the whole song if you can, up to 30 seconds; it stops listening on its own when full), and press **Finish Listening**. Type a **Target LUFS** (it starts at −14.0 LUFS, and keeps the last value you typed, saved with the session) and the panel shows what it measured going in, what comes out now, the Threshold it suggests and the loudness that gives. **Apply** sets Threshold and closes the panel at once; **Cancel** or Escape changes nothing; Undo restores the old Threshold in one step. It uses the same panel and listening ear as the Analog Compressor and Optical Leveller.
+**Set Levels**, at the bottom of the centre group, below the Integrated LUFS reading and its Reset (audio-plugins#401; before that directly beneath Link, audio-plugins#379; it was called Set Level until then), brings the output to a loudness you choose. Press it, play your song (the whole song if you can, up to 30 seconds; it stops listening on its own when full), and press **Finish Listening**. Type a **Target LUFS** (it starts at −14.0 LUFS, and keeps the last value you typed, saved with the session) and the panel shows what it measured going in, what comes out now, the Threshold it suggests and the loudness that gives. **Apply** sets Threshold and closes the panel at once; **Cancel** or Escape changes nothing; Undo restores the old Threshold in one step. It uses the same panel and listening ear as the Analog Compressor and Optical Leveller.
 
 - **What it measures (published method):** integrated loudness to ITU-R BS.1770-4 with the EBU R 128 gating, the same meter as the Integrated LUFS reading.
 - **How it finds the Threshold (Songsmith design choice):** the sound you played (taken before the limiter) is replayed through the Maximiser's own limiter with your Output Ceiling, Release, Auto Release, Peak and dither headroom, at a series of Thresholds, until the output measures the target. With Oversampling on, the answer is measured again through the oversampled path and corrected once. Only Threshold changes: the Output Ceiling and everything else stay as you set them, so peaks stay under the ceiling. The measuring runs on its own thread, so the window never stalls, and nothing is processed just by opening or cancelling the panel.

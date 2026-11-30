@@ -63,6 +63,10 @@ public:
     juce::Button& getRedoButton() noexcept { return redoButton; }
     juce::Button& getBypassButton() noexcept { return bypassButton; }
     juce::ComboBox& getPresetBox() noexcept { return presetBox; }
+    // audio-plugins#401: the configuration row under Bypass: Dither, then Oversampling.
+    juce::ComboBox& getDitherBox() noexcept { return configRow.ditherBox; }
+    juce::Label& getDitherLabel() noexcept { return configRow.ditherLabel; }
+    juce::ComboBox& getOversamplingBox() noexcept { return configRow.oversamplingBox; }
     juce::Rectangle<int> getTitleBounds() const noexcept { return titleBounds; }
     float getContentScale() const noexcept { return (float) getWidth() / (float) Desk::EditorLayout::designWidth; }
     juce::Component& getTitleHint() noexcept { return titleHint; }
@@ -127,6 +131,7 @@ private:
 
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
     juce::ComboBox presetBox;
+    Songsmith::ConfigRow::Controls configRow;   // audio-plugins#401
     juce::TooltipWindow tooltips { this, 600 };
 
     // Latency and the optional Processing Load readout, in the strip below the controls.

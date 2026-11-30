@@ -35,6 +35,8 @@ SongsmithPassiveEQProcessor::SongsmithPassiveEQProcessor()
     outputTrimRaw         = apvts.getRawParameterValue (Peq::outputTrimId);
     autoGainRaw           = apvts.getRawParameterValue (Peq::autoGainId);
     oversamplingRaw       = apvts.getRawParameterValue (Peq::oversamplingId);
+    ditherRaw             = apvts.getRawParameterValue (Peq::ditherId);
+    jassert (ditherRaw != nullptr);
     bypassParam           = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter (Peq::bypassId));
     jassert (lowFrequencyRaw && lowBoostRaw && lowCutRaw && highBoostFrequencyRaw && highBoostRaw
              && highBandwidthRaw && highCutFrequencyRaw && highCutRaw && bypassParam
@@ -110,6 +112,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithPassiveEQProcessor:
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { Peq::oversamplingId, 5 }, "Oversampling", Peq::oversamplingNames(), Peq::defaultOversampling));
 
+    // audio-plugins#401 (version 7): Dither, the suite's final-stage TPDF dither. Off by default, so every earlier session sounds as it did.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { Peq::ditherId, 7 }, "Dither", Songsmith::ConfigRow::ditherNames(), Songsmith::ConfigRow::defaultDither));
+
     return layout;
 }
 
@@ -157,6 +163,7 @@ void SongsmithPassiveEQProcessor::prepareToPlay (double sampleRate, int samplesP
 
     outputStage.prepare (sampleRate);
     outputStage.setTrimImmediately (outputTrimRaw->load());
+    dither.reset();
 
     // audio-plugins#376: one oversampler per factor, made here (never on the audio thread) and kept ready for a switch.
     baseRate = sampleRate;
@@ -235,6 +242,7 @@ void SongsmithPassiveEQProcessor::processBlock (juce::AudioBuffer<float>& buffer
 
     float blockPeak = 0.0f;
     outputStage.beginBlock (isAutoGainOn());
+    dither.setDepth ((Songsmith::Dither::Depth) juce::jlimit (0, 2, juce::roundToInt (ditherRaw->load (std::memory_order_relaxed))));
     for (int pos = 0; pos < total;)
     {
         const int num = juce::jmin (chunk, total - pos);
@@ -308,6 +316,7 @@ void SongsmithPassiveEQProcessor::processBlock (juce::AudioBuffer<float>& buffer
             }
 
         outputStage.process (ch, numCh, num, outputTrimRaw->load (std::memory_order_relaxed));   // Auto Gain, then Output Trim
+        dither.process (ch, numCh, num);   // audio-plugins#401: last, at the host's rate, before the Bypass mix
 
         if (bypassMix.isSmoothing())
         {

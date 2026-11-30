@@ -147,6 +147,8 @@ SongsmithEQAudioProcessor::SongsmithEQAudioProcessor()
     oversamplingParam = dynamic_cast<juce::AudioParameterChoice*> (apvts.getParameter (EQ::oversamplingId));
     jassert (oversamplingParam != nullptr);
     hfAccuracyParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter (EQ::hfAccuracyId));
+    ditherRaw = apvts.getRawParameterValue (EQ::ditherId);
+    jassert (ditherRaw != nullptr);
     jassert (hfAccuracyParam != nullptr);
 
     // A new instance opens at the UI size last chosen on this machine (a session overrides it).
@@ -279,6 +281,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithEQAudioProcessor::c
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { EQ::autoGainId, 5 }, "Auto Gain", false));
 
+    // audio-plugins#401: Dither, the suite's final-stage TPDF dither. Off by default, so every earlier session sounds exactly as it did.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { EQ::ditherId, 11 }, "Dither", Songsmith::ConfigRow::ditherNames(), Songsmith::ConfigRow::defaultDither));
+
     return layout;
 }
 
@@ -357,6 +363,7 @@ void SongsmithEQAudioProcessor::prepareToPlay (double sampleRate, int samplesPer
     outputGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (outputGainRaw->load()));
     bypassMix.reset (sampleRate, bypassFadeSeconds);
     bypassMix.setCurrentAndTargetValue (bypassParam->get() ? 1.0f : 0.0f);
+    dither.reset();
 
     autoGain.prepare (sampleRate);
     autoGainSmoothed.reset (sampleRate, autoGainSmoothingSeconds);
@@ -442,6 +449,7 @@ void SongsmithEQAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
 
     outputGain.setTargetValue (juce::Decibels::decibelsToGain (outputGainRaw->load (std::memory_order_relaxed)));
     bypassMix.setTargetValue (bypassParam->get() ? 1.0f : 0.0f);
+    dither.setDepth ((Songsmith::Dither::Depth) juce::jlimit (0, 2, juce::roundToInt (ditherRaw->load (std::memory_order_relaxed))));
 
     const int total = buffer.getNumSamples();
     const int chunk = juce::jmax (1, dryBuffer.getNumSamples());
@@ -632,30 +640,40 @@ void SongsmithEQAudioProcessor::processBlock (juce::AudioBuffer<float>& buffer, 
                 juce::FloatVectorOperations::multiply (ch[c], g, num);
         }
 
-        if (outputGain.isSmoothing() || bypassMix.isSmoothing())
+        // Output Trim.
+        if (outputGain.isSmoothing())
         {
-            // The dry copy is only valid when needDry: never mix in stale buffer contents.
             for (int i = 0; i < num; ++i)
             {
                 const float g = outputGain.getNextValue();
-                const float m = bypassMix.getNextValue();
-
                 for (int c = 0; c < numCh; ++c)
-                {
-                    const float wet = ch[c][i] * g;
-                    ch[c][i] = needDry ? wet + (dryBuffer.getSample (c, i) - wet) * m : wet;
-                }
+                    ch[c][i] *= g;
+            }
+        }
+        else if (const float g = outputGain.getTargetValue(); g != 1.0f)
+        {
+            for (int c = 0; c < numCh; ++c)
+                juce::FloatVectorOperations::multiply (ch[c], g, num);
+        }
+
+        // audio-plugins#401: Dither, last, after Output Trim and before the Bypass mix (the dry sound is never dithered).
+        dither.process (ch, numCh, num);
+
+        // Bypass. The dry copy is only valid when needDry: never mix in stale buffer contents.
+        if (bypassMix.isSmoothing())
+        {
+            for (int i = 0; i < num; ++i)
+            {
+                const float m = bypassMix.getNextValue();
+                for (int c = 0; c < numCh; ++c)
+                    if (needDry)
+                        ch[c][i] += (dryBuffer.getSample (c, i) - ch[c][i]) * m;
             }
         }
         else if (bypassMix.getTargetValue() >= 1.0f)
         {
             for (int c = 0; c < numCh; ++c)
                 juce::FloatVectorOperations::copy (ch[c], dryBuffer.getReadPointer (c), num);   // bit-exact dry
-        }
-        else if (const float g = outputGain.getTargetValue(); g != 1.0f)
-        {
-            for (int c = 0; c < numCh; ++c)
-                juce::FloatVectorOperations::multiply (ch[c], g, num);
         }
 
         if (capture && analyserMode == SpectrumAnalyser::Mode::Post)

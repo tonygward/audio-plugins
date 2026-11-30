@@ -12,7 +12,7 @@ A gentle tone equaliser inspired by the Pultec EQP-1A, by Songsmith Studio, buil
 
 ## Three modes
 
-One **EQ Mode** dropdown, in a row of its own under the title bar (outside the blue panel, as in the Songsmith Analog Compressor), chooses what the equaliser does. The graph, the output meters, the preset menu, Undo and Redo, Bypass and Processing Load stay the same; only the controls in the blue panel change.
+The **EQ Mode** buttons (one per mode since audio-plugins#401), in a row of their own under the title bar (outside the blue panel, as in the Songsmith Analog Compressor), chooses what the equaliser does. The graph, the output meters, the preset menu, Undo and Redo, Bypass and Processing Load stay the same; only the controls in the blue panel change.
 
 | Mode | What it does | Controls |
 |---|---|---|
@@ -22,7 +22,7 @@ One **EQ Mode** dropdown, in a row of its own under the title bar (outside the b
 
 Each mode keeps its own settings, so you can switch back and forth without losing anything. Changing the mode while sound plays is blended over 20 milliseconds, so it does not click. These are Songsmith designs inspired by the classic units, not measured copies, and the Mid Shaper and Frequency Filter steps are Songsmith choices (see [docs/reference.md](docs/reference.md)). **Sessions and presets saved before the modes existed open as Tone Shaper and sound exactly as they did.**
 
-![Songsmith Passive EQ in Tone Shaper mode, with the EQ Mode dropdown in its own row above the blue panel](docs/images/peq-04-tone-shaper.png)
+![Songsmith Passive EQ in Tone Shaper mode, with the EQ Mode buttons in their own row above the blue panel](docs/images/peq-04-tone-shaper.png)
 
 ![Songsmith Passive EQ in Mid Shaper mode](docs/images/peq-04-mid-shaper.png)
 
@@ -63,9 +63,21 @@ A new instance does nothing: every amount starts at zero, and the sound passes t
 
 - **Bandwidth** turns as on the EQP-1A: 0 is sharp and 10 is broad (it was the other way round).
 - **Mid Shaper:** the MEQ-5's positions. Mid Dip has eleven, 200 Hz to 7 kHz (4 and 5 kHz in place of 4.5 kHz), and High-Mid Boost is 1.5, 2, 3, 4 and 5 kHz, up to 8 dB.
-- **Frequency Filter:** the HLF-3C's eleven positions on each filter, on two lines so every name fits: High-Pass Off, 50, 80, 100, 150, 250, 500, 750 Hz, 1, 1.5, 2 kHz; Low-Pass Off, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15 kHz.
+- **Frequency Filter:** the HLF-3C's eleven positions on each filter (a stepped knob each since audio-plugins#401): High-Pass Off, 50, 80, 100, 150, 250, 500, 750 Hz, 1, 1.5, 2 kHz; Low-Pass Off, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15 kHz.
 - **Your projects and presets** open on the nearest new position, and Bandwidth is turned round so the boost keeps its width. [docs/reference.md](docs/reference.md) lists every move.
 - A test compares the engine with every published position, gain and slope of the three units (`Tests/ReferenceTests.cpp`; [docs/hardware-reference](../docs/hardware-reference/README.md)).
+
+## EQ Mode buttons, stepped filter knobs and Dither (audio-plugins#401)
+
+| Before | After |
+|---|---|
+| ![Songsmith Passive EQ in Frequency Filter mode, before](docs/images/peq-401/before.png) | ![Songsmith Passive EQ in Frequency Filter mode, after](docs/images/peq-401/after.png) |
+
+*Real screenshots at 100 %, rendered by the test executable (`PassiveEQTests --screenshot <file> --preset 17`); the "before" is 0.5.94.*
+
+- **EQ Mode** is three buttons side by side, **Tone Shaper**, **Mid Shaper** and **Frequency Filter**, with the one in use lit, as the other plugins choose a model. Each mode keeps its own settings.
+- **Frequency Filter:** the High-Pass and Low-Pass frequencies are **stepped knobs**, like the original unit's, with every position printed around them (Off, then the eleven frequencies; the unit, Hz or kHz, is printed under the knob). Turn the knob, or click a printed frequency; it never rests between positions. Every saved setting is kept.
+- **Dither** sits directly to the left of Oversampling. Dither and Oversampling sit together at the right of the row under the title bar, outside the panel: Oversampling directly under Bypass, Dither directly to its left. Both are **Off** by default, so your projects sound exactly as before. **Dither** (Off, 16-bit, 24-bit) adds a very quiet noise before the output is rounded to 16 or 24 bits; turn it on only when this plugin is the last thing before an export at that bit depth. **Oversampling** (Off, 2×, 4×) runs the processing at two or four times the sample rate; it uses more processing power and adds a little delay, which the plugin tells your recording program about. Starting points and presets never change either.
 
 ## Where the numbers come from
 

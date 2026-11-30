@@ -37,6 +37,7 @@ namespace FET
         inline constexpr const char* ignoreBelowHz = "ignoreBelowHz";     // version hint 5 (ACOMP-16)
         inline constexpr const char* model      = "model";                // version hint 6 (ACOMP-10)
         inline constexpr const char* slowAttack = "slowAttack";           // version hint 6 (ACOMP-10), 1176AE only
+        inline constexpr const char* dither     = "dither";               // version hint 9 (audio-plugins#401): 0 = Off, 1 = 16-bit, 2 = 24-bit
     }
 
     inline constexpr int parameterVersion = 1;
@@ -202,11 +203,11 @@ namespace FET
     inline constexpr int modelLabelX = configMargin, modelLabelWidth = 52;
     inline constexpr int modelButtonsX = modelLabelX + modelLabelWidth + 4, modelButtonGap = 4, modelButtonPadding = 28;   // songsmithstudio#12: each button is as wide as its word plus this
 
-    // audio-plugins#370: under the Input and Output knobs, two rows as wide as both knobs: Set Levels, then the
-    // Ignore peaks below slider (the detector low cut, ACOMP-07/12/16) directly beneath it. Set Levels' steps
-    // (listening, proposal, Apply, Cancel) are in a temporary panel above the button, so nothing on the faceplate moves.
-    inline constexpr int setLevelsX = 24, setLevelsY = 290 + faceShift, setLevelsWidth = 346, setLevelsHeight = 28;
-    inline constexpr int ignoreBelowX = setLevelsX, ignoreBelowY = setLevelsY + setLevelsHeight + 6, ignoreBelowWidth = setLevelsWidth, ignoreBelowHeight = 50;
+    // audio-plugins#370: under the Input and Output knobs, two rows as wide as both knobs. audio-plugins#401 swapped them: the
+    // Ignore peaks below slider (the detector low cut, ACOMP-07/12/16) first, then Set Levels directly beneath it, at the bottom.
+    // Set Levels' steps (listening, proposal, Apply, Cancel) are in a temporary panel above the button, so nothing on the faceplate moves.
+    inline constexpr int ignoreBelowX = 24, ignoreBelowY = 290 + faceShift, ignoreBelowWidth = 346, ignoreBelowHeight = 50;
+    inline constexpr int setLevelsX = ignoreBelowX, setLevelsY = ignoreBelowY + ignoreBelowHeight + 6, setLevelsWidth = ignoreBelowWidth, setLevelsHeight = 28;
     inline constexpr int levelsPanelWidth = setLevelsWidth, levelsPanelHeight = 160, levelsPanelGap = 6;   // audio-plugins#370: as wide as its button
 
     // ACOMP-21 (replaces ACOMP-19's lower-right place): Oversampling is on the right of the secondary row.

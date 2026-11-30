@@ -15,7 +15,7 @@ struct CalibrationEditorTests final : juce::UnitTest
     {
         using namespace CalibrationTestSupport;
 
-        beginTest ("Set Levels sits under Input and Output, above Ignore peaks below, and does nothing until Apply");
+        beginTest ("Set Levels sits under Input and Output, below Ignore peaks below, and does nothing until Apply");
         {
             SongsmithAnalogCompressorProcessor p;
             p.prepareToPlay (fs, 512);
@@ -27,7 +27,7 @@ struct CalibrationEditorTests final : juce::UnitTest
             const auto out = e.getKnob (ID::output).getBounds();
             expect (button.getX() == in.getX() && button.getRight() == out.getRight(), "a row under both the Input and Output knobs (audio-plugins#370)");
             expect (button.getY() >= in.getBottom() - 1 && button.getY() >= out.getBottom() - 1, "below the knobs, not on them");
-            expect (button.getBottom() <= e.getIgnoreBelow().getY(), "above Ignore peaks below");
+            expect (button.getY() >= e.getIgnoreBelow().getBottom(), "below Ignore peaks below, at the bottom (audio-plugins#401)");
             expect (! button.getBounds().intersects (e.getIgnoreBelow().getBounds()), "clear of Ignore peaks below");
             expect (! button.getBounds().intersects (e.getMeterColumn().getBounds()), "and of the meter column");
             expect (! button.getBounds().intersects (e.getGrOffBounds()), "clear of Gain Reduction Off");

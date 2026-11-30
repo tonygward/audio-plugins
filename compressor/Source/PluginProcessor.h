@@ -10,8 +10,12 @@
 #include "../../shared/Source/SongsmithDiagnostics.h"
 #include "../../shared/Source/SongsmithBeforeAfter.h"
 #include "../../shared/Source/SongsmithHeader.h"
+#include "../../shared/Source/SongsmithDither.h"
+#include "../../shared/Source/SongsmithOversamplingPath.h"
+#include "../../shared/Source/SongsmithConfigRow.h"
 
-class SongsmithCompressorAudioProcessor : public juce::AudioProcessor
+class SongsmithCompressorAudioProcessor : public juce::AudioProcessor,
+                                          private juce::Timer
 {
 public:
     // Saved-state format. 1 = the eight sound parameters, bypass and the editor width. 2 = adds Analog Warmth
@@ -19,9 +23,11 @@ public:
     // before it keeps the original Analog Warmth sound until a model is chosen).
     // Bump it when the meaning of saved data changes, and migrate in restoreFromValueTree().
     // 4 = adds Output Trim and Auto Gain (songsmithstudio#16): a session saved before them opens at 0 dB with Auto Gain off, as it sounded.
-    static constexpr int stateVersion = 4;
+    // 5 = adds Dither and Oversampling (audio-plugins#401): a session saved before them opens with both Off, as it sounded.
+    static constexpr int stateVersion = 5;
 
     SongsmithCompressorAudioProcessor();
+    ~SongsmithCompressorAudioProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
@@ -72,6 +78,13 @@ public:
     void applyPreset (int index);
 
     static constexpr double bypassFadeSeconds = 0.02;
+
+    // audio-plugins#401: Oversampling (0 = Off, 1 = 2x, 2 = 4x). The setting, the one running, and each setting's latency in samples
+    // (valid after prepareToPlay). The latency is reported to the host from the message thread whenever the setting changes.
+    int getOversamplingIndex() const noexcept { return Songsmith::OversamplingPath::clampSetting (juce::roundToInt (oversamplingRaw->load (std::memory_order_relaxed))); }
+    int getActiveOversamplingIndex() const noexcept { return oversampling.getActive(); }
+    int getOversamplingLatency (int index) const noexcept { return oversampling.latencyFor (index); }
+    void updateLatencyNow();
 
     // Meters, written by the audio thread after every block and read (and reset) by the UI.
     // Gain reduction is the deepest reduction since the last read, as positive dB (0 while bypassed).
@@ -130,6 +143,11 @@ private:
     std::atomic<float>* outputTrimRaw = nullptr;
     std::atomic<float>* autoGainRaw = nullptr;
     Songsmith::OutputStage outputStage;   // Auto Gain, then Output Trim, after the compressor and before Bypass (songsmithstudio#16)
+    std::atomic<float>* ditherRaw = nullptr;
+    std::atomic<float>* oversamplingRaw = nullptr;
+    Songsmith::Dither dither;                   // audio-plugins#401: last, after Output Trim and before Bypass (the dry sound is never dithered)
+    Songsmith::OversamplingPath oversampling;   // audio-plugins#401: the compressor runs at 1x, 2x or 4x
+    void timerCallback() override { updateLatencyNow(); }
 
     SongsmithComp::Engine engine;
 
@@ -137,8 +155,7 @@ private:
     int columnLength = 480, columnRemaining = 480;
     float columnIn = 0.0f, columnOut = 0.0f, columnReduction = 0.0f;
 
-    // Bypass: a short linear cross-fade between the processed and the dry signal. No latency, so
-    // the dry signal needs no delay.
+    // Bypass: a short linear cross-fade between the processed and the dry signal, delayed by the Oversampling latency.
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> bypassMix { 0.0f };   // 1 = fully bypassed
     juce::AudioBuffer<float> dryBuffer;
 

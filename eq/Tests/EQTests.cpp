@@ -22,6 +22,7 @@
 #include "../../shared/Tests/SongsmithUpdateTests.h"
 #include "../../shared/Tests/SongsmithBeforeAfterTests.h"
 #include "../../shared/Tests/SongsmithDropdownTests.h"
+#include "../../shared/Tests/SongsmithConfigRowTests.h"
 #include "SongsmithWording.h"
 
 using namespace EQ;
@@ -462,7 +463,7 @@ public:
         beginTest ("Parameter identities");
         {
             SongsmithEQAudioProcessor p;
-            constexpr int numGlobalParams = 8;   // output_gain, bypass, auto_gain, gain_scale, phase_mode, lp_quality, oversampling, hf_accuracy
+            constexpr int numGlobalParams = 9;   // output_gain, bypass, auto_gain, gain_scale, phase_mode, lp_quality, oversampling, hf_accuracy, dither (audio-plugins#401)
             expectEquals (p.getParameters().size(), numBands * numBandParams + numGlobalParams, "24 bands x per-band parameters + globals");
 
             juce::StringArray ids;
@@ -3837,8 +3838,8 @@ public:
                 ++checked;
             }
             expect (diffs.isEmpty(), "every parameter round-trips: " + diffs);
-            // The fixture predates EQ-44, so it has every parameter except hf_accuracy, which loads off.
-            expectEquals (checked, p.getParameters().size() - 1, "the session holds every parameter it knew about");
+            // The fixture predates EQ-44 and audio-plugins#401, so it has every parameter except hf_accuracy and dither, which load off.
+            expectEquals (checked, p.getParameters().size() - 2, "the session holds every parameter it knew about");
             expect (! p.isHighFrequencyAccurate(), "a session from before Accurate Highs loads with it off");
             expectGreaterThan (nonDefault, checked * 3 / 4, "the fixture really moves the parameters off their defaults");
 
@@ -6302,6 +6303,56 @@ public:
 };
 static OutputMeterReadoutTests outputMeterReadoutTests;
 
+//==============================================================================
+// audio-plugins#401: Dither, directly left of Oversampling at the right of the row under the title bar.
+class EQConfigRowTests final : public juce::UnitTest
+{
+public:
+    EQConfigRowTests() : juce::UnitTest ("EQ Dither and Oversampling (audio-plugins#401)", "EQ") {}
+
+    void runTest() override
+    {
+        Songsmith::ConfigRowTests::checkProcessing<SongsmithEQAudioProcessor> (*this, EQ::ditherId, EQ::oversamplingId);
+
+        {
+            SongsmithEQAudioProcessor p;
+            std::unique_ptr<SongsmithEQAudioProcessorEditor> ed (dynamic_cast<SongsmithEQAudioProcessorEditor*> (p.createEditor()));
+            constexpr int graphTop = 42 + 34;   // the row below holds the analyser and curve choices; the graph is below that
+            Songsmith::ConfigRowTests::checkLayout (*this, ed->getBypassButton(), ed->getDitherLabel(), ed->getDitherBox(), ed->getOversamplingBox(),
+                                                    graphTop, ed->getBypassButton().getParentComponent()->getWidth());
+            expect (ed->getAccurateHighsButton().getRight() <= ed->getDitherLabel().getX(), "Accurate Highs moves left to make room, clear of Dither");
+        }
+
+        beginTest ("audio-plugins#401: a session saved before opens with Dither Off");
+        {
+            SongsmithEQAudioProcessor a;
+            Songsmith::ConfigRowTests::setChoice (a, EQ::ditherId, 2);
+            juce::MemoryBlock block;
+            a.getStateInformation (block);
+            auto xml = juce::AudioProcessor::getXmlFromBinary (block.getData(), (int) block.getSize());
+            expect (xml != nullptr);
+            if (xml == nullptr)
+                return;
+            auto s = juce::ValueTree::fromXml (*xml);
+            expectEquals ((int) s.getProperty ("stateVersion", s.getProperty ("version")), 3, "saved as version 3");
+            for (int i = s.getNumChildren(); --i >= 0;)
+                if (s.getChild (i).getProperty ("id").toString() == EQ::ditherId)
+                    s.removeChild (i, nullptr);
+            juce::MemoryBlock old;
+            juce::AudioProcessor::copyXmlToBinary (*s.createXml(), old);
+            SongsmithEQAudioProcessor b;
+            Songsmith::ConfigRowTests::setChoice (b, EQ::ditherId, 1);
+            b.setStateInformation (old.getData(), (int) old.getSize());
+            expectEquals (Songsmith::ConfigRowTests::choice (b, EQ::ditherId)->getIndex(), 0, "Dither Off");
+
+            SongsmithEQAudioProcessor c;
+            c.setStateInformation (block.getData(), (int) block.getSize());
+            expectEquals (Songsmith::ConfigRowTests::choice (c, EQ::ditherId)->getIndex(), 2, "a new session keeps 24-bit Dither");
+        }
+    }
+};
+static EQConfigRowTests eqConfigRowTests;
+
 static PianoToggleTests pianoToggleTests;
 static EdgeClickTests edgeClickTests;
 static OutputMeterTests outputMeterTests;
@@ -6570,7 +6621,9 @@ public:
             const auto context = "at " + juce::String (s) + "x";
             expect (button.isVisible() && button.getWidth() > 0, context + ": visible");
             expectEquals (button.getY(), os.getY(), context + ": same row as Oversampling");
-            expect (button.getRight() < os.getX() && os.getX() - button.getRight() < 16, context + ": immediately left of Oversampling, which is the rightmost control of the row");
+            const auto& dither = eqEditor->getDitherLabel();   // audio-plugins#401: Dither, with its caption, sits between them
+            expect (button.getRight() <= dither.getX() && dither.getX() - button.getRight() < 16, context + ": immediately left of Dither, which is directly left of Oversampling, the rightmost control of the row");
+            expect (eqEditor->getDitherBox().getRight() < os.getX(), context + ": Dither directly left of Oversampling");
             expect (button.getToggleState(), context + ": on in a new instance");
             expect (button.getTooltip().startsWith ("Accurate highs:"), context + ": tooltip");
         }

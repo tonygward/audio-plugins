@@ -44,11 +44,17 @@ SongsmithAnalogDeskProcessor::SongsmithAnalogDeskProcessor()
             get (compThresholdId), get (compRatioId), get (compAttackId), get (compReleaseId), get (compMakeupId),
             get (gateThresholdId), get (gateRangeId), get (gateAttackId), get (gateHoldId), get (gateReleaseId),
             get (autoGainId), get (compFastAttackId), get (gateFastAttackId),
-            get (eqOnId), get (lfBellId), get (hfBellId), get (dynamicsOnId), get (afterEqId), get (compKneeId), get (gateOnId), get (gateExpanderId) };
+            get (eqOnId), get (lfBellId), get (hfBellId), get (dynamicsOnId), get (afterEqId), get (compKneeId), get (gateOnId), get (gateExpanderId),
+            get (ditherId), get (oversamplingId) };
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter (bypassId));
     jassert (bypassParam != nullptr);
 
     dryBuffer.setSize (2, 512, false, true);   // resized in prepareToPlay
+}
+
+SongsmithAnalogDeskProcessor::~SongsmithAnalogDeskProcessor()
+{
+    stopTimer();
 }
 
 juce::AudioProcessorValueTreeState::ParameterLayout SongsmithAnalogDeskProcessor::createParameterLayout()
@@ -117,6 +123,11 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithAnalogDeskProcessor
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { compFastAttackId, 3 }, "Compressor Fast Attack", false));
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { gateFastAttackId, 3 }, "Gate Fast Attack", false));
     addBool (bypassId, "Bypass", false);
+    // audio-plugins#401 (version 4): Dither and Oversampling, both Off by default, so a session saved before sounds exactly as it did.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { ditherId, 4 }, "Dither",
+                                                              Songsmith::ConfigRow::ditherNames(), Songsmith::ConfigRow::defaultDither));
+    layout.add (std::make_unique<juce::AudioParameterChoice> (juce::ParameterID { oversamplingId, 4 }, "Oversampling",
+                                                              Songsmith::ConfigRow::oversamplingNames(), Songsmith::ConfigRow::defaultOversampling));
 
     return layout;
 }
@@ -178,11 +189,21 @@ void SongsmithAnalogDeskProcessor::prepareToPlay (double sampleRate, int samples
     engine.setParams (getEngineParams());
     engine.prepare (sampleRate);
     engine.setParams (getEngineParams());
+    dither.reset();
+    oversampling.prepare (sampleRate, dryBuffer.getNumSamples());   // audio-plugins#401: the first block prepares the engine at the rate it runs at
     smoothersReady = false;
     gainReductionDb.store (0.0f);
     outputMeter.channels.store (juce::jlimit (1, (int) Songsmith::UI::OutputMeterState::maxChannels, getMainBusNumOutputChannels()), std::memory_order_relaxed);
     outputMeter.resetLatch (sampleRate);   // a new session or layout starts without a warning
-    setLatencySamples (0);
+    updateLatencyNow();
+    startTimerHz (10);   // reports a changed latency to the host from the message thread, never the audio thread
+}
+
+void SongsmithAnalogDeskProcessor::updateLatencyNow()
+{
+    const int latency = oversampling.latencyFor (getOversamplingIndex());
+    if (getLatencySamples() != latency)
+        setLatencySamples (latency);   // told to the host whenever it changes
 }
 
 void SongsmithAnalogDeskProcessor::processBlock (juce::AudioBuffer<float>& buffer, juce::MidiBuffer&)
@@ -227,6 +248,8 @@ void SongsmithAnalogDeskProcessor::processBlock (juce::AudioBuffer<float>& buffe
 
     float reduction = 0.0f, blockPeak = 0.0f;
     outputStage.beginBlock (raw.autoGain->load (std::memory_order_relaxed) > 0.5f);
+    dither.setDepth ((Songsmith::Dither::Depth) juce::jlimit (0, 2, juce::roundToInt (raw.dither->load (std::memory_order_relaxed))));
+    const int wantOversampling = getOversamplingIndex();
 
     for (int pos = 0; pos < total;)
     {
@@ -242,17 +265,22 @@ void SongsmithAnalogDeskProcessor::processBlock (juce::AudioBuffer<float>& buffe
         engine.setParams (p);
 
         float* ch[SongsmithDesk::Engine::maxChannels] = {};
+        float* dry[SongsmithDesk::Engine::maxChannels] = {};
         for (int c = 0; c < numCh; ++c)
         {
             ch[c] = buffer.getWritePointer (c, pos);
-            juce::FloatVectorOperations::copy (dryBuffer.getWritePointer (c), ch[c], num);   // the dry signal, for bypass
+            dry[c] = dryBuffer.getWritePointer (c);
         }
 
-        // The engine always runs, even when bypassed, so un-bypassing never glitches.
+        // The engine always runs, even when bypassed, so un-bypassing never glitches. audio-plugins#401: at the Oversampling
+        // setting's rate; the dry signal for Bypass comes back delayed by that setting's latency.
         outputStage.measureInput (ch, numCh, num);   // Auto Gain compares what comes out with what went in
-        engine.process (ch, numCh, num);
+        oversampling.process (ch, numCh, num, wantOversampling, dry,
+                              [this, &p] (double rate) { engine.prepare (rate); engine.setParams (p); },
+                              [this] (float* const* c, int n, int s) { engine.process (c, n, s); });
         reduction = juce::jmax (reduction, engine.readMaxGainReductionDb());
         outputStage.process (ch, numCh, num, raw.outputTrim->load (std::memory_order_relaxed));   // Auto Gain, then Output Trim
+        dither.process (ch, numCh, num);   // audio-plugins#401: last, at the host's rate, before the Bypass mix
 
         if (bypassMix.isSmoothing())
         {

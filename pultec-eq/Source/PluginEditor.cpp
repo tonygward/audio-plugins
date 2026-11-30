@@ -23,7 +23,7 @@ namespace
     // PEQ-04: the EQ Mode row is above the blue panel; the panel starts at plateTop and everything in it is below that.
     constexpr int plateTop = EditorLayout::plateTop;
     constexpr int modeRowY = EditorLayout::modeRowY, modeRowHeight = EditorLayout::modeRowHeight;
-    constexpr int modeLabelX = 16, modeLabelWidth = 76, modeBoxX = modeLabelX + modeLabelWidth + 4, modeBoxWidth = 220;
+    constexpr int modeLabelX = 16, modeLabelWidth = 76, modeButtonsX = modeLabelX + modeLabelWidth + 4, modeButtonGap = 4, modeButtonPadding = 28;
     constexpr int curveTop = plateTop + 4, curveHeight = 144, groupsTop = curveTop + curveHeight + 12, groupsHeight = 240;
     const juce::Rectangle<int> curveArea     { 24, curveTop, 912, curveHeight };
     // Tone Shaper
@@ -65,6 +65,23 @@ namespace
 
     juce::Rectangle<int> inside (juce::Rectangle<int> group, int height = switchHeight) { return group.reduced (groupInset, 0).withTrimmedTop (switchTop).withHeight (height); }
     juce::Rectangle<int> knobRow (juce::Rectangle<int> group, int top = knobTop) { return group.reduced (groupInset, 0).withTrimmedTop (top).withTrimmedBottom (6); }
+
+    // audio-plugins#401: the Frequency Filter's stepped knob takes the left of its group; the chosen frequency and what it does, the right.
+    constexpr int steppedKnobWidth = 216;
+    juce::Rectangle<int> steppedKnobArea (juce::Rectangle<int> group) { return group.reduced (groupInset, 0).withTrimmedTop (switchTop - 8).withTrimmedBottom (4).withWidth (steppedKnobWidth); }
+    juce::Rectangle<int> filterTextArea (juce::Rectangle<int> group)  { return group.reduced (groupInset, 0).withTrimmedTop (switchTop).withTrimmedBottom (14).withTrimmedLeft (steppedKnobWidth + 8); }
+
+    // The printed positions: whole numbers in the knob's unit (Hz for the high-pass, kHz for the low-pass), and Off.
+    template <typename Array>
+    juce::StringArray scaleNames (const Array& frequencies, bool kilohertz)
+    {
+        juce::StringArray s;
+        for (float hz : frequencies)
+            s.add (hz <= 0.0f ? juce::String ("Off")
+                              : kilohertz ? juce::String (hz / 1000.0f, hz < 10000.0f && std::fmod (hz, 1000.0f) != 0.0f ? 1 : 0)
+                                          : juce::String (juce::roundToInt (hz)));
+        return s;
+    }
 }
 
 //==============================================================================
@@ -123,6 +140,106 @@ void PeqKnob::paint (juce::Graphics& g)
 }
 
 //==============================================================================
+PeqSteppedKnob::PeqSteppedKnob (juce::AudioProcessorValueTreeState& state, const char* paramId, const juce::StringArray& scaleText,
+                                const juce::StringArray& fullNames, const juce::String& unitText, const juce::String& title, const juce::String& tooltip)
+    : scale (scaleText), names (fullNames), unit (unitText),
+      attachment (*state.getParameter (paramId), [this] (float v)
+                  {
+                      selected = juce::jlimit (0, juce::jmax (0, scale.size() - 1), juce::roundToInt (v));
+                      const juce::ScopedValueSetter<bool> guard (updating, true);
+                      slider.setValue ((double) selected, juce::dontSendNotification);
+                      repaint();
+                  })
+{
+    jassert (scale.size() == names.size() && scale.size() > 1);
+    slider.setRange (0.0, (double) (scale.size() - 1), 1.0);   // positions only: no continuous frequency
+    slider.setRotaryParameters (juce::degreesToRadians (-135.0f) + juce::MathConstants<float>::twoPi,
+                                juce::degreesToRadians (135.0f) + juce::MathConstants<float>::twoPi, true);
+    slider.setMouseDragSensitivity (220);
+    slider.setTitle (title);
+    slider.setTooltip (tooltip);
+    slider.textFromValueFunction = [this] (double v) { return names[juce::jlimit (0, names.size() - 1, juce::roundToInt (v))]; };
+    slider.getProperties().set (Songsmith::UI::LookAndFeelBase::valueArcProperty, false);   // the printed positions show the value
+    auto* p = state.getParameter (paramId);
+    slider.setDoubleClickReturnValue (true, (double) juce::roundToInt (p->convertFrom0to1 (p->getDefaultValue())));
+    slider.onDragStart = [this] { attachment.beginGesture(); };
+    slider.onDragEnd = [this] { attachment.endGesture(); };
+    slider.onValueChange = [this]
+    {
+        if (! updating)
+            attachment.setValueAsPartOfGesture ((float) juce::roundToInt (slider.getValue()));
+    };
+    setTooltip (tooltip);
+    addAndMakeVisible (slider);
+    attachment.sendInitialUpdate();
+}
+
+void PeqSteppedKnob::resized()
+{
+    // Room around the knob for the printed positions.
+    const auto r = getLocalBounds();
+    const int side = juce::jmin (r.getWidth(), r.getHeight()) - 2 * 38;
+    slider.setBounds (juce::Rectangle<int> (side, side).withCentre (r.getCentre().translated (0, 4)));
+}
+
+juce::Rectangle<float> PeqSteppedKnob::getStepBounds (int index) const
+{
+    const auto sb = slider.getBounds().toFloat();
+    const auto params = slider.getRotaryParameters();
+    const float pos = scale.size() > 1 ? (float) index / (float) (scale.size() - 1) : 0.0f;
+    const float angle = params.startAngleRadians + pos * (params.endAngleRadians - params.startAngleRadians);
+    const auto t = sb.getCentre().getPointOnCircumference (sb.getWidth() * 0.5f + 22.0f, angle);
+    return juce::Rectangle<float> (34.0f, 16.0f).withCentre (t);
+}
+
+int PeqSteppedKnob::stepAt (juce::Point<float> p) const
+{
+    for (int i = 0; i < scale.size(); ++i)
+        if (getStepBounds (i).expanded (2.0f).contains (p))
+            return i;
+    return -1;
+}
+
+void PeqSteppedKnob::clickStep (int index)
+{
+    if (index >= 0 && index < scale.size())
+        attachment.setValueAsCompleteGesture ((float) index);
+}
+
+void PeqSteppedKnob::mouseDown (const juce::MouseEvent& e)
+{
+    clickStep (stepAt (e.position));
+}
+
+void PeqSteppedKnob::mouseMove (const juce::MouseEvent& e)
+{
+    setMouseCursor (stepAt (e.position) >= 0 ? juce::MouseCursor::PointingHandCursor : juce::MouseCursor::NormalCursor);
+}
+
+void PeqSteppedKnob::paint (juce::Graphics& g)
+{
+    const auto sb = slider.getBounds().toFloat();
+    const auto c = sb.getCentre();
+    const float radius = sb.getWidth() * 0.5f;
+    const auto params = slider.getRotaryParameters();
+    for (int i = 0; i < scale.size(); ++i)
+    {
+        const float pos = (float) i / (float) (scale.size() - 1);
+        const float angle = params.startAngleRadians + pos * (params.endAngleRadians - params.startAngleRadians);
+        const bool on = i == selected;
+        g.setColour (on ? Colours::accent : Colours::textDim);
+        g.drawLine ({ c.getPointOnCircumference (radius + 2.0f, angle), c.getPointOnCircumference (radius + (on ? 9.0f : 6.0f), angle) }, on ? 2.0f : 1.2f);
+        g.setColour (on ? Colours::text : Colours::textDim);
+        g.setFont (numbers (Type::caption, on ? Weight::SemiBold : Weight::Medium));
+        g.drawText (scale[i], getStepBounds (i), juce::Justification::centred);
+    }
+    // The unit, in the gap under the knob.
+    g.setColour (Colours::textDim);
+    g.setFont (font (Type::caption, Weight::Medium));
+    g.drawText (unit, juce::Rectangle<float> (60.0f, 14.0f).withCentre ({ c.x, sb.getBottom() + 8.0f }), juce::Justification::centred);
+}
+
+//==============================================================================
 PeqSwitch::PeqSwitch (juce::AudioProcessorValueTreeState& state, const char* paramId, const juce::StringArray& names,
                       const juce::String& title, const juce::String& tooltip)
     : attachment (*state.getParameter (paramId), [this] (float v) { selected = juce::roundToInt (v); refresh(); })
@@ -176,6 +293,10 @@ juce::Rectangle<int> SongsmithPassiveEQEditor::getMidDipGroup() const noexcept  
 juce::Rectangle<int> SongsmithPassiveEQEditor::getMidHighGroup() const noexcept   { return midHighGroup; }
 juce::Rectangle<int> SongsmithPassiveEQEditor::getHighPassGroup() const noexcept  { return highPassGroup; }
 juce::Rectangle<int> SongsmithPassiveEQEditor::getLowPassGroup() const noexcept   { return lowPassGroup; }
+juce::Rectangle<int> SongsmithPassiveEQEditor::getModeButtonsBounds() const noexcept
+{
+    return modeButtons.front().getBounds().getUnion (modeButtons.back().getBounds());
+}
 
 SongsmithPassiveEQEditor::SongsmithPassiveEQEditor (SongsmithPassiveEQProcessor& p)
     : juce::AudioProcessorEditor (&p), proc (p),
@@ -196,10 +317,14 @@ SongsmithPassiveEQEditor::SongsmithPassiveEQEditor (SongsmithPassiveEQProcessor&
                     "Mid dip frequency: the pitch the mid dip is centred on. Dipping the middle can clear a boxy or crowded sound."),
       midHighSwitch (p.apvts, midHighFrequencyId, frequencyNames (SongsmithPassive::midHighFrequencies), "High-Mid Boost Frequency",
                      "High-mid boost frequency: the pitch the high-mid boost is centred on. Lower numbers add presence, higher numbers add clarity."),
-      highPassSwitch (p.apvts, highPassFrequencyId, frequencyNamesWithOff (SongsmithPassive::highPassFrequencies), "High-Pass Frequency",
-                      "High-pass frequency: the high-pass filter turns down sound below this pitch. Off leaves the low end untouched."),
-      lowPassSwitch (p.apvts, lowPassFrequencyId, frequencyNamesWithOff (SongsmithPassive::lowPassFrequencies), "Low-Pass Frequency",
-                     "Low-pass frequency: the low-pass filter turns down sound above this pitch. Off leaves the top end untouched."),
+      highPassKnob (p.apvts, highPassFrequencyId, scaleNames (SongsmithPassive::highPassFrequencies, false),
+                    frequencyNamesWithOff (SongsmithPassive::highPassFrequencies), "Hz", "High-Pass Frequency",
+                    "High-pass frequency: the high-pass filter turns down sound below this pitch. Off leaves the low end untouched. "
+                    "Turn the knob, or click a frequency printed around it."),
+      lowPassKnob (p.apvts, lowPassFrequencyId, scaleNames (SongsmithPassive::lowPassFrequencies, true),
+                   frequencyNamesWithOff (SongsmithPassive::lowPassFrequencies), "kHz", "Low-Pass Frequency",
+                   "Low-pass frequency: the low-pass filter turns down sound above this pitch. Off leaves the top end untouched. "
+                   "Turn the knob, or click a frequency printed around it."),
       midLowKnob (p.apvts, midLowBoostId, "Boost", "Low-Mid Boost", marks ({ 0, 5, 10 }), [] (float v) { return boostText (v); }),
       midDipKnob (p.apvts, midDipId, "Dip", "Mid Dip", marks ({ 0, 5, 10 }), [] (float v) { return cutText (v); }),
       midHighKnob (p.apvts, midHighBoostId, "Boost", "High-Mid Boost", marks ({ 0, 4, 8 }), [] (float v) { return boostText (v); }),
@@ -226,30 +351,33 @@ SongsmithPassiveEQEditor::SongsmithPassiveEQEditor (SongsmithPassiveEQProcessor&
     content.addAndMakeVisible (outputPanel);
     for (auto* c : std::initializer_list<juce::Component*> { &lowSwitch, &highBoostSwitch, &highCutSwitch,
                                                               &lowBoostKnob, &lowCutKnob, &highBoostKnob, &bandwidthKnob, &highCutKnob,
-                                                              &midLowSwitch, &midDipSwitch, &midHighSwitch, &highPassSwitch, &lowPassSwitch,
+                                                              &midLowSwitch, &midDipSwitch, &midHighSwitch, &highPassKnob, &lowPassKnob,
                                                               &midLowKnob, &midDipKnob, &midHighKnob })
         content.addChildComponent (*c);   // refreshMode() shows the ones for the mode in use
     midLowSwitch.setRows (2);
     midDipSwitch.setRows (2);
     midHighSwitch.setRows (2);
-    highPassSwitch.setRows (2);   // audio-plugins#397: the HLF-3C's eleven positions, on two lines so every name fits
-    lowPassSwitch.setRows (2);
 
-    // PEQ-04: the EQ Mode dropdown, in its own row under the title bar and outside the blue panel.
-    for (int i = 0; i < modeNames().size(); ++i)
-        modeBox.addItem (modeNames()[i], i + 1);
-    modeBox.setTitle ("EQ Mode");
-    modeBox.setTooltip ("EQ Mode: choose what this equaliser does. Each mode keeps its own settings, so you can switch back and forth.\n"
-                        "Tone Shaper: low and high shaping inspired by the Pultec EQP-1A: a low boost and cut that work together, a high boost with adjustable width, and a high cut.\n"
-                        "Mid Shaper: broad midrange shaping inspired by the Pultec MEQ-5: a low-mid boost, a mid dip and a high-mid boost, each with its own frequency.\n"
-                        "Frequency Filter: a high-pass and a low-pass filter inspired by the Pultec HLF-3C, each with its own frequency. Off leaves that end untouched.");
-    modeBox.onChange = [this]
+    // PEQ-04: the EQ Mode, in its own row under the title bar and outside the blue panel. audio-plugins#401: one button per mode, the
+    // one in use lit (as the Optical Leveller and Analog Compressor choose a model), in place of the dropdown.
+    static const char* const modeTips[] = {
+        "Tone Shaper: low and high shaping inspired by the Pultec EQP-1A: a low boost and cut that work together, a high boost with adjustable width, and a high cut. "
+        "Each mode keeps its own settings, so you can switch back and forth.",
+        "Mid Shaper: broad midrange shaping inspired by the Pultec MEQ-5: a low-mid boost, a mid dip and a high-mid boost, each with its own frequency. "
+        "Each mode keeps its own settings, so you can switch back and forth.",
+        "Frequency Filter: a high-pass and a low-pass filter inspired by the Pultec HLF-3C, each with its own frequency. Off leaves that end untouched. "
+        "Each mode keeps its own settings, so you can switch back and forth." };
+    jassert (modeNames().size() == (int) modeButtons.size());
+    for (int i = 0; i < (int) modeButtons.size(); ++i)
     {
-        const int i = modeBox.getSelectedItemIndex();
-        if (i >= 0 && i != shownMode)
-            modeAttachment.setValueAsCompleteGesture ((float) i);
-    };
-    content.addAndMakeVisible (modeBox);
+        auto& b = modeButtons[(size_t) i];
+        b.setButtonText (modeNames()[i]);
+        b.setTitle ("EQ Mode " + modeNames()[i]);
+        b.setTooltip (modeTips[i]);
+        b.setClickingTogglesState (false);   // refreshMode lights the one in use
+        b.onClick = [this, i] { if (i != shownMode) modeAttachment.setValueAsCompleteGesture ((float) i); };
+        content.addAndMakeVisible (b);
+    }
     modeLabel.setText ("EQ Mode", juce::dontSendNotification);
     modeLabel.setFont (juce::Font (font (Type::heading, Weight::Medium)));
     modeLabel.setColour (juce::Label::textColourId, Colours::textDim);
@@ -289,6 +417,7 @@ SongsmithPassiveEQEditor::SongsmithPassiveEQEditor (SongsmithPassiveEQProcessor&
                                 "a little delay, which the plugin tells your recording program about. Nothing to do unless you want it.");
     oversamplingAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (p.apvts, oversamplingId, oversamplingBox);
     content.addAndMakeVisible (oversamplingBox);
+    Songsmith::ConfigRow::setUpDither (content, p.apvts, ditherId, ditherLabel, ditherBox, ditherAttachment);   // audio-plugins#401
 
     // The window is resized by dragging the bottom-right corner; the size is saved with the session.
     setWantsKeyboardFocus (true);
@@ -358,10 +487,10 @@ void SongsmithPassiveEQEditor::refreshMode()
         c->setVisible (tone);
     for (auto* c : std::initializer_list<juce::Component*> { &midLowSwitch, &midDipSwitch, &midHighSwitch, &midLowKnob, &midDipKnob, &midHighKnob })
         c->setVisible (mid);
-    for (auto* c : std::initializer_list<juce::Component*> { &highPassSwitch, &lowPassSwitch })
+    for (auto* c : std::initializer_list<juce::Component*> { &highPassKnob, &lowPassKnob })
         c->setVisible (filter);
-    if (modeBox.getSelectedItemIndex() != shownMode)
-        modeBox.setSelectedItemIndex (shownMode, juce::dontSendNotification);
+    for (int i = 0; i < (int) modeButtons.size(); ++i)
+        modeButtons[(size_t) i].setToggleState (i == shownMode, juce::dontSendNotification);
     content.repaint();
     refreshCurve();
 }
@@ -450,12 +579,20 @@ void SongsmithPassiveEQEditor::layoutContent()
     midLowKnob.setBounds (knobRow (midLowGroup, midKnobTop));
     midDipKnob.setBounds (knobRow (midDipGroup, midKnobTop));
     midHighKnob.setBounds (knobRow (midHighGroup, midKnobTop));
-    highPassSwitch.setBounds (inside (highPassGroup));
-    lowPassSwitch.setBounds (inside (lowPassGroup));
+    highPassKnob.setBounds (steppedKnobArea (highPassGroup));   // audio-plugins#401
+    lowPassKnob.setBounds (steppedKnobArea (lowPassGroup));
 
-    // The configuration row, directly under the title bar and outside the panel.
+    // The configuration row, directly under the title bar and outside the panel: EQ Mode and its three buttons from the left.
     modeLabel.setBounds (modeLabelX, modeRowY, modeLabelWidth, modeRowHeight);
-    modeBox.setBounds (modeBoxX, modeRowY, modeBoxWidth, modeRowHeight);
+    {
+        int x = modeButtonsX;
+        for (auto& b : modeButtons)
+        {
+            const int w = Songsmith::UI::Dropdown::textWidth (b.getButtonText(), b.getLookAndFeel().getTextButtonFont (b, modeRowHeight)) + modeButtonPadding;
+            b.setBounds (x, modeRowY, w, modeRowHeight);
+            x += w + modeButtonGap;
+        }
+    }
 
     // Title bar (the same in every plugin): name | preset | Undo | Redo ... Bypass (far right).
     const auto header = Songsmith::UI::Header::layout (
@@ -468,10 +605,9 @@ void SongsmithPassiveEQEditor::layoutContent()
     undoButton.setBounds (header.undo);
     redoButton.setBounds (header.redo);
     bypassButton.setBounds (header.bypass);
-    {   // audio-plugins#376: Oversampling at the right of the configuration row, right-aligned directly under Bypass.
-        const int width = Songsmith::UI::Dropdown::place (oversamplingBox, 0, modeRowY, modeRowHeight);
-        oversamplingBox.setTopLeftPosition (bypassButton.getRight() - width, modeRowY);
-    }
+    // audio-plugins#376: Oversampling at the right of the configuration row, right-aligned directly under Bypass; audio-plugins#401:
+    // Dither directly to its left.
+    Songsmith::ConfigRow::Controls::placeDitherAndOversampling (ditherLabel, ditherBox, oversamplingBox, bypassButton.getRight(), modeRowY, modeRowHeight);
 
     diagnostics->setBounds (0, contentHeight, designWidth, footerHeight);
 }
@@ -535,7 +671,7 @@ void SongsmithPassiveEQEditor::paintContent (juce::Graphics& g)
     {
         const auto paintFilter = [&] (juce::Rectangle<int> area, const juce::String& frequency, const juce::String& what)
         {
-            auto body = area.reduced (groupInset + 6, 0).withTrimmedTop (switchTop + switchHeight + 14).withTrimmedBottom (14);
+            auto body = filterTextArea (area).withTrimmedTop (36);   // audio-plugins#401: beside the stepped knob
             g.setColour (Colours::text);
             g.setFont (numbers (Type::title * 1.8f, Weight::SemiBold));
             g.drawText (frequency, body.removeFromTop (60), juce::Justification::centred);

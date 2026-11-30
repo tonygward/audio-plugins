@@ -55,6 +55,11 @@ namespace Desk
 
     inline constexpr const char* bypassId      = "bypass";           // the host's native bypass
 
+    // --- Added in version 4 (audio-plugins#401): Dither (the suite's final-stage TPDF dither) and Oversampling, on the configuration
+    // row under Bypass. Both Off by default, so a session saved before sounds exactly as it did, with no delay. Presets never change them.
+    inline constexpr const char* ditherId       = "dither";         // 0 = Off, 1 = 16-bit, 2 = 24-bit
+    inline constexpr const char* oversamplingId = "oversampling";   // 0 = Off, 1 = 2x, 2 = 4x
+
     // The ranges the three retired controls had, so their saved values still load (audio-plugins#397).
     inline constexpr float minGateHoldSeconds = 0.0f, maxGateHoldSeconds = 2.0f;
     inline constexpr float minRetiredAttackMs = 0.1f, maxRetiredAttackMs = 30.0f;
@@ -88,8 +93,11 @@ namespace Desk
     // colour-coded bands, each a column) and Output and Meter (Output Trim and the suite's Gain Reduction and Output meters).
     namespace EditorLayout
     {
-        constexpr int margin = 8, moduleGap = 8, moduleTop = 56, headerHeight = 26, toggleRowHeight = 28, cellWidth = 104;
-        constexpr int contentHeight = 660;                       // the modules; the footer strip sits below
+        // audio-plugins#401: a configuration row directly under the title bar, outside the textured modules (Dither, then Oversampling,
+        // right-aligned under Bypass), as in the other Songsmith plugins. The modules moved down by rowShift to make room.
+        constexpr int configRowY = 58, configRowHeight = 28, rowShift = 38;
+        constexpr int margin = 8, moduleGap = 8, moduleTop = 56 + rowShift, headerHeight = 26, toggleRowHeight = 28, cellWidth = 104;
+        constexpr int contentHeight = 660 + rowShift;            // the modules; the footer strip sits below
         constexpr int moduleBottom = contentHeight - 8;
         constexpr int inputX = margin, inputWidth = cellWidth + 20;
         constexpr int dynamicsX = inputX + inputWidth + moduleGap, dynamicsWidth = 2 * cellWidth + 24;

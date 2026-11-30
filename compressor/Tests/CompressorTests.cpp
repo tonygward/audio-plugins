@@ -13,6 +13,7 @@
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
 #include "../../shared/Tests/SongsmithUpdateTests.h"
 #include "../../shared/Tests/SongsmithBeforeAfterTests.h"
+#include "../../shared/Tests/SongsmithConfigRowTests.h"
 #include "SongsmithWording.h"
 
 namespace
@@ -106,7 +107,7 @@ public:
                 expectWithinAbsoluteError (getParam (p, r.id), r.def, 1.0e-3f, juce::String (r.id) + " default");
             }
             expect (p.apvts.getParameter (Comp::autoMakeupId) != nullptr && p.apvts.getParameter (Comp::bypassId) != nullptr);
-            expectEquals (p.getParameters().size(), 13, "thirteen parameters (Analog Warmth Model was added in version 3, Output Trim and Auto Gain in version 4)");
+            expectEquals (p.getParameters().size(), 15, "fifteen parameters (Analog Warmth Model was added in version 3, Output Trim and Auto Gain in version 4, Dither and Oversampling in version 5)");
             expect (p.apvts.getParameter (Comp::warmthId) != nullptr, "Analog Warmth exists");
             expectWithinAbsoluteError (getParam (p, Comp::warmthId), 0.0f, 1.0e-6f, "and is off by default");
             expectEquals (p.apvts.getParameter (Comp::warmthId)->getName (100), juce::String ("Analog Warmth"));
@@ -695,7 +696,7 @@ public:
                 expectEquals (rp->getVersionHint(), 3);
             }
             expectEquals (juce::String (Comp::warmthModelId), juce::String ("warmth_model"));
-            expectEquals (SongsmithCompressorAudioProcessor::stateVersion, 4);
+            expectEquals (SongsmithCompressorAudioProcessor::stateVersion, 5);
             expect (! p.isWarmthClassic(), "a new instance uses the models");
             expectEquals (AM::numModels, 4);
             expectEquals (juce::String (AM::modelLabelTable[0]) + "/" + AM::modelLabelTable[1] + "/" + AM::modelLabelTable[2] + "/" + AM::modelLabelTable[3],
@@ -1416,7 +1417,64 @@ public:
     }
 };
 
+//==============================================================================
+// audio-plugins#401: Dither and Oversampling on the configuration row under Bypass.
+class CompressorConfigRowTests final : public juce::UnitTest
+{
+public:
+    CompressorConfigRowTests() : juce::UnitTest ("Compressor Dither and Oversampling (audio-plugins#401)", "Compressor") {}
+
+    void runTest() override
+    {
+        Songsmith::ConfigRowTests::checkProcessing<SongsmithCompressorAudioProcessor> (*this, Comp::ditherId, Comp::oversamplingId);
+
+        {
+            SongsmithCompressorAudioProcessor p;
+            SongsmithCompressorAudioProcessorEditor ed (p);
+            Songsmith::ConfigRowTests::checkLayout (*this, ed.getBypassButton(), ed.getDitherLabel(), ed.getDitherBox(), ed.getOversamplingBox(),
+                                                    (int) Songsmith::UI::titleBarHeight + 8 + Comp::EditorLayout::rowShift, Comp::EditorLayout::designWidth);
+        }
+
+        beginTest ("audio-plugins#401: a session saved before (version 4) opens with Dither and Oversampling Off; presets leave them alone");
+        {
+            SongsmithCompressorAudioProcessor a;
+            Songsmith::ConfigRowTests::setChoice (a, Comp::ditherId, 2);
+            Songsmith::ConfigRowTests::setChoice (a, Comp::oversamplingId, 2);
+            auto s = a.createState();
+            expectEquals ((int) s.getProperty ("version"), 5, "saved as version 5");
+
+            juce::ValueTree old (s.getType());
+            old.setProperty ("version", 4, nullptr);
+            for (int i = 0; i < s.getNumChildren(); ++i)
+            {
+                const auto child = s.getChild (i);
+                const auto id = child.getProperty ("id").toString();
+                if (id != Comp::ditherId && id != Comp::oversamplingId)
+                    old.appendChild (child.createCopy(), nullptr);
+            }
+            SongsmithCompressorAudioProcessor b;
+            Songsmith::ConfigRowTests::setChoice (b, Comp::ditherId, 1);
+            Songsmith::ConfigRowTests::setChoice (b, Comp::oversamplingId, 1);
+            b.restoreFromValueTree (old);
+            expectEquals (Songsmith::ConfigRowTests::choice (b, Comp::ditherId)->getIndex(), 0, "Dither Off");
+            expectEquals (Songsmith::ConfigRowTests::choice (b, Comp::oversamplingId)->getIndex(), 0, "Oversampling Off");
+
+            SongsmithCompressorAudioProcessor c;
+            c.restoreFromValueTree (s);
+            expectEquals (Songsmith::ConfigRowTests::choice (c, Comp::ditherId)->getIndex(), 2, "a version 5 session keeps 24-bit Dither");
+            expectEquals (Songsmith::ConfigRowTests::choice (c, Comp::oversamplingId)->getIndex(), 2, "and 4x");
+            for (int i = 0; i < (int) Comp::getPresets().size(); ++i)
+            {
+                c.applyPreset (i);
+                expectEquals (Songsmith::ConfigRowTests::choice (c, Comp::oversamplingId)->getIndex(), 2, "a preset leaves Oversampling alone");
+                expectEquals (Songsmith::ConfigRowTests::choice (c, Comp::ditherId)->getIndex(), 2, "and Dither");
+            }
+        }
+    }
+};
+
 static CompressorPluginTests compressorPluginTests;
+static CompressorConfigRowTests compressorConfigRowTests;
 static CompressorDisplayTests compressorDisplayTests;
 static CompressorEditorTests compressorEditorTests;
 

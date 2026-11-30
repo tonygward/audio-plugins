@@ -10,16 +10,20 @@
 #include "../../shared/Source/SongsmithHeader.h"
 #include "../../shared/Source/SongsmithOutputMeter.h"
 #include "../../shared/Source/SongsmithOutputStage.h"
+#include "../../shared/Source/SongsmithDither.h"
+#include "../../shared/Source/SongsmithConfigRow.h"
 
 class SongsmithPassiveEQProcessor : public juce::AudioProcessor, private juce::Timer
 {
 public:
     // Saved-state format. 1 = the three frequency switches, the four amounts, the bandwidth, Bypass, and the editor's
     // width and preset name. Bump it when the meaning of saved data changes, and migrate in restoreFromValueTree().
-    static constexpr int stateVersion = 6;   // 2: PEQ-04 added the EQ Mode and its controls (older sessions load as Tone Shaper)
+    static constexpr int stateVersion = 7;   // 2: PEQ-04 added the EQ Mode and its controls (older sessions load as Tone Shaper)
                                               // 4: songsmithstudio#16 added Output Trim and Auto Gain (older sessions load at 0 dB with Auto Gain off)
                                               // 3: PEQ-05 added 150 and 500 Hz High-Pass and 3 kHz Low-Pass steps (version 2 filter positions are remapped)
                                               // 5: audio-plugins#376 added Oversampling (older sessions load with it Off, as they always sounded)
+                                              // 6: audio-plugins#397 moved the switches to the original units' positions
+                                              // 7: audio-plugins#401 added Dither (older sessions load with it Off, as they sounded)
 
     SongsmithPassiveEQProcessor();
     ~SongsmithPassiveEQProcessor() override;
@@ -128,6 +132,8 @@ private:
     int osActive = 0;
     double baseRate = 44100.0;
     juce::AudioBuffer<float> dryRing;   // the dry signal delayed by the latency, for Bypass
+    std::atomic<float>* ditherRaw = nullptr;   // audio-plugins#401
+    Songsmith::Dither dither;                  // audio-plugins#401: last, at the host's rate, before Bypass (the dry sound is never dithered)
     int dryRingPos = 0;
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> pathFade { 1.0f };   // fades out and back in around a switch
     static constexpr double pathFadeSeconds = 0.01;

@@ -9,19 +9,26 @@
 #include "../../shared/Source/SongsmithHeader.h"
 #include "../../shared/Source/SongsmithOutputMeter.h"
 #include "../../shared/Source/SongsmithOutputStage.h"
+#include "../../shared/Source/SongsmithDither.h"
+#include "../../shared/Source/SongsmithOversamplingPath.h"
+#include "../../shared/Source/SongsmithConfigRow.h"
 
-class SongsmithAnalogDeskProcessor : public juce::AudioProcessor
+class SongsmithAnalogDeskProcessor : public juce::AudioProcessor,
+                                     private juce::Timer
 {
 public:
     // Saved-state format. 1 = every setting listed in DeskParams.h, Bypass, and the editor's width and preset name.
     // Bump it when the meaning of saved data changes, and migrate in restoreFromValueTree().
-    static constexpr int stateVersion = 3;   // 2 = adds Auto Gain (older sessions load with it off); 3 = audio-plugins#397: SSL E ranges, Fast Attack
+    // 2 = adds Auto Gain (older sessions load with it off); 3 = audio-plugins#397: SSL E ranges, Fast Attack;
+    // 4 = audio-plugins#401: Dither and Oversampling (a session saved before opens with both Off, as it sounded).
+    static constexpr int stateVersion = 4;
 
     SongsmithAnalogDeskProcessor();
+    ~SongsmithAnalogDeskProcessor() override;
 
     void prepareToPlay (double sampleRate, int samplesPerBlock) override;
     void releaseResources() override {}
-    void reset() override { engine.reset(); }
+    void reset() override { engine.reset(); oversampling.reset(); }
     bool isBusesLayoutSupported (const BusesLayout& layouts) const override;
     void processBlock (juce::AudioBuffer<float>&, juce::MidiBuffer&) override;
     using AudioProcessor::processBlock;
@@ -81,6 +88,13 @@ public:
     void restoreFromValueTree (const juce::ValueTree& saved);
 
     static constexpr double bypassFadeSeconds = 0.02;
+
+    // audio-plugins#401: Oversampling (0 = Off, 1 = 2x, 2 = 4x). The setting, the one running, and each setting's latency in samples
+    // (valid after prepareToPlay). The latency is reported to the host from the message thread whenever the setting changes.
+    int getOversamplingIndex() const noexcept { return Songsmith::OversamplingPath::clampSetting (juce::roundToInt (raw.oversampling->load (std::memory_order_relaxed))); }
+    int getActiveOversamplingIndex() const noexcept { return oversampling.getActive(); }
+    int getOversamplingLatency (int index) const noexcept { return oversampling.latencyFor (index); }
+    void updateLatencyNow();
     static inline const juce::Identifier versionId { "stateVersion" }, uiId { "UI" };
 
 private:
@@ -92,18 +106,22 @@ private:
                            *compThreshold, *compRatio, *compAttack, *compRelease, *compMakeup,
                            *gateThreshold, *gateRange, *gateAttack, *gateHold, *gateRelease,
                            *autoGain, *compFastAttack, *gateFastAttack,
-                           *eqOn, *lfBell, *hfBell, *dynamicsOn, *afterEq, *compKnee, *gateOn, *gateExpander;
+                           *eqOn, *lfBell, *hfBell, *dynamicsOn, *afterEq, *compKnee, *gateOn, *gateExpander,
+                           *dither, *oversampling;
     } raw {};
 
     juce::AudioParameterBool* bypassParam = nullptr;
 
     SongsmithDesk::Engine engine;
     Songsmith::OutputStage outputStage;   // songsmithstudio#16: Auto Gain, then Output Trim, after the strip
+    Songsmith::Dither dither;              // audio-plugins#401: last, after Output Trim and before Bypass (the dry sound is never dithered)
+    Songsmith::OversamplingPath oversampling;   // audio-plugins#401: the strip runs at 1x, 2x or 4x
+    void timerCallback() override { updateLatencyNow(); }
     int currentProgram = 0;
 
     std::atomic<float> gainReductionDb { 0.0f };
 
-    // Bypass: a short linear cross-fade between the processed and the dry signal. No latency, so the dry signal needs no delay.
+    // Bypass: a short linear cross-fade between the processed and the dry signal, delayed by the Oversampling latency.
     juce::SmoothedValue<float, juce::ValueSmoothingTypes::Linear> bypassMix { 0.0f };   // 1 = fully bypassed
     juce::AudioBuffer<float> dryBuffer;
 

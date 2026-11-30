@@ -1348,7 +1348,7 @@ public:
             expect (inside, "all controls inside the content area");
         }
 
-        beginTest ("audio-plugins#379: Link, Set Levels, then Integrated LUFS and Reset, between the faders, at every size");
+        beginTest ("audio-plugins#379 and #401: Link, Integrated LUFS and Reset, then Set Levels at the bottom, between the faders, at every size");
         for (int width : { Max::EditorLayout::minWidth, Max::EditorLayout::defaultWidth, Max::EditorLayout::maxWidth })
         {
             SongsmithMaximiserAudioProcessor p;
@@ -1365,9 +1365,10 @@ public:
             const auto setLevels = ed->getSetLevelButton().getBounds();
             const auto threshold = ed->getThresholdSlider().getBounds(), ceiling = ed->getCeilingSlider().getBounds();
 
-            // Top to bottom: Link, Set Levels, the Integrated LUFS caption, the reading, Reset.
-            expect (link.getBottom() <= setLevels.getY() && setLevels.getY() - link.getBottom() <= 16, context + ": Set Levels directly beneath Link");
-            expect (setLevels.getBottom() <= caption.getY(), context + ": Integrated LUFS beneath Set Levels");
+            // Top to bottom: Link, the Integrated LUFS caption, the reading, Reset, then Set Levels (audio-plugins#401).
+            expect (link.getBottom() <= caption.getY(), context + ": Integrated LUFS beneath Link");
+            expect (reset.getBottom() <= setLevels.getY() && setLevels.getY() - reset.getBottom() <= 24, context + ": Set Levels at the bottom, directly beneath Reset");
+            expect (setLevels.getBottom() <= threshold.getBottom(), context + ": still level with the faders");
             expect (caption.getBottom() <= value.getY() && caption.getBottom() <= unit.getY(), context + ": the reading under its caption");
             expect (value.getBottom() <= reset.getY() && unit.getBottom() <= reset.getY(), context + ": Reset under the reading");
             expect (link.getY() < (threshold.getY() + threshold.getBottom()) / 2, context + ": Link sits high, in the top half of the faders");
@@ -2740,7 +2741,7 @@ public:
             ed->cancelLevels();
         }
 
-        beginTest ("Set Levels sits directly beneath Link, above the Integrated LUFS reading, and the panel fits at every size");
+        beginTest ("Set Levels sits at the bottom of the centre group, below the Integrated LUFS reading and Reset (audio-plugins#401), and the panel fits at every size");
         for (int width : { Max::EditorLayout::minWidth, Max::EditorLayout::defaultWidth, Max::EditorLayout::maxWidth })
         {
             SongsmithMaximiserAudioProcessor p;
@@ -2749,7 +2750,7 @@ public:
             ed->setSize (width, Max::EditorLayout::heightFor (width));
             const auto b = ed->getSetLevelButton().getBounds();
             expect (b.getY() > ed->getLinkButton().getBounds().getBottom(), "below Link");
-            expect (b.getBottom() < ed->getIntegratedCaption().getY(), "above the reading and Reset");
+            expect (b.getY() > ed->getLoudnessResetButton().getBounds().getBottom(), "below the reading and Reset");
             ed->beginListening();
             auto& dialog = ed->getSetLevelDialog();
             expect (ed->getContent().getLocalBounds().contains (dialog.getPanelBounds()), "the panel is inside the window");

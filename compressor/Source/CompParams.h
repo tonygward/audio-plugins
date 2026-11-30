@@ -37,6 +37,10 @@ namespace Comp
     inline constexpr const char* outputTrimId = "output_trim";   // dB, applied last, after Auto Gain
     inline constexpr const char* autoGainId   = "auto_gain";     // on or off, off by default
     inline constexpr float minOutputTrimDb = -24.0f, maxOutputTrimDb = 24.0f;
+    // --- Added in version 5 (audio-plugins#401): Dither (the suite's final-stage TPDF dither) and Oversampling, on the configuration
+    // row under Bypass. Both Off by default, so a session saved before sounds exactly as it did, with no delay. Presets never change them.
+    inline constexpr const char* ditherId       = "dither";         // 0 = Off, 1 = 16-bit, 2 = 24-bit
+    inline constexpr const char* oversamplingId = "oversampling";   // 0 = Off, 1 = 2x, 2 = 4x
     // --- Defaults: gentle and musically useful -------------------------------------------
     constexpr float defaultThresholdDb = -18.0f, defaultRatio = 2.0f, defaultAttackMs = 10.0f, defaultReleaseMs = 100.0f,
                     defaultKneeDb = 6.0f, defaultMakeupDb = 0.0f, defaultMixPercent = 100.0f;
@@ -74,7 +78,10 @@ namespace Comp
     // The editor is laid out once at a design size and scaled as a whole, so every size looks the same.
     namespace EditorLayout
     {
-        constexpr int designWidth = 980, contentHeight = 480;   // the graph and the controls sit in the top 480
+        // audio-plugins#401: a configuration row directly under the title bar, outside the graph (Dither, then Oversampling, right-aligned
+        // under Bypass), as in the other Songsmith plugins. The graph and the Output panel moved down by rowShift to make room.
+        constexpr int configRowY = 58, configRowHeight = 28, rowShift = 38;
+        constexpr int designWidth = 980, contentHeight = 480 + rowShift;   // the graph and the controls sit above the footer
         constexpr int footerHeight = 28;                         // the latency and Processing Load strip below them
         constexpr int designHeight = contentHeight + footerHeight;
         constexpr int defaultWidth = designWidth;
