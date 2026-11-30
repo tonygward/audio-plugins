@@ -39,7 +39,8 @@ namespace Desk
     inline constexpr const char* afterEqId     = "dynamics_after_eq";
     inline constexpr const char* compThresholdId = "comp_threshold"; // dBFS
     inline constexpr const char* compRatioId   = "comp_ratio";       // 1 = off
-    inline constexpr const char* compAttackId  = "comp_attack";      // ms
+    inline constexpr const char* compAttackId  = "comp_attack";      // ms; not used since audio-plugins#397 (kept so old automation still loads)
+    inline constexpr const char* compFastAttackId = "comp_fast_attack"; // on = 1 ms, off = the automatic attack (version 3; audio-plugins#397)
     inline constexpr const char* compReleaseId = "comp_release";     // s
     inline constexpr const char* compKneeId    = "comp_soft_knee";
     inline constexpr const char* compMakeupId  = "comp_makeup";      // dB
@@ -47,11 +48,21 @@ namespace Desk
     inline constexpr const char* gateExpanderId = "gate_expander";   // false = gate, true = expander
     inline constexpr const char* gateThresholdId = "gate_threshold"; // dBFS
     inline constexpr const char* gateRangeId   = "gate_range";       // dB
-    inline constexpr const char* gateAttackId  = "gate_attack";      // ms
-    inline constexpr const char* gateHoldId    = "gate_hold";        // s
+    inline constexpr const char* gateAttackId  = "gate_attack";      // ms; not used since audio-plugins#397
+    inline constexpr const char* gateHoldId    = "gate_hold";        // s; not used since audio-plugins#397 (the console has no Hold)
+    inline constexpr const char* gateFastAttackId = "gate_fast_attack"; // on = 1 ms, off = the automatic attack (version 3; audio-plugins#397)
     inline constexpr const char* gateReleaseId = "gate_release";     // s
 
     inline constexpr const char* bypassId      = "bypass";           // the host's native bypass
+
+    // The ranges the three retired controls had, so their saved values still load (audio-plugins#397).
+    inline constexpr float minGateHoldSeconds = 0.0f, maxGateHoldSeconds = 2.0f;
+    inline constexpr float minRetiredAttackMs = 0.1f, maxRetiredAttackMs = 30.0f;
+
+    // audio-plugins#397: the console's attack is automatic, or 1 ms with Fast Attack; the continuous Attack knobs are gone. A
+    // session or preset saved before keeps a fast attack where it had one: 2 ms or less becomes Fast Attack on.
+    inline constexpr float fastAttackFromMsAtOrBelow = 2.0f;
+    inline bool fastAttackFromRetired (float attackMs) noexcept { return attackMs <= fastAttackFromMsAtOrBelow; }
 
     // --- Ranges: the engine's, and the two filters' "off" ends ------------------------------
     // The High-Pass dial's lowest setting (below the engine's lowest frequency) means off; so does the Low-Pass dial's highest.
@@ -61,10 +72,13 @@ namespace Desk
     inline float highPassFromDial (float hz) noexcept { return hz < highPassOffBelowHz ? 0.0f : hz; }
     inline float lowPassFromDial (float hz) noexcept  { return hz > lowPassOffAboveHz ? 0.0f : hz; }
 
+    // audio-plugins#397: the top of the Ratio knob is the console's limiter (infinity to 1).
+    inline juce::String ratioText (float v) { return v < 1.05f ? juce::String ("Off") : v >= SongsmithDesk::maxRatio - 0.5f ? juce::String ("Limiter") : juce::String (v, 1) + ":1"; }
+
     // --- Defaults: a strip that leaves the sound exactly as it is -----------------------------
     constexpr float defaultLfHz = 100.0f, defaultLmfHz = 600.0f, defaultHmfHz = 2500.0f, defaultHfHz = 8000.0f;
     constexpr float defaultQ = 1.0f;
-    constexpr float defaultGateThresholdDb = -50.0f, defaultGateRangeDb = 20.0f;
+    constexpr float defaultGateThresholdDb = -48.0f, defaultGateRangeDb = 20.0f;   // -48 dBFS: the console's lowest, -30 dBu
     constexpr float defaultGateAttackMs = 1.0f, defaultGateHoldSeconds = 0.1f, defaultGateReleaseSeconds = 0.3f;
     constexpr float defaultCompAttackMs = 3.0f, defaultCompReleaseSeconds = 0.3f;
 

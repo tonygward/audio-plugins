@@ -95,3 +95,7 @@ if(ANALYZER_BUILD_TESTS)
             juce::juce_recommended_lto_flags
             juce::juce_recommended_warning_flags)
 endif()
+
+# audio-plugins#397: line coverage of the tests (off unless -DSONGSMITH_COVERAGE=ON; see shared/cmake/SongsmithCoverage.cmake).
+include(${CMAKE_CURRENT_SOURCE_DIR}/../shared/cmake/SongsmithCoverage.cmake)
+songsmith_enable_coverage(AudioAnalyzerTests)

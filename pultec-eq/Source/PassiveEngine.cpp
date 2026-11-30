@@ -112,7 +112,7 @@ namespace SongsmithPassive
             case Mode::toneShaper:
             {
                 const double lowF = lowFrequencies[(size_t) p.lowFrequencyIndex];
-                const double q = minBandwidthQ + (maxBandwidthQ - minBandwidthQ) * p.bandwidth;
+                const double q = bandwidthQ (p.bandwidth);
                 s[0] = makeLowShelf  (fs, lowF, shelfQ, g[0]);
                 s[1] = makeLowShelf  (fs, lowF * lowCutCornerRatio, shelfQ, g[1]);
                 s[2] = makePeak      (fs, highBoostFrequencies[(size_t) p.highBoostFrequencyIndex], q, g[2]);
@@ -172,7 +172,7 @@ namespace SongsmithPassive
         params.lowPassIndex  = juce::jlimit (0, (int) lowPassFrequencies.size() - 1, p.lowPassIndex);
         params.midLowBoostDb  = juce::jlimit (0.0f, maxMidBoostDb, sane (p.midLowBoostDb));
         params.midDipDb       = juce::jlimit (0.0f, maxMidDipDb,   sane (p.midDipDb));
-        params.midHighBoostDb = juce::jlimit (0.0f, maxMidBoostDb, sane (p.midHighBoostDb));
+        params.midHighBoostDb = juce::jlimit (0.0f, maxMidHighBoostDb, sane (p.midHighBoostDb));
         params.lowBoostDb  = juce::jlimit (0.0f, maxLowBoostDb,  sane (p.lowBoostDb));
         params.lowCutDb    = juce::jlimit (0.0f, maxLowCutDb,    sane (p.lowCutDb));
         params.highBoostDb = juce::jlimit (0.0f, maxHighBoostDb, sane (p.highBoostDb));

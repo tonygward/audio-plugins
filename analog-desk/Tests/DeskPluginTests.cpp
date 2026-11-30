@@ -92,11 +92,12 @@ namespace
         { "lmf_frequency", 600.0f }, { "lmf_gain", 0.0f }, { "lmf_q", 1.0f },
         { "hmf_frequency", 2500.0f }, { "hmf_gain", 0.0f }, { "hmf_q", 1.0f },
         { "hf_frequency", 8000.0f }, { "hf_gain", 0.0f }, { "hf_bell", 0.0f },
-        { "dynamics_on", 1.0f }, { "dynamics_after_eq", 0.0f }, { "comp_threshold", 0.0f }, { "comp_ratio", 1.0f }, { "comp_attack", 3.0f },
+        { "dynamics_on", 1.0f }, { "dynamics_after_eq", 0.0f }, { "comp_threshold", -8.0f }, { "comp_ratio", 1.0f }, { "comp_attack", 3.0f },
         { "comp_release", 0.3f }, { "comp_soft_knee", 1.0f }, { "comp_makeup", 0.0f },
-        { "gate_on", 0.0f }, { "gate_expander", 0.0f }, { "gate_threshold", -50.0f }, { "gate_range", 20.0f }, { "gate_attack", 1.0f },
+        { "gate_on", 0.0f }, { "gate_expander", 0.0f }, { "gate_threshold", -48.0f }, { "gate_range", 20.0f }, { "gate_attack", 1.0f },
         { "gate_hold", 0.1f }, { "gate_release", 0.3f },
-        { "auto_gain", 0.0f }, { "bypass", 0.0f } };
+        { "auto_gain", 0.0f }, { "bypass", 0.0f },
+        { "comp_fast_attack", 0.0f }, { "gate_fast_attack", 0.0f } };   // audio-plugins#397 (version 3); comp_attack, gate_attack and gate_hold no longer do anything
 }
 
 //==============================================================================
@@ -115,6 +116,87 @@ public:
             expectEquals (juce::String (DESK_PLUGIN_CODE), juce::String ("Desk"), "this plugin's own code");
             for (auto* other : { "Eq3b", "Sfc1", "Mxlm", "Cmp1", "Opt1", "Peq1", "Bus1", "Anl1" })
                 expect (juce::String (DESK_PLUGIN_CODE) != juce::String (other), juce::String ("differs from ") + other);
+        }
+
+        beginTest ("audio-plugins#397: a session or preset saved before keeps a fast attack as Fast Attack, and the retired controls do nothing");
+        {
+            auto sessionWith = [] (float compAttackMs, float gateAttackMs, float thresholdDb)
+            {
+                SongsmithAnalogDeskProcessor a;
+                auto s = a.createState();
+                s.setProperty ("stateVersion", 2, nullptr);
+                for (int i = 0; i < s.getNumChildren(); ++i)
+                {
+                    auto child = s.getChild (i);
+                    const auto id = child.getProperty ("id").toString();
+                    if (id == "comp_attack")    child.setProperty ("value", compAttackMs, nullptr);
+                    if (id == "gate_attack")    child.setProperty ("value", gateAttackMs, nullptr);
+                    if (id == "comp_threshold") child.setProperty ("value", thresholdDb, nullptr);
+                    if (id == "comp_fast_attack" || id == "gate_fast_attack")
+                        child.setProperty ("value", 0.0f, nullptr);
+                }
+                return s;
+            };
+            SongsmithAnalogDeskProcessor fast;
+            fast.restoreFromValueTree (sessionWith (0.5f, 1.0f, -45.0f));
+            expectEquals (getParam (fast, "comp_fast_attack"), 1.0f, "a 0.5 ms compressor attack becomes Fast Attack");
+            expectEquals (getParam (fast, "gate_fast_attack"), 1.0f, "a 1 ms gate attack becomes Fast Attack");
+            expectWithinAbsoluteError (getParam (fast, "comp_threshold"), -38.0f, 1.0e-4f, "a threshold below the console's lowest goes to -38 dBFS (-20 dBu)");
+            SongsmithAnalogDeskProcessor slow;
+            slow.restoreFromValueTree (sessionWith (10.0f, 5.0f, -20.0f));
+            expectEquals (getParam (slow, "comp_fast_attack"), 0.0f, "a 10 ms attack becomes the automatic attack");
+            expectEquals (getParam (slow, "gate_fast_attack"), 0.0f);
+            expectWithinAbsoluteError (getParam (slow, "comp_threshold"), -20.0f, 1.0e-4f, "a threshold in range is kept");
+
+            // A session saved now keeps its switches whatever the retired Attack numbers say.
+            SongsmithAnalogDeskProcessor now;
+            setParam (now, "comp_fast_attack", 1.0f);
+            setParam (now, "comp_attack", 25.0f);
+            SongsmithAnalogDeskProcessor back;
+            back.restoreFromValueTree (now.createState());
+            expectEquals (getParam (back, "comp_fast_attack"), 1.0f, "a current session loads as saved");
+
+            // The retired controls change nothing.
+            for (auto* id : { "comp_attack", "gate_attack", "gate_hold" })
+            {
+                SongsmithAnalogDeskProcessor q, r;
+                for (auto* proc : { &q, &r })
+                {
+                    setParam (*proc, "comp_threshold", -30.0f);
+                    setParam (*proc, "comp_ratio", 4.0f);
+                    setParam (*proc, "gate_on", 1.0f);
+                    setParam (*proc, "gate_threshold", -30.0f);
+                }
+                setParam (r, id, 20.0f);
+                prepare (q, 48000.0, 480, 2);
+                prepare (r, 48000.0, 480, 2);
+                std::vector<std::vector<float>> in (2, std::vector<float> (48000));
+                for (int i = 0; i < 48000; ++i)
+                    in[0][(size_t) i] = in[1][(size_t) i] = (float) ((i / 4800) % 2 == 0 ? 0.5 : 0.01) * (float) std::sin (0.07 * i);
+                expect (run (q, in, 480) == run (r, in, 480), juce::String (id) + " does nothing now");
+                expect (q.apvts.getParameter (id)->getName (64).endsWith ("(Not Used)"), juce::String (id) + " says so in the host's list");
+            }
+
+            // A preset file from before (version 1) has Attack times.
+            const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("desk-397-" + juce::String (juce::Random::getSystemRandom().nextInt()));
+            Desk::Presets::setDefaultFolderRootForTesting (root);
+            {
+                SongsmithAnalogDeskProcessor p;
+                const auto folder = p.presets.getUserFolder();
+                folder.createDirectory();
+                juce::XmlElement xml (Desk::Presets::rootTag);
+                xml.setAttribute ("version", 1);
+                xml.setAttribute ("comp_attack", 0.3);
+                xml.setAttribute ("gate_attack", 12.0);
+                const auto file = folder.getChildFile ("Old Strip.sspreset");
+                expect (xml.writeTo (file));
+                juce::String error;
+                expect (p.presets.loadFile (file, error), error);
+                expectEquals (getParam (p, "comp_fast_attack"), 1.0f, "an old preset's 0.3 ms attack is Fast Attack");
+                expectEquals (getParam (p, "gate_fast_attack"), 0.0f, "and its 12 ms gate attack is automatic");
+            }
+            root.deleteRecursively();
+            Desk::Presets::setDefaultFolderRootForTesting ({});
         }
 
         beginTest ("Parameter IDs and defaults are stable, and every parameter exists exactly once");
@@ -319,7 +401,7 @@ public:
             odd.setProperty ("stateVersion", 99, nullptr);
             b.restoreFromValueTree (odd);
             expectWithinAbsoluteError (getParam (b, "hmf_gain"), 0.0f, 1.0e-4f, "not a number gives the default");
-            expectEquals (getParam (b, "lf_gain"), 15.0f, "out of range is held at the limit");
+            expectEquals (getParam (b, "lf_gain"), 18.0f, "out of range is held at the limit of the knob (audio-plugins#397: 18 dB)");
 
             SongsmithAnalogDeskProcessor c;
             const char junk[] = "not a session";
@@ -565,9 +647,20 @@ public:
             shown.insert (ed->getBypassButton().getTitle());
             shown.insert (ed->getOutputPanel().getTrim().getTitle());       // songsmithstudio#16: the Output panel's Output Trim ...
             shown.insert (ed->getOutputPanel().getAutoGain().getTitle());   // ... and Auto Gain
+            // audio-plugins#397: the three retired controls (Attack and Hold) are kept for old sessions but have no control on the strip.
+            int retired = 0;
             for (auto* prm : p.getParameters())
+            {
+                if (prm->getName (100).endsWith ("(Not Used)"))
+                {
+                    expectEquals ((int) shown.count (prm->getName (100)), 0, "no control for \"" + prm->getName (100) + "\"");
+                    ++retired;
+                    continue;
+                }
                 expect (shown.count (prm->getName (100)) == 1, "a control named \"" + prm->getName (100) + "\"");
-            expectEquals ((int) shown.size(), (int) std::size (allParameters), "and no control without a setting");
+            }
+            expectEquals (retired, 3, "Compressor Attack, Gate Attack and Gate Hold");
+            expectEquals ((int) shown.size(), (int) std::size (allParameters) - retired, "and no control without a setting");
 
             // Left to right, in the order of the signal: filters, dynamics, equaliser, output (songsmithstudio#9).
             auto x = [&ed] (const char* id) { return ed->findKnob (id)->getX(); };

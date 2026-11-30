@@ -1,0 +1,1069 @@
+{
+  "title": "Pultec EQP-1A (Tone Shaper), MEQ-5 (Mid Shaper), HLF-3C (Frequency Filter)",
+  "format": 1,
+  "measurements": [
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "lowFrequency-position-0",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowFrequency",
+        "index": 0
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "Low frequency selections of 20, 30, 60, and 100Hz",
+      "value": 20,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "lowFrequency-position-1",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowFrequency",
+        "index": 1
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "Low frequency selections of 20, 30, 60, and 100Hz",
+      "value": 30,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "lowFrequency-position-2",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowFrequency",
+        "index": 2
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "Low frequency selections of 20, 30, 60, and 100Hz",
+      "value": 60,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "lowFrequency-position-3",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowFrequency",
+        "index": 3
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "Low frequency selections of 20, 30, 60, and 100Hz",
+      "value": 100,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "highBoostFrequency-position-0",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highBoostFrequency",
+        "index": 0
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "High bell boost at 3, 4, 5, 8, 10, 12, or 16 kHz",
+      "value": 3000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "highBoostFrequency-position-1",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highBoostFrequency",
+        "index": 1
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "High bell boost at 3, 4, 5, 8, 10, 12, or 16 kHz",
+      "value": 4000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "highBoostFrequency-position-2",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highBoostFrequency",
+        "index": 2
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "High bell boost at 3, 4, 5, 8, 10, 12, or 16 kHz",
+      "value": 5000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "highBoostFrequency-position-3",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highBoostFrequency",
+        "index": 3
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "High bell boost at 3, 4, 5, 8, 10, 12, or 16 kHz",
+      "value": 8000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "highBoostFrequency-position-4",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highBoostFrequency",
+        "index": 4
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "High bell boost at 3, 4, 5, 8, 10, 12, or 16 kHz",
+      "value": 10000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "highBoostFrequency-position-5",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highBoostFrequency",
+        "index": 5
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "High bell boost at 3, 4, 5, 8, 10, 12, or 16 kHz",
+      "value": 12000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "highBoostFrequency-position-6",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highBoostFrequency",
+        "index": 6
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "High bell boost at 3, 4, 5, 8, 10, 12, or 16 kHz",
+      "value": 16000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "highCutFrequency-position-0",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highCutFrequency",
+        "index": 0
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "high shelving attenuation can be applied to 5, 10, or 20kHz",
+      "value": 5000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "highCutFrequency-position-1",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highCutFrequency",
+        "index": 1
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "high shelving attenuation can be applied to 5, 10, or 20kHz",
+      "value": 10000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "highCutFrequency-position-2",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highCutFrequency",
+        "index": 2
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "high shelving attenuation can be applied to 5, 10, or 20kHz",
+      "value": 20000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midLowFrequency-position-0",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midLowFrequency",
+        "index": 0
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "low-mid peak at 200, 300, 500, 700 and 1000 Hz",
+      "value": 200,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midLowFrequency-position-1",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midLowFrequency",
+        "index": 1
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "low-mid peak at 200, 300, 500, 700 and 1000 Hz",
+      "value": 300,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midLowFrequency-position-2",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midLowFrequency",
+        "index": 2
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "low-mid peak at 200, 300, 500, 700 and 1000 Hz",
+      "value": 500,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midLowFrequency-position-3",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midLowFrequency",
+        "index": 3
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "low-mid peak at 200, 300, 500, 700 and 1000 Hz",
+      "value": 700,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midLowFrequency-position-4",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midLowFrequency",
+        "index": 4
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "low-mid peak at 200, 300, 500, 700 and 1000 Hz",
+      "value": 1000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midDipFrequency-position-0",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midDipFrequency",
+        "index": 0
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "mid attenuation across eleven positions, 200 Hz to 7 kHz",
+      "value": 200,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midDipFrequency-position-1",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midDipFrequency",
+        "index": 1
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "mid attenuation across eleven positions, 200 Hz to 7 kHz",
+      "value": 300,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midDipFrequency-position-2",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midDipFrequency",
+        "index": 2
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "mid attenuation across eleven positions, 200 Hz to 7 kHz",
+      "value": 500,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midDipFrequency-position-3",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midDipFrequency",
+        "index": 3
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "mid attenuation across eleven positions, 200 Hz to 7 kHz",
+      "value": 700,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midDipFrequency-position-4",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midDipFrequency",
+        "index": 4
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "mid attenuation across eleven positions, 200 Hz to 7 kHz",
+      "value": 1000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midDipFrequency-position-5",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midDipFrequency",
+        "index": 5
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "mid attenuation across eleven positions, 200 Hz to 7 kHz",
+      "value": 1500,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midDipFrequency-position-6",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midDipFrequency",
+        "index": 6
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "mid attenuation across eleven positions, 200 Hz to 7 kHz",
+      "value": 2000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midDipFrequency-position-7",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midDipFrequency",
+        "index": 7
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "mid attenuation across eleven positions, 200 Hz to 7 kHz",
+      "value": 3000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midDipFrequency-position-8",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midDipFrequency",
+        "index": 8
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "mid attenuation across eleven positions, 200 Hz to 7 kHz",
+      "value": 4000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midDipFrequency-position-9",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midDipFrequency",
+        "index": 9
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "mid attenuation across eleven positions, 200 Hz to 7 kHz",
+      "value": 5000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midDipFrequency-position-10",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midDipFrequency",
+        "index": 10
+      },
+      "units": "Hz",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "mid attenuation across eleven positions, 200 Hz to 7 kHz",
+      "value": 7000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midHighFrequency-position-0",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midHighFrequency",
+        "index": 0
+      },
+      "units": "Hz",
+      "source": "KMR Audio, Pulse Techniques MEQ-5",
+      "url": "https://www.kmraudio.com/pulse-techniques-meq-5.php",
+      "statement": "high-midrange peak boost: 1.5, 2, 3, 4, 5 KCS",
+      "value": 1500,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midHighFrequency-position-1",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midHighFrequency",
+        "index": 1
+      },
+      "units": "Hz",
+      "source": "KMR Audio, Pulse Techniques MEQ-5",
+      "url": "https://www.kmraudio.com/pulse-techniques-meq-5.php",
+      "statement": "high-midrange peak boost: 1.5, 2, 3, 4, 5 KCS",
+      "value": 2000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midHighFrequency-position-2",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midHighFrequency",
+        "index": 2
+      },
+      "units": "Hz",
+      "source": "KMR Audio, Pulse Techniques MEQ-5",
+      "url": "https://www.kmraudio.com/pulse-techniques-meq-5.php",
+      "statement": "high-midrange peak boost: 1.5, 2, 3, 4, 5 KCS",
+      "value": 3000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midHighFrequency-position-3",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midHighFrequency",
+        "index": 3
+      },
+      "units": "Hz",
+      "source": "KMR Audio, Pulse Techniques MEQ-5",
+      "url": "https://www.kmraudio.com/pulse-techniques-meq-5.php",
+      "statement": "high-midrange peak boost: 1.5, 2, 3, 4, 5 KCS",
+      "value": 4000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "midHighFrequency-position-4",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "midHighFrequency",
+        "index": 4
+      },
+      "units": "Hz",
+      "source": "KMR Audio, Pulse Techniques MEQ-5",
+      "url": "https://www.kmraudio.com/pulse-techniques-meq-5.php",
+      "statement": "high-midrange peak boost: 1.5, 2, 3, 4, 5 KCS",
+      "value": 5000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "highPass-position-0",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highPass",
+        "index": 0
+      },
+      "units": "Hz",
+      "source": "KVR Audio, UAD Pultec Passive EQ Collection (HLF-3C)",
+      "url": "https://www.kvraudio.com/product/uad-pultec-passive-eq-collection-by-universal-audio/details",
+      "statement": "Low Cut-Off switch: Off, 50, 80, 100, 150, 250, 500, 750, 1000, 1500, 2000 CPS (Hz)",
+      "value": 0,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "highPass-position-1",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highPass",
+        "index": 1
+      },
+      "units": "Hz",
+      "source": "KVR Audio, UAD Pultec Passive EQ Collection (HLF-3C)",
+      "url": "https://www.kvraudio.com/product/uad-pultec-passive-eq-collection-by-universal-audio/details",
+      "statement": "Low Cut-Off switch: Off, 50, 80, 100, 150, 250, 500, 750, 1000, 1500, 2000 CPS (Hz)",
+      "value": 50,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "highPass-position-2",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highPass",
+        "index": 2
+      },
+      "units": "Hz",
+      "source": "KVR Audio, UAD Pultec Passive EQ Collection (HLF-3C)",
+      "url": "https://www.kvraudio.com/product/uad-pultec-passive-eq-collection-by-universal-audio/details",
+      "statement": "Low Cut-Off switch: Off, 50, 80, 100, 150, 250, 500, 750, 1000, 1500, 2000 CPS (Hz)",
+      "value": 80,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "highPass-position-3",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highPass",
+        "index": 3
+      },
+      "units": "Hz",
+      "source": "KVR Audio, UAD Pultec Passive EQ Collection (HLF-3C)",
+      "url": "https://www.kvraudio.com/product/uad-pultec-passive-eq-collection-by-universal-audio/details",
+      "statement": "Low Cut-Off switch: Off, 50, 80, 100, 150, 250, 500, 750, 1000, 1500, 2000 CPS (Hz)",
+      "value": 100,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "highPass-position-4",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highPass",
+        "index": 4
+      },
+      "units": "Hz",
+      "source": "KVR Audio, UAD Pultec Passive EQ Collection (HLF-3C)",
+      "url": "https://www.kvraudio.com/product/uad-pultec-passive-eq-collection-by-universal-audio/details",
+      "statement": "Low Cut-Off switch: Off, 50, 80, 100, 150, 250, 500, 750, 1000, 1500, 2000 CPS (Hz)",
+      "value": 150,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "highPass-position-5",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highPass",
+        "index": 5
+      },
+      "units": "Hz",
+      "source": "KVR Audio, UAD Pultec Passive EQ Collection (HLF-3C)",
+      "url": "https://www.kvraudio.com/product/uad-pultec-passive-eq-collection-by-universal-audio/details",
+      "statement": "Low Cut-Off switch: Off, 50, 80, 100, 150, 250, 500, 750, 1000, 1500, 2000 CPS (Hz)",
+      "value": 250,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "highPass-position-6",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highPass",
+        "index": 6
+      },
+      "units": "Hz",
+      "source": "KVR Audio, UAD Pultec Passive EQ Collection (HLF-3C)",
+      "url": "https://www.kvraudio.com/product/uad-pultec-passive-eq-collection-by-universal-audio/details",
+      "statement": "Low Cut-Off switch: Off, 50, 80, 100, 150, 250, 500, 750, 1000, 1500, 2000 CPS (Hz)",
+      "value": 500,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "highPass-position-7",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highPass",
+        "index": 7
+      },
+      "units": "Hz",
+      "source": "KVR Audio, UAD Pultec Passive EQ Collection (HLF-3C)",
+      "url": "https://www.kvraudio.com/product/uad-pultec-passive-eq-collection-by-universal-audio/details",
+      "statement": "Low Cut-Off switch: Off, 50, 80, 100, 150, 250, 500, 750, 1000, 1500, 2000 CPS (Hz)",
+      "value": 750,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "highPass-position-8",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highPass",
+        "index": 8
+      },
+      "units": "Hz",
+      "source": "KVR Audio, UAD Pultec Passive EQ Collection (HLF-3C)",
+      "url": "https://www.kvraudio.com/product/uad-pultec-passive-eq-collection-by-universal-audio/details",
+      "statement": "Low Cut-Off switch: Off, 50, 80, 100, 150, 250, 500, 750, 1000, 1500, 2000 CPS (Hz)",
+      "value": 1000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "highPass-position-9",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highPass",
+        "index": 9
+      },
+      "units": "Hz",
+      "source": "KVR Audio, UAD Pultec Passive EQ Collection (HLF-3C)",
+      "url": "https://www.kvraudio.com/product/uad-pultec-passive-eq-collection-by-universal-audio/details",
+      "statement": "Low Cut-Off switch: Off, 50, 80, 100, 150, 250, 500, 750, 1000, 1500, 2000 CPS (Hz)",
+      "value": 1500,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "highPass-position-10",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "highPass",
+        "index": 10
+      },
+      "units": "Hz",
+      "source": "KVR Audio, UAD Pultec Passive EQ Collection (HLF-3C)",
+      "url": "https://www.kvraudio.com/product/uad-pultec-passive-eq-collection-by-universal-audio/details",
+      "statement": "Low Cut-Off switch: Off, 50, 80, 100, 150, 250, 500, 750, 1000, 1500, 2000 CPS (Hz)",
+      "value": 2000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "lowPass-position-0",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowPass",
+        "index": 0
+      },
+      "units": "Hz",
+      "source": "Reason Studios, HLF-3C passive high/low filter",
+      "url": "https://www.reasonstudios.com/shop/rack-extension/hlf-re-passive-highlow-filter/",
+      "statement": "high cut: 1.5, 2, 3, 4, 5, 6, 8, 10, 12 and 15 KCS (and Off)",
+      "value": 0,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "lowPass-position-1",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowPass",
+        "index": 1
+      },
+      "units": "Hz",
+      "source": "Reason Studios, HLF-3C passive high/low filter",
+      "url": "https://www.reasonstudios.com/shop/rack-extension/hlf-re-passive-highlow-filter/",
+      "statement": "high cut: 1.5, 2, 3, 4, 5, 6, 8, 10, 12 and 15 KCS (and Off)",
+      "value": 1500,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "lowPass-position-2",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowPass",
+        "index": 2
+      },
+      "units": "Hz",
+      "source": "Reason Studios, HLF-3C passive high/low filter",
+      "url": "https://www.reasonstudios.com/shop/rack-extension/hlf-re-passive-highlow-filter/",
+      "statement": "high cut: 1.5, 2, 3, 4, 5, 6, 8, 10, 12 and 15 KCS (and Off)",
+      "value": 2000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "lowPass-position-3",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowPass",
+        "index": 3
+      },
+      "units": "Hz",
+      "source": "Reason Studios, HLF-3C passive high/low filter",
+      "url": "https://www.reasonstudios.com/shop/rack-extension/hlf-re-passive-highlow-filter/",
+      "statement": "high cut: 1.5, 2, 3, 4, 5, 6, 8, 10, 12 and 15 KCS (and Off)",
+      "value": 3000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "lowPass-position-4",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowPass",
+        "index": 4
+      },
+      "units": "Hz",
+      "source": "Reason Studios, HLF-3C passive high/low filter",
+      "url": "https://www.reasonstudios.com/shop/rack-extension/hlf-re-passive-highlow-filter/",
+      "statement": "high cut: 1.5, 2, 3, 4, 5, 6, 8, 10, 12 and 15 KCS (and Off)",
+      "value": 4000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "lowPass-position-5",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowPass",
+        "index": 5
+      },
+      "units": "Hz",
+      "source": "Reason Studios, HLF-3C passive high/low filter",
+      "url": "https://www.reasonstudios.com/shop/rack-extension/hlf-re-passive-highlow-filter/",
+      "statement": "high cut: 1.5, 2, 3, 4, 5, 6, 8, 10, 12 and 15 KCS (and Off)",
+      "value": 5000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "lowPass-position-6",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowPass",
+        "index": 6
+      },
+      "units": "Hz",
+      "source": "Reason Studios, HLF-3C passive high/low filter",
+      "url": "https://www.reasonstudios.com/shop/rack-extension/hlf-re-passive-highlow-filter/",
+      "statement": "high cut: 1.5, 2, 3, 4, 5, 6, 8, 10, 12 and 15 KCS (and Off)",
+      "value": 6000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "lowPass-position-7",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowPass",
+        "index": 7
+      },
+      "units": "Hz",
+      "source": "Reason Studios, HLF-3C passive high/low filter",
+      "url": "https://www.reasonstudios.com/shop/rack-extension/hlf-re-passive-highlow-filter/",
+      "statement": "high cut: 1.5, 2, 3, 4, 5, 6, 8, 10, 12 and 15 KCS (and Off)",
+      "value": 8000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "lowPass-position-8",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowPass",
+        "index": 8
+      },
+      "units": "Hz",
+      "source": "Reason Studios, HLF-3C passive high/low filter",
+      "url": "https://www.reasonstudios.com/shop/rack-extension/hlf-re-passive-highlow-filter/",
+      "statement": "high cut: 1.5, 2, 3, 4, 5, 6, 8, 10, 12 and 15 KCS (and Off)",
+      "value": 10000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "lowPass-position-9",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowPass",
+        "index": 9
+      },
+      "units": "Hz",
+      "source": "Reason Studios, HLF-3C passive high/low filter",
+      "url": "https://www.reasonstudios.com/shop/rack-extension/hlf-re-passive-highlow-filter/",
+      "statement": "high cut: 1.5, 2, 3, 4, 5, 6, 8, 10, 12 and 15 KCS (and Off)",
+      "value": 12000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "lowPass-position-10",
+      "kind": "published",
+      "quantity": "switch_position_hz",
+      "conditions": {
+        "switch": "lowPass",
+        "index": 10
+      },
+      "units": "Hz",
+      "source": "Reason Studios, HLF-3C passive high/low filter",
+      "url": "https://www.reasonstudios.com/shop/rack-extension/hlf-re-passive-highlow-filter/",
+      "statement": "high cut: 1.5, 2, 3, 4, 5, 6, 8, 10, 12 and 15 KCS (and Off)",
+      "value": 15000,
+      "tolerance": 0
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "low-boost",
+      "kind": "published",
+      "quantity": "full_gain_db",
+      "conditions": {
+        "control": "lowBoost"
+      },
+      "units": "dB",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "Low band Boost from 0 to 13.5 dB",
+      "value": 13.5,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "low-cut",
+      "kind": "published",
+      "quantity": "full_gain_db",
+      "conditions": {
+        "control": "lowCut"
+      },
+      "units": "dB",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "Low band Attenuation 0 to 17.5 dB",
+      "value": -17.5,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "high-boost",
+      "kind": "published",
+      "quantity": "full_gain_db",
+      "conditions": {
+        "control": "highBoost"
+      },
+      "units": "dB",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "High bell Boost from 0 to 18 dB",
+      "value": 18,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "high-cut",
+      "kind": "published",
+      "quantity": "full_gain_db",
+      "conditions": {
+        "control": "highCut"
+      },
+      "units": "dB",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "16dB of high shelving attenuation",
+      "value": -16,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "low-mid-boost",
+      "kind": "published",
+      "quantity": "full_gain_db",
+      "conditions": {
+        "control": "midLowBoost"
+      },
+      "units": "dB",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "low-mid peak +10 dB",
+      "value": 10,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "mid-dip",
+      "kind": "published",
+      "quantity": "full_gain_db",
+      "conditions": {
+        "control": "midDip"
+      },
+      "units": "dB",
+      "source": "Vintage King, Pultec MEQ-5 midrange equalizer",
+      "url": "https://vintageking.com/pultec-meq-5-midrange-equalizer-standard-version",
+      "statement": "mid attenuation -10 dB",
+      "value": -10,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "Pultec MEQ-5",
+      "id": "high-mid-boost",
+      "kind": "published",
+      "quantity": "full_gain_db",
+      "conditions": {
+        "control": "midHighBoost"
+      },
+      "units": "dB",
+      "source": "KMR Audio, Pulse Techniques MEQ-5",
+      "url": "https://www.kmraudio.com/pulse-techniques-meq-5.php",
+      "statement": "high-midrange peak boost ... 0 - 8 dB",
+      "value": 8,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "id": "bandwidth-direction",
+      "kind": "published",
+      "quantity": "bandwidth_broadening_octaves",
+      "conditions": {},
+      "units": "octaves",
+      "source": "Vintage King, Pultec EQP-1A program equalizer",
+      "url": "https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/",
+      "statement": "High bell Bandwidth (Q) from 0 to 10 (0=sharp 10=wide)",
+      "min": 0.1,
+      "max": 100,
+      "note": "Measured as the width at half the boost with Bandwidth 10 minus the width with Bandwidth 0: positive means 10 is broader."
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "low-cut-slope",
+      "kind": "published",
+      "quantity": "filter_slope_db_per_octave",
+      "conditions": {
+        "filter": "highPass",
+        "index": 3
+      },
+      "units": "dB per octave",
+      "source": "Universal Audio, Pultec Passive EQ Collection manual",
+      "url": "https://help.uaudio.com/hc/en-us/articles/7183176266260-Pultec-Passive-EQ-Collection-Manual",
+      "statement": "12 dB per octave low and high cut filters",
+      "value": 12,
+      "tolerance": 1
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "id": "high-cut-slope",
+      "kind": "published",
+      "quantity": "filter_slope_db_per_octave",
+      "conditions": {
+        "filter": "lowPass",
+        "index": 1
+      },
+      "units": "dB per octave",
+      "source": "Universal Audio, Pultec Passive EQ Collection manual",
+      "url": "https://help.uaudio.com/hc/en-us/articles/7183176266260-Pultec-Passive-EQ-Collection-Manual",
+      "statement": "12 dB per octave low and high cut filters",
+      "value": 12,
+      "tolerance": 1
+    }
+  ]
+}

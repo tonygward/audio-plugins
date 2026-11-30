@@ -1,0 +1,39 @@
+{
+  "title": "Waves L1 Ultramaximizer",
+  "format": 1,
+  "measurements": [
+    {
+      "unit": "Waves L1",
+      "id": "brickwall",
+      "kind": "published",
+      "quantity": "peak_over_ceiling_db",
+      "conditions": {
+        "thresholdDb": -10,
+        "ceilingDb": -1
+      },
+      "units": "dB",
+      "source": "Waves, L1 Ultramaximizer user guide",
+      "url": "https://device.report/manual/533341",
+      "statement": "The L1 peak limiter section provides brick wall look-ahead limiting",
+      "min": -100,
+      "max": 0.001,
+      "note": "Sample peak, full-band noise 10 dB into limiting."
+    },
+    {
+      "unit": "Waves L1",
+      "id": "level-increase",
+      "kind": "published",
+      "quantity": "quiet_gain_db",
+      "conditions": {
+        "thresholdDb": -6,
+        "ceilingDb": -1
+      },
+      "units": "dB",
+      "source": "Waves, L1 Ultramaximizer user guide",
+      "url": "https://device.report/manual/533341",
+      "statement": "the difference between Threshold and Out Ceiling determines the level increase",
+      "value": 5,
+      "tolerance": 0.05
+    }
+  ]
+}

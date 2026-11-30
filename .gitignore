@@ -13,3 +13,7 @@ CMakeUserPresets.json
 # OS
 Thumbs.db
 .DS_Store
+
+# audio-plugins#397: line coverage builds and reports
+**/build-coverage/
+/coverage/

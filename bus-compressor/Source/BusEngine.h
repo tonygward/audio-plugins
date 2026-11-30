@@ -8,10 +8,18 @@
 // the SSL 4000 G series console. Which behaviours are published, which are Songsmith's own design choices, and the
 // test that checks each, are written down in bus-compressor/docs/engine.md.
 //
-//   input -> level detector (the louder of the channels' peaks, in dB; one detector, so the stereo image holds)
-//         -> gain computer (Threshold and Ratio, with a short soft knee)
-//         -> attack and release, applied to the gain reduction in decibels (Release can be Auto)
-//         -> one gain applied to every channel, then Make-up Gain
+//   input -> one gain for every channel -> output -> Make-up Gain
+//              ^                             |
+//              +-- attack and release <- gain computer <- level detector (the louder of the output's channel peaks)
+//
+// audio-plugins#397: a feedback design, as published for the SSL G series bus compressor (the side chain listens after
+// the gain cell). It was feed-forward before. A feedback loop's gain computer works on the output level with a slope of
+// (Ratio - 1), which gives the published ratio once settled; the loop is solved exactly for every sample, so there is no
+// one-sample delay and no ringing at 10:1 with the fastest attack. The gain moves faster than the side chain's own Attack
+// time above the threshold, more so at higher ratios, as in any feedback compressor. The knee is wider at lower ratios, so
+// compression starts further below the threshold at 2:1 (Universal Audio: "as Ratio is decreased, the effective threshold
+// is lowered"); the widths are Songsmith choices. The peak detector holds the input's peak for a few milliseconds, and the
+// loop works on that peak times the gain: the output's own peak, without the detector lagging behind its own reduction.
 //
 // No latency, no look-ahead. process() does not allocate, lock or log; prepare() and reset() are for the message thread.
 namespace SongsmithBus
@@ -24,22 +32,22 @@ namespace SongsmithBus
 
     struct Params
     {
-        float thresholdDial = 4.0f;   // -15 to +10, as printed around the Threshold knob
+        float thresholdDial = 4.0f;   // -15 to +15, as printed around the Threshold knob (audio-plugins#397; it stopped at +10)
         int   ratioIndex    = 0;      // into ratios
         int   attackIndex   = 4;      // into attackMilliseconds
         int   releaseIndex  = 4;      // into releaseSeconds (the last is Auto)
         float makeupDb      = 0.0f;   // 0 to 15
     };
 
-    inline constexpr float minThresholdDial = -15.0f, maxThresholdDial = 10.0f;
+    inline constexpr float minThresholdDial = -15.0f, maxThresholdDial = 15.0f;
     inline constexpr float minMakeupDb = 0.0f, maxMakeupDb = 15.0f;
 
     // --- Songsmith design choices --------------------------------------------------------------------------------
     // 0 on the Threshold dial sits at the suite's reference level of -18 dBFS (so +4 is -14 dBFS, and the dial's
-    // -15 to +10 span is -33 to -8 dBFS). The hardware's own scale is in volts at its analogue input.
+    // -15 to +15 span is -33 to -3 dBFS). The hardware's own scale is in volts at its analogue input.
     inline constexpr float dialZeroDbfs = -18.0f;
     inline constexpr float referenceLevelDb = -12.0f;   // the peak level the factory starting points are level-matched at
-    inline constexpr float kneeDb = 4.0f;               // width of the soft knee around the threshold
+    inline constexpr std::array<float, 3> kneesDb { 8.0f, 4.0f, 2.0f };   // the soft knee's width at 2:1, 4:1 and 10:1, at the side chain
     inline constexpr float detectorReleaseSeconds = 0.010f;   // how quickly the peak detector lets go (it never lags on the way up)
     inline constexpr float autoFastSeconds = 0.1f, autoSlowSeconds = 1.2f;   // Auto release: the quickest and the slowest let-go
     inline constexpr float autoDepthSeconds = 1.5f;     // how slowly Auto notices that the compressor has been working hard for a while
@@ -48,19 +56,54 @@ namespace SongsmithBus
     inline float clampDial (float dial) noexcept { return juce::jlimit (minThresholdDial, maxThresholdDial, dial); }
     inline float thresholdDbfs (float dial) noexcept { return dialZeroDbfs + clampDial (dial); }
 
-    // The steady gain reduction in dB (zero or positive) for a steady peak level, before any attack or release.
-    // A quadratic soft knee centred on the threshold.
+    // The side chain's gain computer: the reduction (dB, zero or positive) it asks for at an OUTPUT level 'overOut' dB above
+    // the threshold. Slope (Ratio - 1), with a quadratic soft knee of 'kneeDb' centred on the threshold.
+    inline float sideChainDb (float overOut, float loopSlope, float kneeDb) noexcept
+    {
+        if (overOut <= -0.5f * kneeDb)
+            return 0.0f;
+        if (overOut >= 0.5f * kneeDb)
+            return loopSlope * overOut;
+        const float x = overOut + 0.5f * kneeDb;
+        return loopSlope * x * x / (2.0f * kneeDb);
+    }
+
+    inline float loopSlopeFor (int ratioIndex) noexcept
+    {
+        return ratios[(size_t) juce::jlimit (0, (int) ratios.size() - 1, ratioIndex)] - 1.0f;
+    }
+
+    inline float kneeFor (int ratioIndex) noexcept
+    {
+        return kneesDb[(size_t) juce::jlimit (0, (int) kneesDb.size() - 1, ratioIndex)];
+    }
+
+    // One step of the loop, solved exactly: the new reduction r' with r' = keep + c * sideChainDb (overIn - r', slope), where
+    // overIn is the input's level over the threshold, keep = (1 - c) * r and c the attack or release coefficient. The right
+    // side falls as r' rises, so there is exactly one answer; each piece of the knee has a closed form.
+    inline float solveLoop (float overIn, float keep, float c, float slope, float kneeDb) noexcept
+    {
+        if (slope <= 0.0f || c <= 0.0f)
+            return keep;
+        const float half = 0.5f * kneeDb;
+        // Above the knee: r' = keep + c k (overIn - r') -> r' = (keep + c k overIn) / (1 + c k).
+        const float above = (keep + c * slope * overIn) / (1.0f + c * slope);
+        if (overIn - above >= half)
+            return above;
+        // Below the knee: r' = keep.
+        if (overIn - keep <= -half)
+            return keep;
+        // In the knee: with u = overIn + half - r' (0 to kneeDb), a u^2 + u - (overIn + half - keep) = 0, a = c k / (2 knee).
+        const float a = c * slope / (2.0f * kneeDb), b = overIn + half - keep;
+        const float u = b <= 0.0f ? 0.0f : 2.0f * b / (1.0f + std::sqrt (1.0f + 4.0f * a * b));
+        return juce::jmax (0.0f, overIn + half - juce::jlimit (0.0f, kneeDb, u));
+    }
+
+    // The steady gain reduction in dB (zero or positive) for a steady peak level at the INPUT, once the loop has settled.
+    // Above the knee it is (1 - 1/Ratio) of the overshoot, as in any compressor with that ratio.
     inline float staticReductionDb (float levelDb, float thresholdDial, int ratioIndex) noexcept
     {
-        const float ratio = ratios[(size_t) juce::jlimit (0, (int) ratios.size() - 1, ratioIndex)];
-        const float over = levelDb - thresholdDbfs (thresholdDial);
-        const float slope = 1.0f - 1.0f / ratio;
-        if (over <= -0.5f * kneeDb)
-            return 0.0f;
-        if (over >= 0.5f * kneeDb)
-            return over * slope;
-        const float x = over + 0.5f * kneeDb;
-        return slope * x * x / (2.0f * kneeDb);
+        return solveLoop (levelDb - thresholdDbfs (thresholdDial), 0.0f, 1.0f, loopSlopeFor (ratioIndex), kneeFor (ratioIndex));
     }
 
     class Engine
@@ -113,7 +156,12 @@ namespace SongsmithBus
                         loudest = juce::jmax (loudest, std::abs (x));
                 }
 
-                // The peak detector rises at once and lets go over a few milliseconds.
+                if (stepCounter == 0)
+                    updateControl();
+                if (++stepCounter >= controlStep)
+                    stepCounter = 0;
+
+                // The peak detector rises at once and lets go over a few milliseconds (on the input's peak).
                 if (loudest > peak)
                     peak = loudest;
                 else
@@ -121,16 +169,14 @@ namespace SongsmithBus
                 if (peak < 1.0e-12f)
                     peak = 0.0f;
 
-                if (stepCounter == 0)
-                    updateControl();
-                if (++stepCounter >= controlStep)
-                    stepCounter = 0;
-
-                const float level = peak > 1.0e-9f ? 20.0f * std::log10 (peak) : -180.0f;
-                const float target = staticReductionDb (level, params.thresholdDial, params.ratioIndex);
-                reduction += (target - reduction) * (target > reduction ? attackCoef : releaseCoef);
-                if (reduction < 1.0e-9f)
-                    reduction = 0.0f;
+                // audio-plugins#397: the side chain hears the output (that peak after this sample's own gain), so the reduction
+                // depends on itself; solveLoop finds it exactly. Attack while the side chain asks for more, release otherwise.
+                const float slope = loopSlopeFor (params.ratioIndex), knee = kneeFor (params.ratioIndex);
+                const float overIn = (peak > 1.0e-9f ? 20.0f * std::log10 (peak) : -180.0f) - thresholdDbfs (params.thresholdDial);
+                float next = solveLoop (overIn, (1.0f - attackCoef) * reduction, attackCoef, slope, knee);
+                if (sideChainDb (overIn - next, slope, knee) <= reduction)
+                    next = solveLoop (overIn, (1.0f - releaseCoef) * reduction, releaseCoef, slope, knee);
+                reduction = next < 1.0e-9f ? 0.0f : next;
 
                 maxReduction = juce::jmax (maxReduction, reduction);
                 const float linear = reduction > 0.0f ? std::exp (-reduction * 0.115129255f) : 1.0f;

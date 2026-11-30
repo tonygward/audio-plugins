@@ -208,7 +208,7 @@ public:
             Params wide;
             wide.lfDb = 40.0f; wide.lmfHz = 5.0f; wide.hfHz = 90000.0f; wide.hmfQ = 100.0f;
             const auto& clamped = makeEngine (wide)->getParams();
-            expectEquals (clamped.lfDb, eqRangeDb, "an amount beyond the range holds at the range");
+            expectEquals (clamped.lfDb, shelfRangeDb, "an amount beyond the range holds at the range (a shelf: 16.5 dB, audio-plugins#397)");
             expectEquals (clamped.lmfHz, minLmfHz);
             expectEquals (clamped.hfHz, maxHfHz);
             expectEquals (clamped.hmfQ, maxQ);
@@ -268,10 +268,18 @@ public:
             for (float ratio : { 1.5f, 2.0f, 3.0f, 4.0f, 6.0f, 10.0f, 20.0f })
             {
                 Params p;
-                p.compThresholdDb = -20.0f; p.compRatio = ratio; p.compSoftKnee = false; p.compAttackMs = 0.1f; p.compReleaseSeconds = 0.1f;
+                p.compThresholdDb = -20.0f; p.compRatio = ratio; p.compSoftKnee = false; p.compFastAttack = true; p.compReleaseSeconds = 0.1f;
                 auto e = makeEngine (p);
                 runConstant (*e, -8.0, 1.5);   // 12 dB over
                 expectWithinAbsoluteError (e->getGainReductionDb(), 12.0f * (1.0f - 1.0f / ratio), 0.05f, "ratio " + juce::String (ratio) + ":1 above the threshold");
+            }
+            {
+                // audio-plugins#397: the top of the knob is the console's limiter, "1 to infinity (limiter)": all of the overshoot.
+                Params p;
+                p.compThresholdDb = -20.0f; p.compRatio = maxRatio; p.compSoftKnee = false; p.compFastAttack = true; p.compReleaseSeconds = 0.1f;
+                auto e = makeEngine (p);
+                runConstant (*e, -8.0, 1.5);
+                expectWithinAbsoluteError (e->getGainReductionDb(), 12.0f, 0.05f, "the limiter holds the level at the threshold");
             }
             Params below;
             below.compThresholdDb = -20.0f; below.compRatio = 10.0f; below.compSoftKnee = false;
@@ -299,21 +307,27 @@ public:
             expectEquals (makeEngine (mk)->getParams().compMakeupDb, maxMakeupDb, "and holds at its range");
         }
 
-        beginTest ("Compressor attack and release: the time is how long the reduction takes to cover 63 % of the way");
+        beginTest ("Compressor attack (audio-plugins#397): Fast Attack is 1 ms, as published; otherwise automatic, quicker for a bigger jump; release covers 63 % in its time");
         {
-            for (float attack : { 3.0f, 10.0f, 30.0f })
+            auto attackMs = [&] (bool fast, double overDb)
             {
                 Params p;
-                p.compThresholdDb = -30.0f; p.compRatio = 10.0f; p.compSoftKnee = false; p.compAttackMs = attack;
+                p.compThresholdDb = -30.0f; p.compRatio = 10.0f; p.compSoftKnee = false; p.compFastAttack = fast;
                 auto e = makeEngine (p);
                 std::vector<float> reduction;
-                runConstant (*e, -10.0, 0.5, &reduction);
-                expectWithinAbsoluteError (timeToFractionMs (reduction, 0.632f), (double) attack, attack * 0.1 + 0.1, "attack " + juce::String (attack) + " ms");
-            }
+                runConstant (*e, -30.0 + overDb, 0.5, &reduction);
+                return timeToFractionMs (reduction, 0.632f);
+            };
+            expectWithinAbsoluteError (attackMs (true, 20.0), (double) fastAttackMs, 0.15, "Fast Attack: \"attack time is 1 ms\"");
+            const double big = attackMs (false, 30.0), small = attackMs (false, 2.0);
+            logMessage ("MEASURED automatic attack to 63 %: " + juce::String (big, 2) + " ms for a 27 dB jump, " + juce::String (small, 2) + " ms for a 1.8 dB jump");
+            expect (big >= autoAttackFastestMs * 0.7 && big < 8.0, "automatic: a sudden big jump is caught in a few milliseconds: " + juce::String (big));
+            expect (small > 15.0 && small <= autoAttackSlowestMs * 1.15, "and a small rise is followed slowly, up to 30 ms: " + juce::String (small));
+            expect (attackMs (true, 2.0) < small, "Fast Attack is quicker than the automatic attack");
             for (float release : { 0.3f, 1.0f })
             {
                 Params p;
-                p.compThresholdDb = -30.0f; p.compRatio = 10.0f; p.compSoftKnee = false; p.compAttackMs = 0.1f; p.compReleaseSeconds = release;
+                p.compThresholdDb = -30.0f; p.compRatio = 10.0f; p.compSoftKnee = false; p.compFastAttack = true; p.compReleaseSeconds = release;
                 auto e = makeEngine (p);
                 runConstant (*e, -10.0, 0.5);
                 std::vector<float> reduction;
@@ -327,7 +341,7 @@ public:
         beginTest ("Compressor stereo link: one gain for both channels, so a loud left and a quiet right keep their balance");
         {
             Params p;
-            p.compThresholdDb = -30.0f; p.compRatio = 6.0f; p.compSoftKnee = false; p.compAttackMs = 0.5f;
+            p.compThresholdDb = -30.0f; p.compRatio = 6.0f; p.compSoftKnee = false; p.compFastAttack = true;
             auto e = makeEngine (p);
             const float left = amp (-12.0), right = amp (-32.0);
             std::vector<float> outL, outR;
@@ -344,11 +358,11 @@ public:
             expectGreaterThan (e->getGainReductionDb(), 5.0f, "and the loud one made it work");
         }
 
-        beginTest ("Gate and expander: a gate closes steeply down to its range, an expander gently, the hold keeps it open, and above the threshold nothing changes");
+        beginTest ("Gate and expander: a gate closes by its full range, an expander gently at 1:2, it closes after its release, and above the threshold nothing changes");
         {
             Params g;
-            g.gateOn = true; g.gateThresholdDb = -40.0f; g.gateRangeDb = 30.0f; g.gateExpander = false; g.gateAttackMs = 1.0f;
-            g.gateReleaseSeconds = 0.1f; g.gateHoldSeconds = 0.0f;
+            g.gateOn = true; g.gateThresholdDb = -40.0f; g.gateRangeDb = 30.0f; g.gateExpander = false; g.gateFastAttack = true;
+            g.gateReleaseSeconds = 0.1f;
             auto closed = makeEngine (g);
             runConstant (*closed, -60.0, 1.5);
             expectWithinAbsoluteError (closed->getGateReductionDb(), 30.0f, 0.05f, "a gate goes down by its range");
@@ -376,9 +390,9 @@ public:
             runConstant (*gateOff, -60.0, 1.0);
             expectEquals (gateOff->getGateReductionDb(), 0.0f, "with the gate off nothing happens");
 
-            // Hold: after a loud sound stops, the gate stays open for the hold time before it closes.
+            // No Hold (the console has none, audio-plugins#397): after a loud sound stops the gate closes over its release.
             Params h = g;
-            h.gateHoldSeconds = 0.5f; h.gateReleaseSeconds = 0.1f;
+            h.gateReleaseSeconds = 0.1f;
             auto held = makeEngine (h);
             runConstant (*held, -20.0, 0.3);
             std::vector<float> after;
@@ -389,8 +403,8 @@ public:
                 held->process (ch, 1, 1);
                 after.push_back (held->getGateReductionDb());
             }
-            expectEquals (after[(size_t) (fs * 0.3)], 0.0f, "still open 0.3 s after the sound stopped, with a hold of 0.5 s");
-            expectGreaterThan (after.back(), 25.0f, "and closed once the hold and the release have passed");
+            expectGreaterThan (after[(size_t) (fs * 0.1)], 30.0f * 0.5f, "well on its way down one release time after the sound stopped");
+            expectGreaterThan (after.back(), 29.0f, "and closed by its range once the release has passed");
 
             // It opens again quickly.
             std::vector<float> opening;
@@ -402,7 +416,7 @@ public:
         {
             Params p;
             p.lfBell = true; p.lfHz = 100.0f; p.lfDb = 12.0f;
-            p.compThresholdDb = -30.0f; p.compRatio = 8.0f; p.compSoftKnee = false; p.compAttackMs = 0.5f;
+            p.compThresholdDb = -30.0f; p.compRatio = 8.0f; p.compSoftKnee = false; p.compFastAttack = true;
             const auto in = sine (100.0, -36.0, 1.0);
             auto before = makeEngine (p);
             run (*before, in);
@@ -512,7 +526,7 @@ public:
                 q.lmfDb = -15.0f + 30.0f * u (rng); q.lmfHz = 200.0f + 2300.0f * u (rng); q.lmfQ = 0.5f + 2.0f * u (rng);
                 q.hmfDb = -15.0f + 30.0f * u (rng); q.hmfHz = 600.0f + 6400.0f * u (rng); q.hmfQ = 0.5f + 2.0f * u (rng);
                 q.hfDb = -15.0f + 30.0f * u (rng); q.hfHz = 1500.0f + 14500.0f * u (rng); q.hfBell = u (rng) > 0.5f;
-                q.compThresholdDb = -40.0f * u (rng); q.compRatio = 1.0f + 19.0f * u (rng); q.compAttackMs = 0.1f + 29.9f * u (rng);
+                q.compThresholdDb = -40.0f * u (rng); q.compRatio = 1.0f + 99.0f * u (rng); q.compFastAttack = u (rng) > 0.5f; q.gateFastAttack = u (rng) > 0.5f;
                 q.compReleaseSeconds = 0.1f + 3.9f * u (rng); q.compMakeupDb = 20.0f * u (rng);
                 q.gateOn = u (rng) > 0.5f; q.gateThresholdDb = -70.0f + 60.0f * u (rng); q.gateRangeDb = 40.0f * u (rng); q.gateExpander = u (rng) > 0.5f;
                 q.dynamicsAfterEq = u (rng) > 0.5f; q.eqOn = u (rng) > 0.3f; q.dynamicsOn = u (rng) > 0.3f;

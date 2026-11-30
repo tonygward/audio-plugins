@@ -25,11 +25,11 @@ It turns the loud parts of a sound down gently and evenly, so a vocal, a bass or
   ![The Output box](../docs/screenshots/sui-16-optical-leveller-output-panel-after.png)
 
   *A real screenshot, rendered by the test executable (`OpticalLevellerTests --screenshot <file>`).*
-- **Compress or Limit** chooses gentle, smooth levelling (Compress) or firmer control of the loudest peaks (Limit).
+- **Compress or Limit** chooses gentle, smooth levelling (Compress, about 3 to 1) or firm control of the loudest peaks (Limit, about infinity to 1, as published for the original; it was 12 to 1 before audio-plugins#397).
 - **Model** (songsmithstudio#22), in the row under the title bar, as in the Analog Compressor: three buttons, one lit.
   - **Silver**, the default, is the leveller as it has always sounded: it takes about 10 ms to act. Projects saved before models existed open as Silver and sound exactly the same.
   - **Grey** acts a little more slowly (about 15 ms) with a softer start, for the gentlest levelling.
-  - **Solid State** acts much faster (about 1.5 ms) and a little more firmly, for punchier control of guitars, drums and bass.
+  - **Solid State** acts much faster (in under half a millisecond, as the original solid-state unit's catalogue gives) and a little more firmly, for punchier control of guitars, drums and bass.
 
   All three let go in the same two stages. Silver and Grey are inspired by the two LA-2A faceplates, and Solid State by the LA-3A. Only the timing and the knee change between them, not valve or transformer colour, so they are not emulations. What is published and what is a Songsmith choice is in [docs/engine.md](docs/engine.md#models). The model is saved with your project and can be automated, and Undo covers it.
 

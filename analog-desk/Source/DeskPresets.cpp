@@ -17,8 +17,8 @@ namespace Desk
         static const std::vector<const char*> ids {
             inputTrimId, outputTrimId, driveId, highPassId, lowPassId,
             eqOnId, lfFreqId, lfGainId, lfBellId, lmfFreqId, lmfGainId, lmfQId, hmfFreqId, hmfGainId, hmfQId, hfFreqId, hfGainId, hfBellId,
-            dynamicsOnId, afterEqId, compThresholdId, compRatioId, compAttackId, compReleaseId, compKneeId, compMakeupId,
-            gateOnId, gateExpanderId, gateThresholdId, gateRangeId, gateAttackId, gateHoldId, gateReleaseId };
+            dynamicsOnId, afterEqId, compThresholdId, compRatioId, compFastAttackId, compReleaseId, compKneeId, compMakeupId,
+            gateOnId, gateExpanderId, gateThresholdId, gateRangeId, gateFastAttackId, gateReleaseId };
         return ids;
     }
 
@@ -32,36 +32,36 @@ namespace Desk
               "Removes low rumble, takes a little boxiness out of the middle and adds some air. The Gain Reduction meter should move a few decibels on the loudest words.",
               { { highPassId, 90.0f }, { lmfFreqId, 300.0f }, { lmfGainId, -2.0f }, { hmfFreqId, 4000.0f }, { hmfGainId, 2.5f },
                 { hfFreqId, 12000.0f }, { hfGainId, 2.0f },
-                { compThresholdId, -18.0f }, { compRatioId, 3.0f }, { compAttackId, 10.0f }, { compReleaseId, 0.2f }, { compMakeupId, 3.0f } } },
+                { compThresholdId, -18.0f }, { compRatioId, 3.0f }, { compReleaseId, 0.2f }, { compMakeupId, 3.0f } } },
             { "Kick Drum Punch",
               "Adds weight low down, clears some boxiness and lets the first hit through before the compressor acts. If it sounds thin, turn Low Gain up or raise the Compressor Threshold.",
               { { highPassId, 30.0f }, { lfFreqId, 60.0f }, { lfGainId, 4.0f }, { lfBellId, 1.0f },
                 { lmfFreqId, 400.0f }, { lmfGainId, -4.0f }, { lmfQId, 1.5f }, { hmfFreqId, 3500.0f }, { hmfGainId, 3.0f },
-                { compThresholdId, -15.0f }, { compRatioId, 4.0f }, { compAttackId, 30.0f }, { compReleaseId, 0.1f }, { compMakeupId, 2.0f } } },
+                { compThresholdId, -15.0f }, { compRatioId, 4.0f }, { compReleaseId, 0.1f }, { compMakeupId, 2.0f } } },
             { "Snare Crack and Control",
               "Brings out the crack and keeps the ring between hits down. Raise the Gate Threshold if the snare is cut off, and lower it if other drums leak through.",
               { { highPassId, 80.0f }, { lfFreqId, 200.0f }, { lfGainId, 2.0f }, { hmfFreqId, 5000.0f }, { hmfGainId, 3.0f },
                 { hfFreqId, 10000.0f }, { hfGainId, 2.0f },
-                { compThresholdId, -14.0f }, { compRatioId, 4.0f }, { compAttackId, 10.0f }, { compReleaseId, 0.15f }, { compMakeupId, 2.0f },
-                { gateOnId, 1.0f }, { gateThresholdId, -40.0f }, { gateRangeId, 20.0f }, { gateAttackId, 1.0f }, { gateHoldId, 0.1f }, { gateReleaseId, 0.2f } } },
+                { compThresholdId, -14.0f }, { compRatioId, 4.0f }, { compReleaseId, 0.15f }, { compMakeupId, 2.0f },
+                { gateOnId, 1.0f }, { gateThresholdId, -40.0f }, { gateRangeId, 20.0f }, { gateFastAttackId, 1.0f }, { gateReleaseId, 0.2f } } },
             { "Bass Guitar Solid Low End",
               "Firms up the low notes, adds a little warmth and keeps the level even. Listen for the notes sounding evenly loud from the lowest string to the highest.",
               { { highPassId, 35.0f }, { driveId, 0.2f }, { lfFreqId, 80.0f }, { lfGainId, 3.0f }, { lmfFreqId, 800.0f }, { lmfGainId, 2.0f }, { lmfQId, 1.2f },
-                { compThresholdId, -20.0f }, { compRatioId, 4.0f }, { compAttackId, 30.0f }, { compReleaseId, 0.3f }, { compMakeupId, 4.0f },
+                { compThresholdId, -20.0f }, { compRatioId, 4.0f }, { compReleaseId, 0.3f }, { compMakeupId, 4.0f },
                 { lowPassId, 8000.0f } } },
             { "Acoustic Guitar Clarity",
               "Takes some boom out of the body of the guitar and brightens the strings a little. Use the High Gain control to taste.",
               { { highPassId, 80.0f }, { lmfFreqId, 250.0f }, { lmfGainId, -2.5f }, { hfFreqId, 10000.0f }, { hfGainId, 2.5f },
-                { compThresholdId, -20.0f }, { compRatioId, 2.0f }, { compAttackId, 20.0f }, { compReleaseId, 0.4f }, { compMakeupId, 2.0f } } },
+                { compThresholdId, -20.0f }, { compRatioId, 2.0f }, { compReleaseId, 0.4f }, { compMakeupId, 2.0f } } },
             { "Drum Room Cleanup",
               "Turns the room microphone down gently between hits, and trims the rumble and hiss at either end. Listen to the tails of the cymbals, and lower the Range if they are cut short.",
               { { highPassId, 60.0f }, { lowPassId, 12000.0f },
                 { gateOnId, 1.0f }, { gateExpanderId, 1.0f }, { gateThresholdId, -45.0f }, { gateRangeId, 12.0f },
-                { gateAttackId, 2.0f }, { gateHoldId, 0.15f }, { gateReleaseId, 0.4f } } },
+                { gateFastAttackId, 1.0f }, { gateReleaseId, 0.4f } } },
             { "Mix Bus Gentle Glue",
               "A very light squeeze that helps a whole mix sit together. The Gain Reduction meter should barely move. If it never moves, nothing is being changed.",
               { { afterEqId, 1.0f }, { hfFreqId, 12000.0f }, { hfGainId, 1.0f },
-                { compThresholdId, -14.0f }, { compRatioId, 2.0f }, { compAttackId, 30.0f }, { compReleaseId, 0.3f }, { compMakeupId, 2.0f } } },
+                { compThresholdId, -14.0f }, { compRatioId, 2.0f }, { compReleaseId, 0.3f }, { compMakeupId, 2.0f } } },
             { "Warm Saturation",
               "Adds a soft, warm edge by gently rounding off the peaks. Compare with Bypass at the same listening level, and turn Drive down if it sounds fuzzy.",
               { { driveId, 0.45f }, { lowPassId, 16000.0f }, { lfFreqId, 100.0f }, { lfGainId, 1.5f } } },
@@ -135,12 +135,18 @@ namespace Desk
             error = "\"" + file.getFileName() + "\" isn't a " + JucePlugin_Name + " preset.";
             return false;
         }
-        // Missing values load as defaults, like an old session; out-of-range values are clamped.
+        // Missing values load as defaults, like an old session; out-of-range values are clamped. A file from before
+        // audio-plugins#397 (version 1) has Attack times instead of Fast Attack: 2 ms or less becomes Fast Attack on.
+        const bool before397 = xml->getIntAttribute ("version", 1) < 2;
         for (auto* id : presetParameterIds())
         {
             auto* p = apvts.getParameter (id);
             const float def = p->convertFrom0to1 (p->getDefaultValue());
-            const double v = xml->getDoubleAttribute (id, def);
+            double v = xml->getDoubleAttribute (id, def);
+            if (before397 && juce::String (id) == compFastAttackId && xml->hasAttribute (compAttackId))
+                v = fastAttackFromRetired ((float) xml->getDoubleAttribute (compAttackId, defaultCompAttackMs)) ? 1.0 : 0.0;
+            if (before397 && juce::String (id) == gateFastAttackId && xml->hasAttribute (gateAttackId))
+                v = fastAttackFromRetired ((float) xml->getDoubleAttribute (gateAttackId, defaultGateAttackMs)) ? 1.0 : 0.0;
             setParam (id, std::isfinite (v) ? (float) v : def);
         }
         currentName = file.getFileNameWithoutExtension();
@@ -183,7 +189,7 @@ namespace Desk
         }
 
         juce::XmlElement xml (rootTag);
-        xml.setAttribute ("version", 1);
+        xml.setAttribute ("version", 2);   // 2: audio-plugins#397, Fast Attack in place of the Attack times
         for (auto* id : presetParameterIds())
             xml.setAttribute (id, (double) apvts.getRawParameterValue (id)->load());
 

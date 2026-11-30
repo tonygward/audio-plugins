@@ -95,7 +95,7 @@ public:
 
             expectEquals (staticReductionDb (-40.0f, 50.0f, false), 0.0f, "well below the threshold nothing is reduced");
             expectWithinAbsoluteError (staticReductionDb (-12.0f, 50.0f, false), 10.0f * (1.0f - 1.0f / compressRatio), 1.0e-4f, "above the knee: 3 to 1");
-            expectWithinAbsoluteError (staticReductionDb (-12.0f, 50.0f, true), 10.0f * (1.0f - 1.0f / limitRatio), 1.0e-4f, "above the knee: 12 to 1");
+            expectWithinAbsoluteError (staticReductionDb (-12.0f, 50.0f, true), 10.0f * (1.0f - 1.0f / limitRatio), 1.0e-4f, "above the knee: infinity to 1, all of it (audio-plugins#397)");
             expect (staticReductionDb (-12.0f, 50.0f, true) > staticReductionDb (-12.0f, 50.0f, false), "Limit reduces more than Compress");
             expectWithinAbsoluteError (staticReductionDb (-22.0f, 50.0f, false), 0.5f * 0.5f * compressKneeDb * (1.0f - 1.0f / compressRatio) * 0.5f, 1.0e-3f, "at the threshold the knee gives a little");
 
@@ -168,7 +168,7 @@ public:
             expect (t63 > 6.0f && t63 < 16.0f, "reaches 63 % in " + juce::String (t63) + " ms at " + juce::String (rate) + " Hz");
         }
 
-        beginTest ("Models (songsmithstudio#22): Silver is the engine as it was, Grey acts more slowly, Solid State in about 1.5 ms, all release alike");
+        beginTest ("Models (songsmithstudio#22): Silver is the engine as it was, Grey acts more slowly, Solid State in 0.25 to 0.5 ms (audio-plugins#397), all release alike");
         {
             expect (Params().model == Model::silver, "Silver is the default");
             for (double rate : { 44100.0, 48000.0, 96000.0 })
@@ -189,7 +189,7 @@ public:
                             + juce::String (grey, 2) + " ms, Solid State " + juce::String (solid, 2) + " ms");
                 expect (silver > 6.0f && silver < 16.0f, "Silver about 10 ms (the LA-2A's published attack): " + juce::String (silver));
                 expect (grey > silver * 1.3f && grey < 22.0f, "Grey a little slower (a Songsmith choice, about 15 ms): " + juce::String (grey));
-                expect (solid > 0.5f && solid <= 2.0f, "Solid State about 1.5 ms (the LA-3A's published 1.5 ms or less): " + juce::String (solid));
+                expect (solid >= 0.2f && solid <= 0.55f, "Solid State 0.25 to 0.5 ms (the UREI LA-3A catalogue): " + juce::String (solid));
 
                 for (auto m : { Model::grey, Model::solidState })
                 {

@@ -43,7 +43,7 @@ SongsmithAnalogDeskProcessor::SongsmithAnalogDeskProcessor()
             get (hfFreqId), get (hfGainId),
             get (compThresholdId), get (compRatioId), get (compAttackId), get (compReleaseId), get (compMakeupId),
             get (gateThresholdId), get (gateRangeId), get (gateAttackId), get (gateHoldId), get (gateReleaseId),
-            get (autoGainId),
+            get (autoGainId), get (compFastAttackId), get (gateFastAttackId),
             get (eqOnId), get (lfBellId), get (hfBellId), get (dynamicsOnId), get (afterEqId), get (compKneeId), get (gateOnId), get (gateExpanderId) };
     bypassParam = dynamic_cast<juce::AudioParameterBool*> (apvts.getParameter (bypassId));
     jassert (bypassParam != nullptr);
@@ -95,8 +95,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithAnalogDeskProcessor
     addBool (dynamicsOnId, "Dynamics On", true);
     addBool (afterEqId, "Dynamics After Equaliser", false);
     addFloat (compThresholdId, "Compressor Threshold", Range (minThresholdDb, maxThresholdDb, 0.1f), maxThresholdDb, db());
-    addFloat (compRatioId, "Compressor Ratio", skewed (minRatio, maxRatio, 0.1f, 4.0f), minRatio, juce::AudioParameterFloatAttributes());
-    addFloat (compAttackId, "Compressor Attack", skewed (minAttackMs, maxAttackMs, 0.1f, 3.0f), defaultCompAttackMs, ms());
+    addFloat (compRatioId, "Compressor Ratio", skewed (minRatio, maxRatio, 0.1f, 4.0f), minRatio, juce::AudioParameterFloatAttributes()
+                  .withStringFromValueFunction ([] (float v, int) { return ratioText (v); }));
+    // audio-plugins#397: kept only so sessions and automation that name it still load; it no longer changes the sound.
+    addFloat (compAttackId, "Compressor Attack (Not Used)", skewed (minRetiredAttackMs, maxRetiredAttackMs, 0.1f, 3.0f), defaultCompAttackMs, ms());
     addFloat (compReleaseId, "Compressor Release", skewed (minReleaseSeconds, maxReleaseSeconds, 0.01f, 0.4f), defaultCompReleaseSeconds, seconds());
     addBool (compKneeId, "Soft Knee", true);
     addFloat (compMakeupId, "Make-up Gain", Range (0.0f, maxMakeupDb, 0.1f), 0.0f, db());
@@ -105,12 +107,15 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithAnalogDeskProcessor
     addBool (gateExpanderId, "Expander", false);
     addFloat (gateThresholdId, "Gate Threshold", Range (minGateThresholdDb, maxGateThresholdDb, 0.1f), defaultGateThresholdDb, db());
     addFloat (gateRangeId, "Gate Range", Range (minGateRangeDb, maxGateRangeDb, 0.1f), defaultGateRangeDb, db());
-    addFloat (gateAttackId, "Gate Attack", skewed (minAttackMs, maxAttackMs, 0.1f, 3.0f), defaultGateAttackMs, ms());
-    addFloat (gateHoldId, "Gate Hold", Range (minGateHoldSeconds, maxGateHoldSeconds, 0.01f), defaultGateHoldSeconds, seconds());
+    addFloat (gateAttackId, "Gate Attack (Not Used)", skewed (minRetiredAttackMs, maxRetiredAttackMs, 0.1f, 3.0f), defaultGateAttackMs, ms());
+    addFloat (gateHoldId, "Gate Hold (Not Used)", Range (minGateHoldSeconds, maxGateHoldSeconds, 0.01f), defaultGateHoldSeconds, seconds());
     addFloat (gateReleaseId, "Gate Release", skewed (minReleaseSeconds, maxReleaseSeconds, 0.01f, 0.4f), defaultGateReleaseSeconds, seconds());
 
     addFloat (outputTrimId, "Output Trim", Range (minTrimDb, maxTrimDb, 0.1f), 0.0f, db());
     layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { autoGainId, 2 }, "Auto Gain", false));
+    // audio-plugins#397 (version 3): the console's Fast Attack switches, off (the automatic attack) by default.
+    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { compFastAttackId, 3 }, "Compressor Fast Attack", false));
+    layout.add (std::make_unique<juce::AudioParameterBool> (juce::ParameterID { gateFastAttackId, 3 }, "Gate Fast Attack", false));
     addBool (bypassId, "Bypass", false);
 
     return layout;
@@ -136,7 +141,7 @@ SongsmithDesk::Params SongsmithAnalogDeskProcessor::getEngineParams() const noex
     p.dynamicsAfterEq = b (raw.afterEq);
     p.compThresholdDb = f (raw.compThreshold);
     p.compRatio = f (raw.compRatio);
-    p.compAttackMs = f (raw.compAttack);
+    p.compFastAttack = b (raw.compFastAttack);
     p.compReleaseSeconds = f (raw.compRelease);
     p.compSoftKnee = b (raw.compKnee);
     p.compMakeupDb = f (raw.compMakeup);
@@ -144,8 +149,7 @@ SongsmithDesk::Params SongsmithAnalogDeskProcessor::getEngineParams() const noex
     p.gateThresholdDb = f (raw.gateThreshold);
     p.gateRangeDb = f (raw.gateRange);
     p.gateExpander = b (raw.gateExpander);
-    p.gateAttackMs = f (raw.gateAttack);
-    p.gateHoldSeconds = f (raw.gateHold);
+    p.gateFastAttack = b (raw.gateFastAttack);
     p.gateReleaseSeconds = f (raw.gateRelease);
     return p;
 }
@@ -334,6 +338,18 @@ void SongsmithAnalogDeskProcessor::restoreFromValueTree (const juce::ValueTree& 
     // otherwise leave missing parameters at their current values.) A state from a newer version keeps
     // the parameters this version knows, by ID, and ignores the rest.
     juce::ValueTree fresh (apvts.state.getType());
+    const int savedVersion = (int) saved.getProperty (versionId, 1);
+
+    // audio-plugins#397: a session saved before (version 2 or lower) had continuous Attack knobs; 2 ms or less becomes Fast Attack.
+    // Only when the session saved that Attack: one that never had it keeps the default, the automatic attack.
+    auto fastFromSaved = [&saved] (const char* retiredId, float current)
+    {
+        const auto child = saved.getChildWithProperty ("id", juce::String (retiredId));
+        if (! child.isValid() || ! child.hasProperty ("value"))
+            return current;
+        const float ms = (float) child.getProperty ("value");
+        return std::isfinite (ms) ? (Desk::fastAttackFromRetired (ms) ? 1.0f : 0.0f) : current;
+    };
 
     for (auto* p : getParameters())
     {
@@ -349,6 +365,10 @@ void SongsmithAnalogDeskProcessor::restoreFromValueTree (const juce::ValueTree& 
             if (std::isfinite (v))
                 value = rp->getNormalisableRange().snapToLegalValue (v);
         }
+        if (savedVersion < 3 && rp->paramID == Desk::compFastAttackId)
+            value = fastFromSaved (Desk::compAttackId, value);
+        if (savedVersion < 3 && rp->paramID == Desk::gateFastAttackId)
+            value = fastFromSaved (Desk::gateAttackId, value);
         fresh.appendChild (juce::ValueTree ("PARAM", { { "id", rp->paramID }, { "value", value } }), nullptr);
     }
 

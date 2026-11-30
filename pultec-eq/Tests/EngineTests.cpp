@@ -100,7 +100,7 @@ public:
             expectWithinAbsoluteError (settledResponse (equal, 48000.0, 1.0), 0.0f, 0.1f, "equal settings cancel at the bottom");
         }
 
-        beginTest ("High boost: the set boost at the centre for every switch position, narrower at the narrow setting");
+        beginTest ("High boost: the set boost at the centre for every switch position, narrower at the sharp end (Bandwidth 0)");
         for (double fs : { 44100.0, 48000.0, 96000.0 })
             for (int i = 0; i < 7; ++i)
             {
@@ -117,7 +117,7 @@ public:
                     while (hi < 0.45 * fs && settledResponse (q, fs, hi) > 6.0f) hi *= 1.01;
                     return std::log2 (hi / lo);
                 };
-                expectLessThan (widthAtHalf (1.0f), widthAtHalf (0.0f), "narrow is narrower than broad at " + juce::String (f));
+                expectLessThan (widthAtHalf (0.0f), widthAtHalf (1.0f), "Bandwidth 0 (sharp) is narrower than 10 (broad), as on the EQP-1A, at " + juce::String (f));
             }
 
         beginTest ("High cut: a shelf that reaches the full cut well above its corner and leaves the lows alone");

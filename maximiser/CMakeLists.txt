@@ -94,9 +94,10 @@ target_link_libraries(SongsmithMaximiser
 if(MAX_BUILD_TESTS)
     juce_add_console_app(MaximiserTests PRODUCT_NAME "MaximiserTests")
 
-    target_sources(MaximiserTests PRIVATE Tests/MaximiserTests.cpp ${MAX_SOURCES})
+    target_sources(MaximiserTests PRIVATE Tests/ReferenceTests.cpp Tests/MaximiserTests.cpp ${MAX_SOURCES})
     target_include_directories(MaximiserTests PRIVATE Source)
     target_compile_definitions(MaximiserTests PRIVATE
+        "SONGSMITH_REFERENCE_FILE=\"${CMAKE_CURRENT_SOURCE_DIR}/../shared/reference-measurements/maximiser.json\""   # audio-plugins#397
         ${MAX_DEFINITIONS}
         "JucePlugin_Name=\"${MAX_PRODUCT_NAME}\""
         "JucePlugin_Manufacturer=\"${MAX_COMPANY_NAME}\""
@@ -116,3 +117,7 @@ if(MAX_BUILD_TESTS)
             juce::juce_recommended_lto_flags
             juce::juce_recommended_warning_flags)
 endif()
+
+# audio-plugins#397: line coverage of the tests (off unless -DSONGSMITH_COVERAGE=ON; see shared/cmake/SongsmithCoverage.cmake).
+include(${CMAKE_CURRENT_SOURCE_DIR}/../shared/cmake/SongsmithCoverage.cmake)
+songsmith_enable_coverage(MaximiserTests)

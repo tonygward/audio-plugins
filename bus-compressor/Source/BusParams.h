@@ -11,7 +11,7 @@
 namespace BusComp
 {
     // --- Stable parameter IDs (version 1) ------------------------------------------------
-    inline constexpr const char* thresholdId = "threshold";    // the dial, -15 to +10
+    inline constexpr const char* thresholdId = "threshold";    // the dial, -15 to +15 (audio-plugins#397; it stopped at +10)
     inline constexpr const char* ratioId     = "ratio";        // 0 = 2:1, 1 = 4:1, 2 = 10:1
     inline constexpr const char* attackId    = "attack";       // 0 to 5, 0.1 to 30 ms
     inline constexpr const char* releaseId   = "release";      // 0 to 4, 0.1 s to 1.2 s, then Auto

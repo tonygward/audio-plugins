@@ -1,0 +1,149 @@
+{
+  "title": "UREI / Universal Audio 1176LN, Rev D",
+  "format": 1,
+  "measurements": [
+    {
+      "unit": "UREI 1176LN (Rev D)",
+      "id": "attack-slowest",
+      "kind": "published",
+      "quantity": "attack_ms",
+      "conditions": {
+        "knob": 1,
+        "rate": 96000
+      },
+      "units": "ms",
+      "source": "Universal Audio, 1176LN user guide (part 1176-M01)",
+      "url": "https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf",
+      "statement": "Attack time: 20 microseconds to 800 microseconds",
+      "value": 0.8,
+      "tolerance": 0.08
+    },
+    {
+      "unit": "UREI 1176LN (Rev D)",
+      "id": "attack-fastest",
+      "kind": "published",
+      "quantity": "attack_ms",
+      "conditions": {
+        "knob": 7,
+        "rate": 96000
+      },
+      "units": "ms",
+      "source": "Universal Audio, 1176LN user guide (part 1176-M01)",
+      "url": "https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf",
+      "statement": "Attack time: 20 microseconds to 800 microseconds",
+      "value": 0.02,
+      "tolerance": 0.01,
+      "note": "At 96 kHz one sample is 10 microseconds, so the fastest setting is resolved to within a sample."
+    },
+    {
+      "unit": "UREI 1176LN (Rev D)",
+      "id": "release-slowest",
+      "kind": "published",
+      "quantity": "release_ms",
+      "conditions": {
+        "knob": 1,
+        "rate": 48000
+      },
+      "units": "ms",
+      "source": "Universal Audio, 1176LN user guide (part 1176-M01)",
+      "url": "https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf",
+      "statement": "Release time: 50 milliseconds to 1.1 seconds",
+      "value": 1100,
+      "tolerance": 55
+    },
+    {
+      "unit": "UREI 1176LN (Rev D)",
+      "id": "release-fastest",
+      "kind": "published",
+      "quantity": "release_ms",
+      "conditions": {
+        "knob": 7,
+        "rate": 48000
+      },
+      "units": "ms",
+      "source": "Universal Audio, 1176LN user guide (part 1176-M01)",
+      "url": "https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf",
+      "statement": "Release time: 50 milliseconds to 1.1 seconds",
+      "value": 50,
+      "tolerance": 5
+    },
+    {
+      "unit": "UREI 1176LN (Rev D)",
+      "id": "ratio-4",
+      "kind": "published",
+      "quantity": "settled_ratio",
+      "conditions": {
+        "ratioIndex": 0
+      },
+      "units": ":1",
+      "source": "Universal Audio, 1176LN user guide (part 1176-M01)",
+      "url": "https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf",
+      "statement": "Ratio: 4:1, 8:1, 12:1, 20:1",
+      "value": 4,
+      "tolerance": 0.4
+    },
+    {
+      "unit": "UREI 1176LN (Rev D)",
+      "id": "ratio-8",
+      "kind": "published",
+      "quantity": "settled_ratio",
+      "conditions": {
+        "ratioIndex": 1
+      },
+      "units": ":1",
+      "source": "Universal Audio, 1176LN user guide (part 1176-M01)",
+      "url": "https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf",
+      "statement": "Ratio: 4:1, 8:1, 12:1, 20:1",
+      "value": 8,
+      "tolerance": 0.8,
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/398",
+        "min": 6.9,
+        "max": 7.5,
+        "note": "Measured 7.2, 9.5 and 13.3 to 1: the soft knee sits on the output inside the feedback loop, so the slope is not reached 20 to 30 dB over."
+      }
+    },
+    {
+      "unit": "UREI 1176LN (Rev D)",
+      "id": "ratio-12",
+      "kind": "published",
+      "quantity": "settled_ratio",
+      "conditions": {
+        "ratioIndex": 2
+      },
+      "units": ":1",
+      "source": "Universal Audio, 1176LN user guide (part 1176-M01)",
+      "url": "https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf",
+      "statement": "Ratio: 4:1, 8:1, 12:1, 20:1",
+      "value": 12,
+      "tolerance": 1.2000000000000002,
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/398",
+        "min": 9.1,
+        "max": 9.9,
+        "note": "Measured 7.2, 9.5 and 13.3 to 1: the soft knee sits on the output inside the feedback loop, so the slope is not reached 20 to 30 dB over."
+      }
+    },
+    {
+      "unit": "UREI 1176LN (Rev D)",
+      "id": "ratio-20",
+      "kind": "published",
+      "quantity": "settled_ratio",
+      "conditions": {
+        "ratioIndex": 3
+      },
+      "units": ":1",
+      "source": "Universal Audio, 1176LN user guide (part 1176-M01)",
+      "url": "https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf",
+      "statement": "Ratio: 4:1, 8:1, 12:1, 20:1",
+      "value": 20,
+      "tolerance": 2,
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/398",
+        "min": 12.8,
+        "max": 13.8,
+        "note": "Measured 7.2, 9.5 and 13.3 to 1: the soft knee sits on the output inside the feedback loop, so the slope is not reached 20 to 30 dB over."
+      }
+    }
+  ]
+}

@@ -35,13 +35,13 @@ namespace Peq
             { "Kick Drum Weight",             2, 4.0f, 3.0f,   3, 0.0f, 5.0f,   1, 0.0f,
               "Adds thump to a kick drum at 60 Hz without making it boomy. Listen for more punch in the low notes. "
               "If the kick sounds hollow, lower Low Cut. It also makes the sound louder, so compare at the same level." },
-            { "Lead Vocal Air",               3, 0.0f, 1.5f,   5, 3.5f, 3.0f,   1, 0.0f,
+            { "Lead Vocal Air",               3, 0.0f, 1.5f,   5, 3.5f, 7.0f,   1, 0.0f,
               "A broad, gentle lift of the top of a lead vocal, with a little less low rumble. Listen for the voice sounding more open. "
               "If breaths or hissing sounds become sharp, lower High Boost. It also makes the sound louder, so compare at the same level." },
-            { "Acoustic Guitar Brightness",   3, 0.0f, 2.5f,   3, 3.0f, 4.0f,   1, 0.0f,
+            { "Acoustic Guitar Brightness",   3, 0.0f, 2.5f,   3, 3.0f, 6.0f,   1, 0.0f,
               "Brightens strummed or picked acoustic guitar and reduces boom from the body. Listen for clearer strings and a less boomy low end. "
               "If it sounds thin, lower Low Cut. It also makes the sound louder, so compare at the same level." },
-            { "Mix Bus Polish",               1, 2.0f, 0.0f,   6, 2.5f, 2.0f,   1, 0.0f,
+            { "Mix Bus Polish",               1, 2.0f, 0.0f,   6, 2.5f, 8.0f,   1, 0.0f,
               "A very gentle widening of a full mix: a little more depth and a little more sparkle. Make small changes and listen to the whole mix. "
               "If you cannot hear a difference at the same level, nothing needs to change." },
             { "Soften Harsh Highs",           3, 0.0f, 0.0f,   3, 0.0f, 5.0f,   1, 3.0f,
@@ -60,11 +60,11 @@ namespace Peq
             { "Clear Low Rumble",             2, 0.0f, 0.0f,   3, 0.0f, 5.0f,   1, 0.0f,
               "Removes the very low rumble that is not part of the sound, using a high-pass filter at 80 Hz. Listen for a tidier low end. "
               "If a bass or kick loses weight, choose a lower frequency or Off.",
-              2,  2, 0.0f,  4, 0.0f,  2, 0.0f,  3, 0 },
+              2,  2, 0.0f,  4, 0.0f,  2, 0.0f,  2, 0 },
             { "Soften Top Hiss",    2, 0.0f, 0.0f,   3, 0.0f, 5.0f,   1, 0.0f,
               "Rolls off the very top with a low-pass filter at 10 kHz, which tames hiss and a brittle top end. Listen for a smoother, darker sound. "
               "If it sounds dull, choose a higher frequency or Off.",
-              2,  2, 0.0f,  4, 0.0f,  2, 0.0f,  0, 4 },
+              2,  2, 0.0f,  4, 0.0f,  2, 0.0f,  0, 8 },
 
             // PEQ-05: nine use-case starting points across the three modes. Songsmith starting points from general practice,
             // tuned against the engine's own response (see docs/presets.md); not listened to level-matched yet.
@@ -74,7 +74,7 @@ namespace Peq
             { "Deep, Tight Bass",             1, 9.0f, 3.5f,   3, 0.0f, 5.0f,   1, 0.0f,
               "Adds deep weight to a bass at 30 Hz and tightens the notes so they stop ringing. Listen for low notes that are solid and clean. "
               "If you want more punch and less depth, choose 60 Hz instead. It also makes the sound louder, so compare at the same level." },
-            { "Mix Bus Air",                  1, 0.0f, 0.0f,   6, 2.0f, 1.5f,   1, 0.0f,
+            { "Mix Bus Air",                  1, 0.0f, 0.0f,   6, 2.0f, 8.5f,   1, 0.0f,
               "A small, broad lift of the very top of a whole mix at 16 kHz. Listen for a little more openness and shine. "
               "If nothing seems to change at the same level, nothing needs to change." },
             { "Bass Definition",              2, 0.0f, 0.0f,   3, 0.0f, 5.0f,   1, 0.0f,
@@ -92,15 +92,15 @@ namespace Peq
             { "Rumble Cleanup",               2, 0.0f, 0.0f,   3, 0.0f, 5.0f,   1, 0.0f,
               "Removes the very low rumble from stands, footsteps and handling noise with a high-pass filter at 50 Hz. Listen for a tidier low end with the notes untouched. "
               "If a bass or kick loses weight, choose a lower frequency or Off. For a stronger clean-up, choose 80 Hz.",
-              2,  2, 0.0f,  4, 0.0f,  2, 0.0f,  2, 0 },
+              2,  2, 0.0f,  4, 0.0f,  2, 0.0f,  1, 0 },
             { "Tighter Rhythm Guitar",        2, 0.0f, 0.0f,   3, 0.0f, 5.0f,   1, 0.0f,
               "Keeps a rhythm guitar out of the way of the bass and the cymbals: a high-pass filter at 150 Hz and a low-pass filter at 5 kHz. Listen for a narrower, tighter guitar that sits in the middle. "
               "If it sounds thin or dull on its own, lower the filters. That is normal, because it is meant to sit inside the mix.",
-              2,  2, 0.0f,  4, 0.0f,  2, 0.0f,  5, 2 },
+              2,  2, 0.0f,  4, 0.0f,  2, 0.0f,  4, 5 },
             { "Telephone Voice or Guitar",    2, 0.0f, 0.0f,   3, 0.0f, 5.0f,   1, 0.0f,
               "A deliberately thin, small sound, like an old telephone or a cheap radio: a high-pass filter at 500 Hz and a low-pass filter at 3 kHz. Listen for the body and the shine disappearing. "
               "If it is too extreme, choose lower and higher frequencies. Use it as an effect, not on a whole mix.",
-              2,  2, 0.0f,  4, 0.0f,  2, 0.0f,  7, 1 },
+              2,  2, 0.0f,  4, 0.0f,  2, 0.0f,  6, 3 },
         };
         return presets;
     }
@@ -231,6 +231,7 @@ namespace Peq
         // Missing values load as defaults, like an old session; out-of-range values are clamped. A file written before
         // the filter steps grew (no "version" 2) stores the old filter positions, so those are moved to the same frequency.
         const bool oldFilterSteps = xml->getIntAttribute ("version", 1) < 2;
+        const bool before397 = xml->getIntAttribute ("version", 1) < 3;   // switch positions and Bandwidth before audio-plugins#397
         for (int i = 0; i < numPresetParameters; ++i)
         {
             const char* id = presetParameterIds[i];
@@ -242,6 +243,8 @@ namespace Peq
                 if (juce::String (id) == highPassFrequencyId) v = migratedHighPassIndex ((int) std::lround (v));
                 if (juce::String (id) == lowPassFrequencyId)  v = migratedLowPassIndex ((int) std::lround (v));
             }
+            if (std::isfinite (v) && before397 && xml->hasAttribute (id))
+                v = migratedBefore397 (id, (float) v);
             setParam (id, std::isfinite (v) ? (float) v : def);
         }
         currentName = file.getFileNameWithoutExtension();
@@ -285,7 +288,7 @@ namespace Peq
         }
 
         juce::XmlElement xml (rootTag);
-        xml.setAttribute ("version", 2);   // 2: the filter positions follow the PEQ-05 steps
+        xml.setAttribute ("version", 3);   // 2: the filter positions follow the PEQ-05 steps; 3: the audio-plugins#397 steps and Bandwidth
         for (int i = 0; i < numPresetParameters; ++i)
             xml.setAttribute (presetParameterIds[i], (double) apvts.getRawParameterValue (presetParameterIds[i])->load());
 

@@ -59,9 +59,22 @@ The needle meter in the middle of the metering zone is the **Gain Reduction** me
 
 Tests: the audio-plugins#393 checks in `BusCompressorTests` (Dither and Oversampling processing, older sessions, latency, aligned Bypass, a click-free switch; Set Levels accuracy within 0.6 dB on a moving programme, the saved target and the full Apply and Undo flow; and the row, the Set Levels controls and the finish at every size). Not yet verified in a DAW.
 
+## A feedback compressor, as the original (audio-plugins#397)
+
+| Before (0.5.92) | After |
+|---|---|
+| ![before](docs/images/bus-397/before.png) | ![after](docs/images/bus-397/after.png) |
+
+*Real screenshots rendered by the test executable (`BusCompressorTests --screenshot <file>`). The only visible change is +15 on the Threshold knob.*
+
+- The compressor now listens to its own output, as the SSL G series bus compressor does, so above the threshold it pulls the gain down faster than the Attack setting alone, more so at higher ratios (at 4:1, 3 ms reaches 63 % in about 0.75 ms).
+- The knee is wider at lower ratios, so 2:1 starts compressing a little earlier, as published for the original.
+- **Threshold** goes from -15 to +15 (it stopped at +10).
+- Settings are unchanged, but projects sound a little different. [docs/engine.md](docs/engine.md) has the details, and a test compares the engine with every published figure.
+
 ## Where the numbers come from
 
-The steps of Ratio, Attack and Release follow the published values for the hardware. Everything else (the Threshold dial's scale, the knee, the detector, how Auto release works, the Make-up Gain range) is a Songsmith design choice. [docs/engine.md](docs/engine.md) lists which is which, with the test for each, and says which published figures could not be confirmed. [docs/presets.md](docs/presets.md) records where the starting points come from.
+The steps of Ratio, Attack and Release, the Threshold's -15 to +15, the Make-up Gain's 0 to 15 dB and the feedback design follow the published hardware (audio-plugins#397), and a test compares the engine with each (`Tests/ReferenceTests.cpp`). The Threshold dial's scale, the knee widths, the detector and how Auto release works are Songsmith design choices. [docs/engine.md](docs/engine.md) lists which is which, with the test for each, and says which published figures could not be confirmed. [docs/presets.md](docs/presets.md) records where the starting points come from.
 
 It does not model the console's circuits or a sidechain filter, so it compresses without adding that colour.
 

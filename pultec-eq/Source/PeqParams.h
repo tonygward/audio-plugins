@@ -16,7 +16,7 @@ namespace Peq
     inline constexpr const char* lowCutId             = "low_cut";              // 0 to 17.5 dB
     inline constexpr const char* highBoostFrequencyId = "high_boost_frequency"; // choice: 3, 4, 5, 8, 10, 12, 16 kHz
     inline constexpr const char* highBoostId          = "high_boost";           // 0 to 18 dB
-    inline constexpr const char* highBandwidthId      = "high_bandwidth";       // 0 (broad) to 10 (narrow)
+    inline constexpr const char* highBandwidthId      = "high_bandwidth";       // 0 (sharp) to 10 (broad), as on the EQP-1A (audio-plugins#397)
     inline constexpr const char* highCutFrequencyId   = "high_cut_frequency";   // choice: 5, 10, 20 kHz
     inline constexpr const char* highCutId            = "high_cut";             // 0 to 16 dB
     inline constexpr const char* bypassId             = "bypass";               // the host's native bypass
@@ -32,12 +32,12 @@ namespace Peq
     inline constexpr const char* modeId               = "eq_mode";              // choice: Tone Shaper, Mid Shaper, Frequency Filter
     inline constexpr const char* midLowFrequencyId    = "mid_low_frequency";    // choice: 200, 300, 500, 700 Hz, 1 kHz
     inline constexpr const char* midLowBoostId        = "mid_low_boost";        // 0 to 10 dB
-    inline constexpr const char* midDipFrequencyId    = "mid_dip_frequency";    // choice: ten steps, 200 Hz to 7 kHz
+    inline constexpr const char* midDipFrequencyId    = "mid_dip_frequency";    // choice: eleven steps, 200 Hz to 7 kHz
     inline constexpr const char* midDipId             = "mid_dip";              // 0 to 10 dB
-    inline constexpr const char* midHighFrequencyId   = "mid_high_frequency";   // choice: 1.5, 2, 3, 4.5, 6 kHz
-    inline constexpr const char* midHighBoostId       = "mid_high_boost";       // 0 to 10 dB
-    inline constexpr const char* highPassFrequencyId  = "high_pass_frequency";  // choice: Off, 30, 50, 80, 120, 150, 200, 500 Hz
-    inline constexpr const char* lowPassFrequencyId   = "low_pass_frequency";   // choice: Off, 3, 5, 7, 10, 15 kHz
+    inline constexpr const char* midHighFrequencyId   = "mid_high_frequency";   // choice: 1.5, 2, 3, 4, 5 kHz
+    inline constexpr const char* midHighBoostId       = "mid_high_boost";       // 0 to 8 dB
+    inline constexpr const char* highPassFrequencyId  = "high_pass_frequency";  // choice: Off, 50, 80, 100, 150, 250, 500, 750 Hz, 1, 1.5, 2 kHz
+    inline constexpr const char* lowPassFrequencyId   = "low_pass_frequency";   // choice: Off, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15 kHz
 
     // The mode names, as shown (Songsmith names; the classic units they are inspired by are only in the help text).
     // PEQ-05 put new steps in the middle of the filter switches (150 Hz and 500 Hz high-pass, 3 kHz low-pass). A session or
@@ -45,6 +45,55 @@ namespace Peq
     // Old high-pass: Off, 30, 50, 80, 120, 200.  Old low-pass: Off, 5, 7, 10, 15 kHz.
     inline int migratedHighPassIndex (int oldIndex) noexcept { return oldIndex >= 5 ? oldIndex + 1 : oldIndex; }
     inline int migratedLowPassIndex (int oldIndex) noexcept  { return oldIndex >= 1 ? oldIndex + 1 : oldIndex; }
+
+    // audio-plugins#397 moved the Mid Shaper and Frequency Filter switches to the MEQ-5's and HLF-3C's published positions,
+    // capped the High-Mid Boost at the MEQ-5's 8 dB and turned Bandwidth round to the EQP-1A's direction (0 sharp, 10 broad).
+    // A session saved before (state version 5 or lower) or a preset file before version 3 is moved to the nearest new step
+    // (nearest on a log scale, so 4.5 kHz goes to 5 kHz and 120 Hz to 100 Hz) and keeps the same width of high boost.
+    namespace Before397
+    {
+        inline constexpr float midDip[]   { 200.0f, 300.0f, 500.0f, 700.0f, 1000.0f, 1500.0f, 2000.0f, 3000.0f, 4500.0f, 7000.0f };
+        inline constexpr float midHigh[]  { 1500.0f, 2000.0f, 3000.0f, 4500.0f, 6000.0f };
+        inline constexpr float highPass[] { 0.0f, 30.0f, 50.0f, 80.0f, 120.0f, 150.0f, 200.0f, 500.0f };   // after PEQ-05
+        inline constexpr float lowPass[]  { 0.0f, 3000.0f, 5000.0f, 7000.0f, 10000.0f, 15000.0f };        // after PEQ-05
+    }
+
+    // The index of the step nearest to hz (on a log scale). 0 Hz means Off and only matches Off.
+    template <typename Array>
+    int nearestStep (const Array& steps, float hz) noexcept
+    {
+        int best = 0;
+        double bestDistance = 1.0e9;
+        for (int i = 0; i < (int) std::size (steps); ++i)
+        {
+            const float s = steps[(size_t) i];
+            if ((s <= 0.0f) != (hz <= 0.0f))
+                continue;
+            const double d = hz <= 0.0f ? 0.0 : std::abs (std::log ((double) s / (double) hz));
+            if (d < bestDistance - 1.0e-9) { bestDistance = d; best = i; }
+        }
+        return best;
+    }
+
+    template <typename Old, typename New>
+    float movedStep (const Old& oldSteps, const New& newSteps, float oldIndex) noexcept
+    {
+        const int i = juce::jlimit (0, (int) std::size (oldSteps) - 1, (int) std::lround (oldIndex));
+        return (float) nearestStep (newSteps, oldSteps[(size_t) i]);
+    }
+
+    // One value saved before audio-plugins#397, in the new meaning. Other parameters are returned unchanged.
+    inline float migratedBefore397 (const juce::String& id, float value)
+    {
+        using namespace SongsmithPassive;
+        if (id == highBandwidthId)    return 10.0f - juce::jlimit (0.0f, 10.0f, value);   // 0 to 10 turned round: the same width of boost
+        if (id == midDipFrequencyId)  return movedStep (Before397::midDip, midDipFrequencies, value);
+        if (id == midHighFrequencyId) return movedStep (Before397::midHigh, midHighFrequencies, value);
+        if (id == highPassFrequencyId) return movedStep (Before397::highPass, highPassFrequencies, value);
+        if (id == lowPassFrequencyId)  return movedStep (Before397::lowPass, lowPassFrequencies, value);
+        if (id == midHighBoostId)     return juce::jmin (value, maxMidHighBoostDb);
+        return value;
+    }
 
     inline const juce::StringArray& modeNames()
     {

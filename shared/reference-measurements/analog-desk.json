@@ -1,0 +1,610 @@
+{
+  "title": "SSL 4000 E series channel strip (as published in the Waves SSL E-Channel manual)",
+  "format": 1,
+  "measurements": [
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "high-pass-slope",
+      "kind": "published",
+      "quantity": "filter_slope_db_per_octave",
+      "conditions": {
+        "filter": "highPass",
+        "hz": 100
+      },
+      "units": "dB per octave",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "the High Pass (18 dB/octave) filter",
+      "value": 18,
+      "tolerance": 1.5
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "high-pass-corner",
+      "kind": "published",
+      "quantity": "filter_corner_db",
+      "conditions": {
+        "filter": "highPass",
+        "hz": 100
+      },
+      "units": "dB",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "HPF ... (-3 dB point)",
+      "value": -3,
+      "tolerance": 0.5
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "low-pass-slope",
+      "kind": "published",
+      "quantity": "filter_slope_db_per_octave",
+      "conditions": {
+        "filter": "lowPass",
+        "hz": 3000
+      },
+      "units": "dB per octave",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "the Low Pass (12 dB/octave) filter",
+      "value": 12,
+      "tolerance": 1
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "low-pass-corner",
+      "kind": "published",
+      "quantity": "filter_corner_db",
+      "conditions": {
+        "filter": "lowPass",
+        "hz": 3000
+      },
+      "units": "dB",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "LPF ... (-3 dB point)",
+      "value": -3,
+      "tolerance": 0.5
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "high-pass-lowest",
+      "kind": "published",
+      "quantity": "filter_range_hz",
+      "conditions": {
+        "filter": "highPass",
+        "end": "min"
+      },
+      "units": "Hz",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "HPF 16 Hz to 350 Hz",
+      "value": 16,
+      "tolerance": 0.5
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "high-pass-highest",
+      "kind": "published",
+      "quantity": "filter_range_hz",
+      "conditions": {
+        "filter": "highPass",
+        "end": "max"
+      },
+      "units": "Hz",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "HPF 16 Hz to 350 Hz",
+      "value": 350,
+      "tolerance": 1
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "low-pass-lowest",
+      "kind": "published",
+      "quantity": "filter_range_hz",
+      "conditions": {
+        "filter": "lowPass",
+        "end": "min"
+      },
+      "units": "Hz",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "LPF 3 kHz to 22 kHz",
+      "value": 3000,
+      "tolerance": 1
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "low-pass-highest",
+      "kind": "published",
+      "quantity": "filter_range_hz",
+      "conditions": {
+        "filter": "lowPass",
+        "end": "max"
+      },
+      "units": "Hz",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "LPF 3 kHz to 22 kHz",
+      "value": 22000,
+      "tolerance": 1
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "lf-lowest",
+      "kind": "published",
+      "quantity": "band_frequency_hz",
+      "conditions": {
+        "band": "lf",
+        "end": "min"
+      },
+      "units": "Hz",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Range 30 Hz - 450 Hz",
+      "value": 30,
+      "tolerance": 0.5
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "lf-highest",
+      "kind": "published",
+      "quantity": "band_frequency_hz",
+      "conditions": {
+        "band": "lf",
+        "end": "max"
+      },
+      "units": "Hz",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Range 30 Hz - 450 Hz",
+      "value": 450,
+      "tolerance": 1
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "lmf-lowest",
+      "kind": "published",
+      "quantity": "band_frequency_hz",
+      "conditions": {
+        "band": "lmf",
+        "end": "min"
+      },
+      "units": "Hz",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Range 200 Hz - 2.5 kHz",
+      "value": 200,
+      "tolerance": 0.5
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "lmf-highest",
+      "kind": "published",
+      "quantity": "band_frequency_hz",
+      "conditions": {
+        "band": "lmf",
+        "end": "max"
+      },
+      "units": "Hz",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Range 200 Hz - 2.5 kHz",
+      "value": 2500,
+      "tolerance": 1
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "hmf-lowest",
+      "kind": "published",
+      "quantity": "band_frequency_hz",
+      "conditions": {
+        "band": "hmf",
+        "end": "min"
+      },
+      "units": "Hz",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Range 600 Hz - 7 kHz",
+      "value": 600,
+      "tolerance": 0.5
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "hmf-highest",
+      "kind": "published",
+      "quantity": "band_frequency_hz",
+      "conditions": {
+        "band": "hmf",
+        "end": "max"
+      },
+      "units": "Hz",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Range 600 Hz - 7 kHz",
+      "value": 7000,
+      "tolerance": 1
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "hf-lowest",
+      "kind": "published",
+      "quantity": "band_frequency_hz",
+      "conditions": {
+        "band": "hf",
+        "end": "min"
+      },
+      "units": "Hz",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Range 1.5 kHz - 16 kHz",
+      "value": 1500,
+      "tolerance": 0.5
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "hf-highest",
+      "kind": "published",
+      "quantity": "band_frequency_hz",
+      "conditions": {
+        "band": "hf",
+        "end": "max"
+      },
+      "units": "Hz",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Range 1.5 kHz - 16 kHz",
+      "value": 16000,
+      "tolerance": 1
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "lf-shelf-gain",
+      "kind": "published",
+      "quantity": "band_full_gain_db",
+      "conditions": {
+        "band": "lf",
+        "bell": false
+      },
+      "units": "dB",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Gain range ±16.5 dB shelving, ±18 dB, bell shape",
+      "value": 16.5,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "lf-bell-gain",
+      "kind": "published",
+      "quantity": "band_full_gain_db",
+      "conditions": {
+        "band": "lf",
+        "bell": true
+      },
+      "units": "dB",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Gain range ±16.5 dB shelving, ±18 dB, bell shape",
+      "value": 18,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "hf-shelf-gain",
+      "kind": "published",
+      "quantity": "band_full_gain_db",
+      "conditions": {
+        "band": "hf",
+        "bell": false
+      },
+      "units": "dB",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Gain range is ±18 dB for bell shape, ±16.5 dB for shelving",
+      "value": 16.5,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "hf-bell-gain",
+      "kind": "published",
+      "quantity": "band_full_gain_db",
+      "conditions": {
+        "band": "hf",
+        "bell": true
+      },
+      "units": "dB",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Gain range is ±18 dB for bell shape, ±16.5 dB for shelving",
+      "value": 18,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "lmf-gain-wide",
+      "kind": "published",
+      "quantity": "band_full_gain_db",
+      "conditions": {
+        "band": "lmf",
+        "q": 0.1
+      },
+      "units": "dB",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Gain varies from ±18 dB when Q is set at 3.5 to ±15 dB when Q is set at 0.1",
+      "value": 15,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "lmf-gain-narrow",
+      "kind": "published",
+      "quantity": "band_full_gain_db",
+      "conditions": {
+        "band": "lmf",
+        "q": 3.5
+      },
+      "units": "dB",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Gain varies from ±18 dB when Q is set at 3.5 to ±15 dB when Q is set at 0.1",
+      "value": 18,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "lmf-q-lowest",
+      "kind": "published",
+      "quantity": "band_q",
+      "conditions": {
+        "band": "lmf",
+        "end": "min"
+      },
+      "units": "",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Q is continuously adjustable from 0.1 to 3.5",
+      "value": 0.1,
+      "tolerance": 0.001
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "lmf-q-highest",
+      "kind": "published",
+      "quantity": "band_q",
+      "conditions": {
+        "band": "lmf",
+        "end": "max"
+      },
+      "units": "",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Q is continuously adjustable from 0.1 to 3.5",
+      "value": 3.5,
+      "tolerance": 0.001
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "hmf-gain-wide",
+      "kind": "published",
+      "quantity": "band_full_gain_db",
+      "conditions": {
+        "band": "hmf",
+        "q": 0.1
+      },
+      "units": "dB",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Gain varies from ±18 dB when Q is set at 3.5 to ±15 dB when Q is set at 0.1",
+      "value": 15,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "hmf-gain-narrow",
+      "kind": "published",
+      "quantity": "band_full_gain_db",
+      "conditions": {
+        "band": "hmf",
+        "q": 3.5
+      },
+      "units": "dB",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Gain varies from ±18 dB when Q is set at 3.5 to ±15 dB when Q is set at 0.1",
+      "value": 18,
+      "tolerance": 0.3
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "hmf-q-lowest",
+      "kind": "published",
+      "quantity": "band_q",
+      "conditions": {
+        "band": "hmf",
+        "end": "min"
+      },
+      "units": "",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Q is continuously adjustable from 0.1 to 3.5",
+      "value": 0.1,
+      "tolerance": 0.001
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "hmf-q-highest",
+      "kind": "published",
+      "quantity": "band_q",
+      "conditions": {
+        "band": "hmf",
+        "end": "max"
+      },
+      "units": "",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Q is continuously adjustable from 0.1 to 3.5",
+      "value": 3.5,
+      "tolerance": 0.001
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "compressor-limiter",
+      "kind": "published",
+      "quantity": "settled_ratio",
+      "conditions": {
+        "ratio": "max"
+      },
+      "units": ":1",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Ratio/Slope can be set from 1 to infinity (limiter)",
+      "min": 50,
+      "max": 1000000000,
+      "note": "Infinity to 1 is checked as 50 to 1 or firmer."
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "compressor-threshold-top",
+      "kind": "published",
+      "quantity": "threshold_dbu",
+      "conditions": {
+        "section": "compressor",
+        "end": "max"
+      },
+      "units": "dBu",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "The Threshold is variably adjustable from +10 dB to -20 dB",
+      "value": 10,
+      "tolerance": 0.05,
+      "note": "At the manual's alignment, -18 dBFS = 0 dBu."
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "compressor-threshold-bottom",
+      "kind": "published",
+      "quantity": "threshold_dbu",
+      "conditions": {
+        "section": "compressor",
+        "end": "min"
+      },
+      "units": "dBu",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "The Threshold is variably adjustable from +10 dB to -20 dB",
+      "value": -20,
+      "tolerance": 0.05
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "fast-attack",
+      "kind": "published",
+      "quantity": "attack_to_63_percent_ms",
+      "conditions": {
+        "fast": true
+      },
+      "units": "ms",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Fast setting (F.ATK) attack time is 1 ms",
+      "value": 1,
+      "tolerance": 0.15
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "release-shortest",
+      "kind": "published",
+      "quantity": "release_to_63_percent_ms",
+      "conditions": {
+        "seconds": 0.1
+      },
+      "units": "ms",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Release time is adjustable from 0.1 to 4 seconds",
+      "value": 100,
+      "tolerance": 15
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "release-longest",
+      "kind": "published",
+      "quantity": "release_to_63_percent_ms",
+      "conditions": {
+        "seconds": 4
+      },
+      "units": "ms",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Release time is adjustable from 0.1 to 4 seconds",
+      "value": 4000,
+      "tolerance": 400
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "gate-range",
+      "kind": "published",
+      "quantity": "gate_depth_db",
+      "conditions": {
+        "rangeDb": 40
+      },
+      "units": "dB",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Range is variable from 0-40 dB",
+      "value": 40,
+      "tolerance": 0.2
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "gate-threshold-bottom",
+      "kind": "published",
+      "quantity": "threshold_dbu",
+      "conditions": {
+        "section": "gate",
+        "end": "min"
+      },
+      "units": "dBu",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "The expander's Threshold is variable from -30 dB to +10 dB",
+      "value": -30,
+      "tolerance": 0.05
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "gate-threshold-top",
+      "kind": "published",
+      "quantity": "threshold_dbu",
+      "conditions": {
+        "section": "gate",
+        "end": "max"
+      },
+      "units": "dBu",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "The expander's Threshold is variable from -30 dB to +10 dB",
+      "value": 10,
+      "tolerance": 0.05
+    },
+    {
+      "unit": "SSL 4000 E channel",
+      "id": "input-trim",
+      "kind": "published",
+      "quantity": "trim_db",
+      "conditions": {
+        "end": "max"
+      },
+      "units": "dB",
+      "source": "Waves, SSL E-Channel and G-Channel user manual",
+      "url": "https://archive.org/stream/SSL_Channel_owners_manual/SSL_Channel_owners_manual_djvu.txt",
+      "statement": "Input Trim enables you to trim the input to the channel by ± 18db",
+      "value": 18,
+      "tolerance": 0.05
+    }
+  ]
+}

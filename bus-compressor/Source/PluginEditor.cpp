@@ -126,7 +126,7 @@ void BusKnob::paint (juce::Graphics& g)
 SongsmithBusCompressorEditor::SongsmithBusCompressorEditor (SongsmithBusCompressorProcessor& p)
     : juce::AudioProcessorEditor (&p), proc (p),
       thresholdKnob (p.apvts, thresholdId, "Threshold",
-                     { { -15.0f, "-15" }, { -10.0f, "-10" }, { -5.0f, "-5" }, { 0.0f, "0" }, { 5.0f, "+5" }, { 10.0f, "+10" } }, [] (float v) { return dialText (v); }, 0.62f),
+                     { { -15.0f, "-15" }, { -10.0f, "-10" }, { -5.0f, "-5" }, { 0.0f, "0" }, { 5.0f, "+5" }, { 10.0f, "+10" }, { 15.0f, "+15" } }, [] (float v) { return dialText (v); }, 0.62f),
       ratioKnob (p.apvts, ratioId, "Ratio", stepMarks (ratioNames()), stepText (ratioNames())),
       attackKnob (p.apvts, attackId, "Attack", stepMarks (attackNames()), stepText (attackNames())),
       releaseKnob (p.apvts, releaseId, "Release", stepMarks (releaseNames()), stepText (releaseNames())),

@@ -83,13 +83,13 @@ public:
 
         beginTest ("Frequency Filter: the high-pass removes the low end and the low-pass removes the top, and neither touches the middle");
         {
-            Params hp; hp.mode = Mode::frequencyFilter; hp.highPassIndex = 3;   // 80 Hz
+            Params hp; hp.mode = Mode::frequencyFilter; hp.highPassIndex = 2;   // 80 Hz (audio-plugins#397 steps)
             expectWithinAbsoluteError (measureSineDb (hp, fs, 80.0), -3.0f, 0.3f, "a high-pass is 3 dB down at its frequency");
             expectLessThan (measureSineDb (hp, fs, 20.0), -20.0f, "and far down two octaves below");
             expectLessThan (std::abs (measureSineDb (hp, fs, 1000.0)), 0.1f, "and flat in the middle");
             expectLessThan (std::abs (measureSineDb (hp, fs, 8000.0)), 0.1f, "and flat at the top");
 
-            Params lp; lp.mode = Mode::frequencyFilter; lp.lowPassIndex = 4;   // 10 kHz
+            Params lp; lp.mode = Mode::frequencyFilter; lp.lowPassIndex = 8;   // 10 kHz (audio-plugins#397 steps)
             expectWithinAbsoluteError (measureSineDb (lp, fs, 10000.0), -3.0f, 0.5f, "a low-pass is 3 dB down at its frequency");
             expectLessThan (measureSineDb (lp, fs, 20000.0), -9.0f, "and well down an octave above");
             expectLessThan (std::abs (measureSineDb (lp, fs, 1000.0)), 0.1f, "and flat in the middle");
@@ -108,7 +108,7 @@ public:
                 expectWithinAbsoluteError (e.responseDb (lowPassFrequencies[i]), -3.0f, 0.5f, "low-pass position " + juce::String ((int) i));
             }
 
-            Params both; both.mode = Mode::frequencyFilter; both.highPassIndex = 3; both.lowPassIndex = 2;
+            Params both; both.mode = Mode::frequencyFilter; both.highPassIndex = 2; both.lowPassIndex = 5;   // 80 Hz and 5 kHz
             Engine e; e.prepare (fs); e.setParams (both);
             expectLessThan (e.responseDb (30.0), -6.0f, "both together: the low end is cut");
             expectLessThan (e.responseDb (16000.0), -6.0f, "and the top is cut");
@@ -117,7 +117,7 @@ public:
 
         beginTest ("Each mode's settings do nothing while another mode is selected");
         {
-            Params p; p.lowBoostDb = 8.0f; p.midLowBoostDb = 8.0f; p.midDipDb = 8.0f; p.highPassIndex = 3; p.lowPassIndex = 2;
+            Params p; p.lowBoostDb = 8.0f; p.midLowBoostDb = 8.0f; p.midDipDb = 8.0f; p.highPassIndex = 2; p.lowPassIndex = 5;
             p.mode = Mode::toneShaper;
             Engine tone; tone.prepare (fs); tone.setParams (p);
             Params onlyTone; onlyTone.lowBoostDb = 8.0f;
@@ -139,7 +139,7 @@ public:
             auto biggestStep = [&] (bool change)
             {
                 Engine e; e.prepare (fs);
-                Params p; p.lowBoostDb = 12.0f; p.lowFrequencyIndex = 2; p.midLowBoostDb = 9.0f; p.midDipDb = 9.0f; p.highPassIndex = 3; p.lowPassIndex = 2;
+                Params p; p.lowBoostDb = 12.0f; p.lowFrequencyIndex = 2; p.midLowBoostDb = 9.0f; p.midDipDb = 9.0f; p.highPassIndex = 2; p.lowPassIndex = 5;
                 p.mode = from;
                 e.setParams (p);
                 const int n = (int) (fs * 0.6), at = (int) (fs * 0.3);
@@ -180,7 +180,7 @@ public:
         beginTest ("Every mode gives the same result whatever the block size, at every supported sample rate, and tolerates bad values");
         for (auto mode : { Mode::midShaper, Mode::frequencyFilter })
         {
-            Params p; p.mode = mode; p.midLowBoostDb = 6.0f; p.midDipDb = 5.0f; p.midHighBoostDb = 7.0f; p.highPassIndex = 4; p.lowPassIndex = 3;
+            Params p; p.mode = mode; p.midLowBoostDb = 6.0f; p.midDipDb = 5.0f; p.midHighBoostDb = 7.0f; p.highPassIndex = 4; p.lowPassIndex = 7;
             auto render = [&] (int block, double rate)
             {
                 Engine e; e.prepare (rate); e.setParams (p);
