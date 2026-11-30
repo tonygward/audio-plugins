@@ -94,7 +94,7 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithPassiveEQProcessor:
     gain2 (Peq::midDipId, "Mid Dip", maxMidDipDb);
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { Peq::midHighFrequencyId, 2 }, "High-Mid Boost Frequency", Peq::frequencyNames (midHighFrequencies), Peq::defaultMidHighFrequency));
-    gain2 (Peq::midHighBoostId, "High-Mid Boost", maxMidBoostDb);
+    gain2 (Peq::midHighBoostId, "High-Mid Boost", maxMidHighBoostDb);
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { Peq::highPassFrequencyId, 2 }, "High-Pass Frequency", Peq::frequencyNamesWithOff (highPassFrequencies), 0));
     layout.add (std::make_unique<juce::AudioParameterChoice> (
@@ -412,6 +412,9 @@ void SongsmithPassiveEQProcessor::restoreFromValueTree (const juce::ValueTree& s
                 value = (float) Peq::migratedHighPassIndex ((int) std::lround (value));
             if (child.isValid() && savedVersion < 3 && rp->paramID == Peq::lowPassFrequencyId)
                 value = (float) Peq::migratedLowPassIndex ((int) std::lround (value));
+            // Version 5 and older saved the switch positions and Bandwidth direction before audio-plugins#397.
+            if (savedVersion < 6)
+                value = rp->getNormalisableRange().snapToLegalValue (Peq::migratedBefore397 (rp->paramID, value));
         }
         fresh.appendChild (juce::ValueTree ("PARAM", { { "id", rp->paramID }, { "value", value } }), nullptr);
     }

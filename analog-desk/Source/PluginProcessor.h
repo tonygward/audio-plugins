@@ -15,7 +15,7 @@ class SongsmithAnalogDeskProcessor : public juce::AudioProcessor
 public:
     // Saved-state format. 1 = every setting listed in DeskParams.h, Bypass, and the editor's width and preset name.
     // Bump it when the meaning of saved data changes, and migrate in restoreFromValueTree().
-    static constexpr int stateVersion = 2;   // 2 = adds Auto Gain (older sessions load with it off)
+    static constexpr int stateVersion = 3;   // 2 = adds Auto Gain (older sessions load with it off); 3 = audio-plugins#397: SSL E ranges, Fast Attack
 
     SongsmithAnalogDeskProcessor();
 
@@ -91,7 +91,7 @@ private:
                            *lfFreq, *lfGain, *lmfFreq, *lmfGain, *lmfQ, *hmfFreq, *hmfGain, *hmfQ, *hfFreq, *hfGain,
                            *compThreshold, *compRatio, *compAttack, *compRelease, *compMakeup,
                            *gateThreshold, *gateRange, *gateAttack, *gateHold, *gateRelease,
-                           *autoGain,
+                           *autoGain, *compFastAttack, *gateFastAttack,
                            *eqOn, *lfBell, *hfBell, *dynamicsOn, *afterEq, *compKnee, *gateOn, *gateExpander;
     } raw {};
 

@@ -17,23 +17,44 @@
 namespace SongsmithDesk
 {
     // --- Ranges ---------------------------------------------------------------------------------------------------------
-    inline constexpr float minTrimDb = -20.0f, maxTrimDb = 20.0f;
+    // audio-plugins#397: the ranges of the SSL 4000 E channel strip as published in the Waves SSL E-Channel manual
+    // (see analog-desk/docs/engine.md for every quote). Levels in dBFS use its alignment, -18 dBFS = 0 dBu.
+    inline constexpr float minTrimDb = -18.0f, maxTrimDb = 18.0f;
     inline constexpr float minHighPassHz = 16.0f, maxHighPassHz = 350.0f;      // 0 = off
     inline constexpr float minLowPassHz = 3000.0f, maxLowPassHz = 22000.0f;    // 0 = off
-    inline constexpr float eqRangeDb = 15.0f;                                  // every band cuts or boosts up to this
+    inline constexpr float eqRangeDb = 18.0f;                                  // the knobs' range; each band's own limit is below
+    inline constexpr float shelfRangeDb = 16.5f, bellRangeDb = 18.0f;          // LF and HF: "±16.5 dB shelving, ±18 dB bell"
+    inline constexpr float midRangeWideDb = 15.0f, midRangeNarrowDb = 18.0f;   // LMF and HMF: "±15 dB when Q is 0.1" to "±18 dB when Q is 3.5"
     inline constexpr float minLfHz = 30.0f, maxLfHz = 450.0f;
     inline constexpr float minLmfHz = 200.0f, maxLmfHz = 2500.0f;
     inline constexpr float minHmfHz = 600.0f, maxHmfHz = 7000.0f;
     inline constexpr float minHfHz = 1500.0f, maxHfHz = 16000.0f;
-    inline constexpr float minQ = 0.5f, maxQ = 2.5f;
-    inline constexpr float minThresholdDb = -40.0f, maxThresholdDb = 0.0f;
-    inline constexpr float minRatio = 1.0f, maxRatio = 20.0f;
-    inline constexpr float minAttackMs = 0.1f, maxAttackMs = 30.0f;
-    inline constexpr float minReleaseSeconds = 0.1f, maxReleaseSeconds = 4.0f;
+    inline constexpr float minQ = 0.1f, maxQ = 3.5f;                          // "Q is continuously adjustable from 0.1 to 3.5"
+    inline constexpr float minThresholdDb = -38.0f, maxThresholdDb = -8.0f;    // "+10 dB to -20 dB" (dBu)
+    inline constexpr float minRatio = 1.0f, maxRatio = 100.0f;                 // "from 1 to infinity (limiter)": the top of the knob is the limiter
+    inline constexpr float fastAttackMs = 1.0f;                                // "Fast setting (F.ATK) attack time is 1 ms"
+    inline constexpr float autoAttackFastestMs = 3.0f, autoAttackSlowestMs = 30.0f;   // the automatic attack's span (Songsmith, see below)
+    inline constexpr float minReleaseSeconds = 0.1f, maxReleaseSeconds = 4.0f; // "adjustable from 0.1 to 4 seconds"
     inline constexpr float maxMakeupDb = 20.0f;
-    inline constexpr float minGateThresholdDb = -70.0f, maxGateThresholdDb = -10.0f;
-    inline constexpr float minGateRangeDb = 0.0f, maxGateRangeDb = 40.0f;
-    inline constexpr float minGateHoldSeconds = 0.0f, maxGateHoldSeconds = 2.0f;
+    inline constexpr float minGateThresholdDb = -48.0f, maxGateThresholdDb = -8.0f;   // "-30 dB to +10 dB" (dBu)
+    inline constexpr float minGateRangeDb = 0.0f, maxGateRangeDb = 40.0f;      // "Range is variable from 0-40 dB"
+
+    // How far a band can lift or cut, as on the console: the shelves less than the bells, the mid bands more when narrower.
+    inline float lowHighLimitDb (bool bell) noexcept { return bell ? bellRangeDb : shelfRangeDb; }
+    inline float midLimitDb (float q) noexcept
+    {
+        const float t = (juce::jlimit (minQ, maxQ, q) - minQ) / (maxQ - minQ);
+        return midRangeWideDb + (midRangeNarrowDb - midRangeWideDb) * t;
+    }
+
+    // The automatic attack (the console's "auto-sensing and program dependent" attack, with F.ATK off). The manual gives no
+    // figures, so the span and the law are Songsmith choices: a sudden jump in the reduction asked for is caught in 3 ms, a
+    // slow rise is followed in 30 ms, and in between the time shortens as the jump grows (10 ms for a 6 dB jump).
+    inline float autoAttackMs (float jumpDb) noexcept
+    {
+        const float ms = autoAttackSlowestMs / (1.0f + juce::jmax (0.0f, jumpDb) / 3.0f);
+        return juce::jlimit (autoAttackFastestMs, autoAttackSlowestMs, ms);
+    }
 
     struct Params
     {
@@ -54,28 +75,30 @@ namespace SongsmithDesk
         // Dynamics
         bool dynamicsOn = true;
         bool dynamicsAfterEq = false;          // the strip's "channel output" switch: the dynamics after the equaliser instead of before it
-        float compThresholdDb = 0.0f;          // dBFS
-        float compRatio = 1.0f;                // 1 = off
-        float compAttackMs = 3.0f, compReleaseSeconds = 0.3f;
+        float compThresholdDb = -8.0f;         // dBFS
+        float compRatio = 1.0f;                // 1 = off, maxRatio = the limiter
+        bool compFastAttack = false;           // false = the automatic attack, true = 1 ms
+        float compReleaseSeconds = 0.3f;
         bool compSoftKnee = true;
         float compMakeupDb = 0.0f;
         bool gateOn = false;
-        float gateThresholdDb = -50.0f, gateRangeDb = 20.0f;
+        float gateThresholdDb = -48.0f, gateRangeDb = 20.0f;
         bool gateExpander = false;             // false = gate (steep), true = expander (gentle)
-        float gateAttackMs = 1.0f, gateHoldSeconds = 0.1f, gateReleaseSeconds = 0.3f;
+        bool gateFastAttack = false;           // false = the automatic attack, true = 1 ms
+        float gateReleaseSeconds = 0.3f;
     };
 
     // --- Songsmith design choices -----------------------------------------------------------------------------------------
     inline constexpr float softKneeDb = 6.0f;                 // the compressor's soft knee (a hard knee is 0)
     inline constexpr float detectorReleaseSeconds = 0.010f;   // how quickly the peak detectors let go (they never lag on the way up)
-    inline constexpr float gateRatio = 10.0f, expanderRatio = 2.0f;   // how steeply the gate or expander turns the sound down below its threshold
+    inline constexpr float expanderRatio = 2.0f;   // the expander turns the sound down 1:2 below its threshold; the gate cuts by the full Range
     inline constexpr float gateHysteresisDb = 2.0f;           // the level must rise this far above the threshold to open it again
 
     // The steady gain reduction in dB (zero or positive) for a steady peak level, before any attack or release.
     inline float compressorReductionDb (float levelDb, float thresholdDb, float ratio, float kneeDb) noexcept
     {
         const float r = juce::jmax (1.0f, ratio);
-        const float slope = 1.0f - 1.0f / r;
+        const float slope = r >= maxRatio ? 1.0f : 1.0f - 1.0f / r;   // the top of the knob is the limiter (infinity to 1)
         const float over = levelDb - thresholdDb;
         if (kneeDb <= 0.0f)
             return over > 0.0f ? over * slope : 0.0f;
@@ -90,9 +113,10 @@ namespace SongsmithDesk
     // How far down the gate or expander turns the sound for a steady level (zero or positive).
     inline float gateReductionDb (float levelDb, float thresholdDb, float rangeDb, bool expander) noexcept
     {
-        const float ratio = expander ? expanderRatio : gateRatio;
         const float below = thresholdDb - levelDb;
-        return below > 0.0f ? juce::jmin (rangeDb, below * (ratio - 1.0f)) : 0.0f;
+        if (below <= 0.0f)
+            return 0.0f;
+        return expander ? juce::jmin (rangeDb, below * (expanderRatio - 1.0f)) : rangeDb;
     }
 
     // The drive: a smooth, symmetric soft clip that leaves quiet sounds at their own level. 'amount' 0 is exactly transparent.
@@ -216,7 +240,6 @@ namespace SongsmithDesk
             for (auto& d : drivePrev) d = 0.0;
             compPeak = gatePeak = 0.0f;
             compReduction = gateReduction = 0.0f;
-            holdRemaining = 0;
             gateOpen = true;
             maxCompReduction = 0.0f;
             inputGain.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (params.inputTrimDb));
@@ -311,19 +334,20 @@ namespace SongsmithDesk
             p.drive = juce::jlimit (0.0f, 1.0f, p.drive);
             p.highPassHz = p.highPassHz <= 0.0f ? 0.0f : juce::jlimit (minHighPassHz, maxHighPassHz, p.highPassHz);
             p.lowPassHz = p.lowPassHz <= 0.0f ? 0.0f : juce::jlimit (minLowPassHz, maxLowPassHz, p.lowPassHz);
-            p.lfHz = juce::jlimit (minLfHz, maxLfHz, p.lfHz);     p.lfDb = juce::jlimit (-eqRangeDb, eqRangeDb, p.lfDb);
-            p.lmfHz = juce::jlimit (minLmfHz, maxLmfHz, p.lmfHz); p.lmfDb = juce::jlimit (-eqRangeDb, eqRangeDb, p.lmfDb); p.lmfQ = juce::jlimit (minQ, maxQ, p.lmfQ);
-            p.hmfHz = juce::jlimit (minHmfHz, maxHmfHz, p.hmfHz); p.hmfDb = juce::jlimit (-eqRangeDb, eqRangeDb, p.hmfDb); p.hmfQ = juce::jlimit (minQ, maxQ, p.hmfQ);
-            p.hfHz = juce::jlimit (minHfHz, maxHfHz, p.hfHz);     p.hfDb = juce::jlimit (-eqRangeDb, eqRangeDb, p.hfDb);
+            p.lmfQ = juce::jlimit (minQ, maxQ, p.lmfQ);
+            p.hmfQ = juce::jlimit (minQ, maxQ, p.hmfQ);
+            const float lfLimit = lowHighLimitDb (p.lfBell), hfLimit = lowHighLimitDb (p.hfBell);
+            const float lmfLimit = midLimitDb (p.lmfQ), hmfLimit = midLimitDb (p.hmfQ);
+            p.lfHz = juce::jlimit (minLfHz, maxLfHz, p.lfHz);     p.lfDb = juce::jlimit (-lfLimit, lfLimit, p.lfDb);
+            p.lmfHz = juce::jlimit (minLmfHz, maxLmfHz, p.lmfHz); p.lmfDb = juce::jlimit (-lmfLimit, lmfLimit, p.lmfDb);
+            p.hmfHz = juce::jlimit (minHmfHz, maxHmfHz, p.hmfHz); p.hmfDb = juce::jlimit (-hmfLimit, hmfLimit, p.hmfDb);
+            p.hfHz = juce::jlimit (minHfHz, maxHfHz, p.hfHz);     p.hfDb = juce::jlimit (-hfLimit, hfLimit, p.hfDb);
             p.compThresholdDb = juce::jlimit (minThresholdDb, maxThresholdDb, p.compThresholdDb);
             p.compRatio = juce::jlimit (minRatio, maxRatio, p.compRatio);
-            p.compAttackMs = juce::jlimit (minAttackMs, maxAttackMs, p.compAttackMs);
             p.compReleaseSeconds = juce::jlimit (minReleaseSeconds, maxReleaseSeconds, p.compReleaseSeconds);
             p.compMakeupDb = juce::jlimit (0.0f, maxMakeupDb, p.compMakeupDb);
             p.gateThresholdDb = juce::jlimit (minGateThresholdDb, maxGateThresholdDb, p.gateThresholdDb);
             p.gateRangeDb = juce::jlimit (minGateRangeDb, maxGateRangeDb, p.gateRangeDb);
-            p.gateAttackMs = juce::jlimit (minAttackMs, maxAttackMs, p.gateAttackMs);
-            p.gateHoldSeconds = juce::jlimit (minGateHoldSeconds, maxGateHoldSeconds, p.gateHoldSeconds);
             p.gateReleaseSeconds = juce::jlimit (minReleaseSeconds, maxReleaseSeconds, p.gateReleaseSeconds);
             return p;
         }
@@ -348,11 +372,9 @@ namespace SongsmithDesk
                 ch.hp1.set (hp1c); ch.hp2.set (hp2c); ch.lp.set (lpc);
                 ch.lf.set (lfc); ch.lmf.set (lmfc); ch.hmf.set (hmfc); ch.hf.set (hfc);
             }
-            compAttackCoef = coefficient (params.compAttackMs * 0.001f);
+            fastAttackCoef = coefficient (fastAttackMs * 0.001f);
             compReleaseCoef = coefficient (params.compReleaseSeconds);
-            gateAttackCoef = coefficient (params.gateAttackMs * 0.001f);
             gateReleaseCoef = coefficient (params.gateReleaseSeconds);
-            holdSamples = (int) std::lround (params.gateHoldSeconds * sampleRate);
         }
 
         // y = tanh (g x) / g, with a first-order antiderivative correction so the clip does not fold into the audible range.
@@ -380,17 +402,16 @@ namespace SongsmithDesk
                 if (level > gatePeak) gatePeak = level; else gatePeak += (level - gatePeak) * detectorCoef;
                 const float db = gatePeak > 1.0e-9f ? 20.0f * std::log10 (gatePeak) : -180.0f;
                 const float threshold = params.gateThresholdDb;
+                // The console's gate has no Hold control (audio-plugins#397); the hysteresis keeps it from chattering.
                 if (db > threshold + (gateOpen ? 0.0f : gateHysteresisDb))
-                {
                     gateOpen = true;
-                    holdRemaining = holdSamples;
-                }
                 else if (db < threshold && gateOpen)
-                {
-                    if (holdRemaining > 0) --holdRemaining; else gateOpen = false;
-                }
+                    gateOpen = false;
                 const float target = gateOpen ? 0.0f : gateReductionDb (db, threshold, params.gateRangeDb, params.gateExpander);
-                gateReduction += (target - gateReduction) * (target > gateReduction ? gateReleaseCoef : gateAttackCoef);
+                // Opening is the gate's attack: 1 ms with Fast Attack, otherwise automatic (quicker for a bigger jump).
+                const float opening = gateReduction - target;
+                const float openCoef = params.gateFastAttack ? fastAttackCoef : coefficient (autoAttackMs (opening) * 0.001f);
+                gateReduction += (target - gateReduction) * (target > gateReduction ? gateReleaseCoef : openCoef);
                 if (gateReduction < 1.0e-6f) gateReduction = 0.0f;
                 const double g = gateReduction > 0.0f ? std::exp (-(double) gateReduction * 0.115129255) : 1.0;
                 for (int c = 0; c < numChannels; ++c)
@@ -407,7 +428,8 @@ namespace SongsmithDesk
             if (compPeak < 1.0e-12f) compPeak = 0.0f;
             const float cdb = compPeak > 1.0e-9f ? 20.0f * std::log10 (compPeak) : -180.0f;
             const float target = compressorReductionDb (cdb, params.compThresholdDb, params.compRatio, params.compSoftKnee ? softKneeDb : 0.0f);
-            compReduction += (target - compReduction) * (target > compReduction ? compAttackCoef : compReleaseCoef);
+            const float attackCoef = params.compFastAttack ? fastAttackCoef : coefficient (autoAttackMs (target - compReduction) * 0.001f);
+            compReduction += (target - compReduction) * (target > compReduction ? attackCoef : compReleaseCoef);
             if (compReduction < 1.0e-9f) compReduction = 0.0f;
             maxCompReduction = juce::jmax (maxCompReduction, compReduction);
             const double g = (compReduction > 0.0f ? std::exp (-(double) compReduction * 0.115129255) : 1.0) * (double) makeupGain;
@@ -420,9 +442,8 @@ namespace SongsmithDesk
         std::array<Channel, (size_t) maxChannels> channels;
         detail::Coeffs hp1c, hp2c, lpc, lfc, lmfc, hmfc, hfc;
         std::array<double, (size_t) maxChannels> drivePrev {};
-        float detectorCoef = 0.0f, compAttackCoef = 0.0f, compReleaseCoef = 0.0f, gateAttackCoef = 0.0f, gateReleaseCoef = 0.0f;
+        float detectorCoef = 0.0f, fastAttackCoef = 0.0f, compReleaseCoef = 0.0f, gateReleaseCoef = 0.0f;
         float compPeak = 0.0f, gatePeak = 0.0f, compReduction = 0.0f, gateReduction = 0.0f, maxCompReduction = 0.0f;
-        int holdSamples = 0, holdRemaining = 0;
         bool gateOpen = true;
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> inputGain { 1.0f }, outputGain { 1.0f }, makeup { 1.0f };
         juce::SmoothedValue<float> driveSmooth { 0.0f };

@@ -1,0 +1,80 @@
+name: CI - Line coverage
+
+# audio-plugins#397: how much of each plugin's code its tests run. It measures; it never blocks a merge or a release.
+# It runs after a source change reaches main (not on pull requests, so a pull request still has one build) and by hand from
+# the Actions tab. macOS, clang's source-based coverage: every test executable is built with -DSONGSMITH_COVERAGE=ON
+# (shared/cmake/SongsmithCoverage.cmake), run, and reported with scripts/coverage/summarise.mjs. The table is on the run's
+# summary page and the reports are an artifact. On Windows the same is done locally with scripts/coverage/measure-windows.ps1.
+on:
+  push:
+    branches: [main]
+    paths:
+      - '*/Source/**'
+      - '*/Tests/**'
+      - 'shared/**'
+      - '*/CMakeLists.txt'
+      - 'scripts/coverage/**'
+      - '.github/workflows/coverage.yml'
+      - '!**.md'
+  workflow_dispatch:
+
+concurrency:
+  group: coverage-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  JUCE_VERSION: "9.0.5"   # keep in step with build.yml
+
+jobs:
+  coverage:
+    name: Line coverage (macOS, clang)
+    runs-on: macos-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Cache JUCE ${{ env.JUCE_VERSION }}
+        id: juce-cache
+        uses: actions/cache@v4
+        with:
+          path: JUCE
+          key: juce-${{ env.JUCE_VERSION }}-${{ runner.os }}
+
+      - name: Check out JUCE ${{ env.JUCE_VERSION }}
+        if: steps.juce-cache.outputs.cache-hit != 'true'
+        uses: actions/checkout@v4
+        with:
+          repository: juce-framework/JUCE
+          ref: ${{ env.JUCE_VERSION }}
+          path: JUCE
+
+      - name: Build, run and measure every plugin's tests
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir -p coverage
+          for pair in eq:EQTests analog-compressor:AnalogCompressorTests maximiser:MaximiserTests compressor:CompressorTests \
+                      optical-leveller:OpticalLevellerTests pultec-eq:PassiveEQTests bus-compressor:BusCompressorTests \
+                      analog-desk:AnalogDeskTests plugin-analyzer:PluginAnalyzerTests audio-analyzer:AudioAnalyzerTests; do
+            plugin="${pair%%:*}"; tests="${pair##*:}"
+            echo "::group::$plugin"
+            cmake -S "$plugin" -B "$plugin/build-coverage" -DCMAKE_BUILD_TYPE=Release -DSONGSMITH_COVERAGE=ON -DJUCE_DIR="$GITHUB_WORKSPACE/JUCE"
+            cmake --build "$plugin/build-coverage" --config Release --target "$tests" --parallel 4
+            exe=$(find "$plugin/build-coverage" -type f -perm -u+x -name "$tests" | head -n 1)
+            LLVM_PROFILE_FILE="coverage/$plugin.profraw" "$exe"
+            xcrun llvm-profdata merge -sparse "coverage/$plugin.profraw" -o "coverage/$plugin.profdata"
+            xcrun llvm-cov export -format=lcov "$exe" -instr-profile="coverage/$plugin.profdata" > "coverage/$plugin.lcov"
+            echo "::endgroup::"
+          done
+          node scripts/coverage/summarise.mjs coverage/*.lcov --markdown coverage/summary.md --json coverage/summary.json
+          { echo "## Line coverage of the tests"; echo; cat coverage/summary.md; } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload the coverage reports
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: line-coverage
+          path: |
+            coverage/*.lcov
+            coverage/summary.*
+          if-no-files-found: warn

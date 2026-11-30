@@ -15,7 +15,7 @@ A console channel strip: four modules side by side, in the order the sound goes 
 | Module | What is in it |
 |---|---|
 | **Input and Filters** | Input Trim, Drive, High-Pass Filter, Low-Pass Filter, in one column of large knobs |
-| **Dynamics** | the **Gate** (Gate On, Expander, Threshold, Range, Attack, Hold, Release) and the **Compressor** (Soft Knee, After Equaliser, Threshold, Ratio, Attack, Release, Make-up Gain) side by side, with **Dynamics On** in the header |
+| **Dynamics** | the **Gate** (Gate On, Expander, Fast Attack, Threshold, Range, Release) and the **Compressor** (Soft Knee, After Equaliser, Fast Attack, Threshold, Ratio, Release, Make-up Gain) side by side, with **Dynamics On** in the header (audio-plugins#397: the console's Fast Attack switches replace the Attack knobs, and the Gate has no Hold, as on the console) |
 | **Equaliser** | four bands, a column each, colour coded: **Low** dark steel, **Low-Mid** cyan, **High-Mid** green, **High** red; Gain, Frequency and (for the two middle bands) Q down each, **Bell** on Low and High, **Equaliser On** in the header |
 | **Output** | The suite's **Output** panel: the **Gain Reduction** bar and **Output** meter, a compact **Output Trim** knob under them, and **Auto Gain** beside it. Auto Gain keeps the loudness the same with the strip on as with it off, and Output Trim is applied after it, so your own setting has the last word. Auto Gain is off by default |
 
@@ -26,15 +26,28 @@ Nothing about the sound, the parameters, the starting points or the saved state 
 The sound goes through the strip from left to right and top to bottom:
 
 - **Input and Filters.** **Input Trim**, **Drive** (a soft, warm rounding of the peaks; zero leaves the sound exactly as it is), a **High-Pass Filter** that removes rumble (18 dB per octave, all the way down is off) and a **Low-Pass Filter** that removes hiss (12 dB per octave, all the way up is off).
-- **Equaliser.** Four bands: **Low**, **Low-Mid**, **High-Mid** and **High**, each with Frequency and Gain (up to 15 dB either way). The two middle bands also have **Q**, which sets how narrow they are. **Bell** makes the Low or High band a bell instead of a shelf. **Equaliser On** switches all four bands off together.
-- **Dynamics.** A **Gate** (with **Expander**, which is gentler) and a **Compressor** (Threshold, Ratio, Attack, Release, Make-up Gain and **Soft Knee**). **Dynamics On** switches both off together. **After Equaliser** puts the dynamics after the equaliser instead of before it.
+- **Equaliser.** Four bands: **Low**, **Low-Mid**, **High-Mid** and **High**, each with Frequency and Gain: up to 16.5 dB either way as a shelf and 18 dB as a bell on Low and High, and on the two middle bands from 15 dB at the widest Q to 18 dB at the narrowest, as on the console. The two middle bands also have **Q** (0.1 to 3.5), which sets how narrow they are. **Bell** makes the Low or High band a bell instead of a shelf. **Equaliser On** switches all four bands off together.
+- **Dynamics.** A **Gate** (with **Expander**, which is gentler) and a **Compressor** (Threshold, Ratio up to **Limiter**, Release, Make-up Gain and **Soft Knee**). Each has **Fast Attack**: on, it acts in 1 ms; off, it chooses its own attack from the music, quicker for sudden hits, as the console does. **Dynamics On** switches both off together. **After Equaliser** puts the dynamics after the equaliser instead of before it.
 - **Output Trim**, and at the far right, as in every Songsmith plugin, a tall **Gain Reduction** bar (the compressor) and the **Output** meter. **Bypass** is at the top right.
 
 The preset menu has starting points named for what they are used for (for example Lead Vocal Presence and Control, Kick Drum Punch, Mix Bus Gentle Glue), and you can save your own. Loading one is a single Undo step. The strip has no delay, so there is nothing to compensate for.
 
+## The console's ranges (audio-plugins#397)
+
+| Before (0.5.92) | After |
+|---|---|
+| ![before](docs/images/desk-397/before.png) | ![after](docs/images/desk-397/after.png) |
+
+*Real screenshots rendered by the test executable (`--screenshot <file> --preset N`).*
+
+- **Fast Attack** switches for the gate and the compressor, under Gate On and Soft Knee, replace the Attack knobs; the Gate's Hold knob has gone. The console has an automatic attack and a 1 ms Fast Attack, and no Hold.
+- **Equaliser:** up to 16.5 dB on the shelves and 18 dB on the bells; the middle bands' Q goes from 0.1 to 3.5, with 15 dB available at the widest and 18 dB at the narrowest.
+- **Compressor Ratio** goes up to **Limiter**; the thresholds and trims cover the console's ranges (at -18 dBFS = 0 dBu).
+- **Your projects** open with Fast Attack on wherever the attack was 2 ms or less. [docs/engine.md](docs/engine.md) lists every figure, the manual's own words and the test for each.
+
 ## Where the numbers come from
 
-**Please read this before relying on any number.** Most of the SSL 4000 E's published figures could not be read when this was written, so almost every range here is a Songsmith design choice and has not been compared with a real unit. [docs/engine.md](docs/engine.md) lists, setting by setting, what follows a published description (an 18 dB per octave high-pass filter, a four-band equaliser with sweepable middle bands, a high band from 1.5 to 16 kHz, a high-mid band from 600 Hz to 7 kHz, an attack up to 30 ms, a soft knee) and what is our own choice, with the test that checks each. The starting points are Songsmith starting points, not copies of anyone's settings.
+Since audio-plugins#397 the ranges are the SSL 4000 E's, as published in Waves' SSL E-Channel manual, and a test compares the engine with each of them (`Tests/ReferenceTests.cpp`, `shared/reference-measurements/analog-desk.json`). [docs/engine.md](docs/engine.md) lists each figure, the manual's words, what is a Songsmith choice (the automatic attack's timing, the Drive, the knees) and the test that checks each. The engine has not been compared with a measurement of a real console. The starting points are Songsmith starting points, not copies of anyone's settings.
 
 It does not model the console's circuits beyond the Drive.
 

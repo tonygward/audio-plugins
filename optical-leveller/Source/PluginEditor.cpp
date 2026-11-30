@@ -40,7 +40,7 @@ namespace
     const char* const modelTips[] = {
         "Silver: the leveller as it has always sounded. It takes about 10 ms to act, smooth and even. A good place to start for vocals and bass.",
         "Grey: a little slower to act, about 15 ms, with a softer start. The gentlest levelling; try it when Silver sounds too busy.",
-        "Solid State: a solid-state optical leveller that acts much faster, in about 1.5 ms, and a little more firmly. Try it for punchier control of guitars, drums and bass." };
+        "Solid State: a solid-state optical leveller that acts much faster, in under half a millisecond, and a little more firmly. Try it for punchier control of guitars, drums and bass." };
 
     const char* const compressTip = "Compress: gentle, smooth levelling. A good starting point for most vocals, bass and guitars.";
     const char* const limitTip = "Limit: much firmer control that flattens the loudest sound harder than Compress. It is a stronger setting of the same smooth action, not a hard ceiling. Useful for drums and very uneven playing; "

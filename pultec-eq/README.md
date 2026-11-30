@@ -17,8 +17,8 @@ One **EQ Mode** dropdown, in a row of its own under the title bar (outside the b
 | Mode | What it does | Controls |
 |---|---|---|
 | **Tone Shaper** (the default, and what every earlier session is) | Broad, gentle low and high shaping, inspired by the Pultec EQP-1A | Low frequency, Boost and Cut; High Boost frequency, Boost and Bandwidth; High Cut frequency and Cut |
-| **Mid Shaper** | Broad midrange shaping, inspired by the Pultec MEQ-5 | Low-Mid Boost, Mid Dip and High-Mid Boost, each with its own frequency switch (5, 10 and 5 positions) and an amount from 0 to 10 dB |
-| **Frequency Filter** | A high-pass and a low-pass filter, inspired by the Pultec HLF-3C | High-Pass: Off, 30, 50, 80, 120, 150, 200 or 500 Hz. Low-Pass: Off, 3, 5, 7, 10 or 15 kHz. Each is one 12 dB per octave filter |
+| **Mid Shaper** | Broad midrange shaping, inspired by the Pultec MEQ-5 | Low-Mid Boost (200 Hz to 1 kHz, up to 10 dB), Mid Dip (200 Hz to 7 kHz in eleven steps, up to 10 dB) and High-Mid Boost (1.5 to 5 kHz, up to 8 dB), the MEQ-5's own positions |
+| **Frequency Filter** | A high-pass and a low-pass filter, inspired by the Pultec HLF-3C | High-Pass: Off, 50, 80, 100, 150, 250, 500, 750 Hz, 1, 1.5 or 2 kHz. Low-Pass: Off, 1.5, 2, 3, 4, 5, 6, 8, 10, 12 or 15 kHz. The HLF-3C's own positions; each is one 12 dB per octave filter |
 
 Each mode keeps its own settings, so you can switch back and forth without losing anything. Changing the mode while sound plays is blended over 20 milliseconds, so it does not click. These are Songsmith designs inspired by the classic units, not measured copies, and the Mid Shaper and Frequency Filter steps are Songsmith choices (see [docs/reference.md](docs/reference.md)). **Sessions and presets saved before the modes existed open as Tone Shaper and sound exactly as they did.**
 
@@ -41,7 +41,7 @@ Each mode keeps its own settings, so you can switch back and forth without losin
 It lifts or lowers the low end and the high end in broad, gentle strokes. The controls are in three groups, each with its own frequency switch above its knobs:
 
 - **Low** chooses a frequency (20, 30, 60 or 100 Hz). **Boost** adds weight below it. **Cut** turns the low end down a little higher up. Using both at the same frequency adds weight while keeping the low end tidy.
-- **High Boost** chooses a frequency (3, 4, 5, 8, 10, 12 or 16 kHz). **Boost** lifts the top end around it, and **Bandwidth** sets how wide the lift is, from broad to narrow.
+- **High Boost** chooses a frequency (3, 4, 5, 8, 10, 12 or 16 kHz). **Boost** lifts the top end around it, and **Bandwidth** sets how wide the lift is: 0 is sharp and 10 is broad, as on the original unit (audio-plugins#397; it used to turn the other way).
 - **High Cut** chooses a frequency (5, 10 or 20 kHz). **Cut** turns everything above it down.
 
 The curve at the top shows the combined effect, from 20 Hz to 20 kHz. The **Output** panel on the right holds the two tall meters, which show the output level of the left and right channels in dBFS, a compact **Output Trim** knob under them with its dB value (hover over it to see its name), and the **Auto Gain** button directly under that, all in one column (audio-plugins#376). Like the hardware it is modelled on, a boost makes the sound louder. If you want to judge the sound rather than the volume, switch on **Auto Gain**: it compares the loudness going in with the loudness coming out and corrects the difference by up to 12 dB either way. **Output Trim** is applied after it, so your own setting always has the last word. Both start at 0 dB and off, so a session saved before they existed sounds exactly as it did. If the CLIP warning lights, lower the boosts or the Output Trim. It measures sample peak, not true peak. Everything else is the same as the other Songsmith plugins: **Bypass** at the top right, **Undo** and **Redo**, a **Preset** menu, and **Processing Load** at the bottom left.
@@ -51,6 +51,21 @@ The curve at the top shows the combined effect, from 20 Hz to 20 kHz. The **Outp
 *Real screenshot at 200 %, with a steady tone playing through it.*
 
 A new instance does nothing: every amount starts at zero, and the sound passes through exactly as it came in.
+
+## Matching the original units (audio-plugins#397)
+
+| | Before (0.5.92) | After |
+|---|---|---|
+| Frequency Filter | ![before](docs/images/peq-397/before-filter.png) | ![after](docs/images/peq-397/after-filter.png) |
+| Mid Shaper | ![before](docs/images/peq-397/before-mid.png) | ![after](docs/images/peq-397/after-mid.png) |
+
+*Real screenshots rendered by the test executable (`--screenshot <file> --preset N`).*
+
+- **Bandwidth** turns as on the EQP-1A: 0 is sharp and 10 is broad (it was the other way round).
+- **Mid Shaper:** the MEQ-5's positions. Mid Dip has eleven, 200 Hz to 7 kHz (4 and 5 kHz in place of 4.5 kHz), and High-Mid Boost is 1.5, 2, 3, 4 and 5 kHz, up to 8 dB.
+- **Frequency Filter:** the HLF-3C's eleven positions on each filter, on two lines so every name fits: High-Pass Off, 50, 80, 100, 150, 250, 500, 750 Hz, 1, 1.5, 2 kHz; Low-Pass Off, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15 kHz.
+- **Your projects and presets** open on the nearest new position, and Bandwidth is turned round so the boost keeps its width. [docs/reference.md](docs/reference.md) lists every move.
+- A test compares the engine with every published position, gain and slope of the three units (`Tests/ReferenceTests.cpp`; [docs/hardware-reference](../docs/hardware-reference/README.md)).
 
 ## Where the numbers come from
 

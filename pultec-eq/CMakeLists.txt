@@ -94,9 +94,10 @@ target_link_libraries(SongsmithPassiveEQ
 if(PEQ_BUILD_TESTS)
     juce_add_console_app(PassiveEQTests PRODUCT_NAME "PassiveEQTests")
 
-    target_sources(PassiveEQTests PRIVATE Tests/PassiveEQTests.cpp Tests/EngineTests.cpp ${PEQ_SOURCES})
+    target_sources(PassiveEQTests PRIVATE Tests/ReferenceTests.cpp Tests/PassiveEQTests.cpp Tests/EngineTests.cpp ${PEQ_SOURCES})
     target_include_directories(PassiveEQTests PRIVATE Source)
     target_compile_definitions(PassiveEQTests PRIVATE
+        "SONGSMITH_REFERENCE_FILE=\"${CMAKE_CURRENT_SOURCE_DIR}/../shared/reference-measurements/passive-eq.json\""   # audio-plugins#397
         ${PEQ_DEFINITIONS}
         "JucePlugin_Name=\"${PEQ_PRODUCT_NAME}\""
         "JucePlugin_Manufacturer=\"${PEQ_COMPANY_NAME}\""
@@ -116,3 +117,7 @@ if(PEQ_BUILD_TESTS)
             juce::juce_recommended_lto_flags
             juce::juce_recommended_warning_flags)
 endif()
+
+# audio-plugins#397: line coverage of the tests (off unless -DSONGSMITH_COVERAGE=ON; see shared/cmake/SongsmithCoverage.cmake).
+include(${CMAKE_CURRENT_SOURCE_DIR}/../shared/cmake/SongsmithCoverage.cmake)
+songsmith_enable_coverage(PassiveEQTests)

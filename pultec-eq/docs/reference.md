@@ -12,7 +12,7 @@ These are the values on the hardware's panel, from manufacturer and retailer pag
 - Low shelf attenuation: the same four frequencies, 0 to 17.5 dB.
 - High peak boost: 3, 4, 5, 8, 10, 12 or 16 kHz, 0 to 18 dB.
 - High shelf attenuation: 5, 10 or 20 kHz, 0 to 16 dB.
-- The hardware's bandwidth control is a dial with no published frequency or Q value.
+- The hardware's bandwidth control is a dial marked 0 to 10, "0=sharp 10=wide", with no published Q value. Since audio-plugins#397 Bandwidth turns the same way (it was 0 broad, 10 narrow).
 - Universal Audio states the original unit adds about 1.13 dB of level in the signal path. This design does **not** model that: with every control at zero the signal passes through unchanged.
 
 Sources: [Pulse Techniques EQP-1A](https://www.pulsetechniques.com/products/tube-equalizers/eqp-1a/), [MusicTech: Vintage Pultec EQP-1A](https://musictech.com/2014/05/pultec-eqp-1a/), [Universal Audio help](https://help.uaudio.com/hc/en-us/articles/7183176266260), [Vintage King preset charts](https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/). One retailer listing gives different switch counts; the manufacturer figures were used.
@@ -25,11 +25,22 @@ Sources: [Pulse Techniques EQP-1A](https://www.pulsetechniques.com/products/tube
 | Filter maths (shelves and peak) | Published: the Audio EQ Cookbook by Robert Bristow-Johnson | `Low boost`, `Low cut`, `High boost`, `High cut` |
 | Low boost and low cut at the same frequency can be used together | Published behaviour of the hardware, widely documented | `Boost and cut together` |
 | The low cut's corner sits **3 times** above the boost corner, which makes a net bump at the bottom with a dip above it | Songsmith design choice, not measured from hardware | `Boost and cut together` (checks the shape, not a measured match) |
-| High boost bandwidth maps to Q 0.35 (broad) to 3 (narrow) | Songsmith design choice | `High boost` (narrow is narrower than broad) |
+| Bandwidth 0 is sharp and 10 is broad, as on the EQP-1A (audio-plugins#397) | Published direction | `High boost`, and the reference test `bandwidth-direction` |
+| Bandwidth 0 to 10 maps to Q 3 (sharp) to 0.35 (broad) | Songsmith design choice | `High boost` (sharp is narrower than broad) |
 | Shelves use Q 0.5 (gentle) | Songsmith design choice | `Low boost`, `High cut` |
 | Everything at zero is bit-identical to the input | Songsmith design choice | `Everything at zero` |
 | Moving a frequency switch while sound plays fades from the old filters to the new ones over 20 ms | Songsmith design choice | `Moving a frequency switch while sound plays fades, without a click` |
 | No modelled colour (no tube or transformer saturation) | Songsmith design choice; colour is a later step if wanted | none |
+
+## Saved sessions and presets from before audio-plugins#397
+
+State version 6, preset file version 3. A session (version 5 or older) or preset (version 2 or older) saved before is moved, so it opens close to how it sounded:
+
+- **Bandwidth** is turned round (old 2 becomes 8), which keeps exactly the same width of high boost.
+- **Mid Shaper and Frequency Filter** positions move to the nearest new position on a log scale: dip 4.5 kHz to 5 kHz; high-mid 4.5 and 6 kHz to 5 kHz; high-pass 30 Hz to 50 Hz, 120 Hz to 100 Hz, 200 Hz to 250 Hz; low-pass 3 kHz stays, 7 kHz to 8 kHz. 50, 80, 150 and 500 Hz and 5, 10 and 15 kHz stay where they were.
+- **High-Mid Boost** above 8 dB is held at 8 dB.
+
+Tests: `audio-plugins#397: a session saved before keeps the same width of high boost...` and `PEQ-05 and audio-plugins#397: a session or a preset file saved with earlier filter steps moves to the nearest HLF-3C step`. Host automation lanes for the changed switches and Bandwidth store positions, not frequencies, so an automation lane recorded before may land on a different step.
 
 ## Behaviour notes
 
@@ -53,13 +64,13 @@ Joe Gilder's broad tone-shaping tutorials are the named starting point for prese
 
 ## Modes (PEQ-04)
 
-The engine has three modes that share the same four filter slots in series (minimum phase biquads, no latency, double precision). Tone Shaper is the original design above and is unchanged. The two new modes are Songsmith designs inspired by other classic Pultec units; the **step values below are Songsmith design choices**, listed rather than claimed from a measured or published hardware chart, and no bit-exact or measured hardware match is claimed.
+The engine has three modes that share the same four filter slots in series (minimum phase biquads, no latency, double precision). Tone Shaper is the original design above. The two other modes are Songsmith designs inspired by other classic Pultec units. Since audio-plugins#397 their **switch positions and ranges are the units' published ones** (the MEQ-5 and the HLF-3C; sources in [docs/hardware-reference/sources.md](../../docs/hardware-reference/sources.md)); the filter shapes are still Songsmith design choices, and no bit-exact or measured hardware match is claimed.
 
 | Mode | Filters | Status | Test |
 |---|---|---|---|
 | Tone Shaper | the four above | Unchanged from PEQ-01 (the parameters and sound are the same) | `Backward compatibility: a session saved before the modes loads as Tone Shaper and sounds exactly as it did` (bit-identical output) |
-| Mid Shaper | three peak filters: low-mid boost (200, 300, 500, 700 Hz, 1 kHz, 0 to 10 dB), mid dip (200 Hz to 7 kHz in ten steps, 0 to 10 dB), high-mid boost (1.5, 2, 3, 4.5, 6 kHz, 0 to 10 dB) | Frequencies, ranges and the broad shapes (Q 0.55 for the boosts, 0.6 for the dip) are Songsmith choices inspired by the MEQ-5's published layout of three overlapping bands; not measured | `Mid Shaper: ...` (each band reaches its amount at its frequency, shapes keep about half the amount an octave either side, every switch position peaks where it says, a boost and a dip together cancel) |
-| Frequency Filter | one high-pass (Off, 30, 50, 80, 120, 150, 200, 500 Hz) and one low-pass (Off, 3, 5, 7, 10, 15 kHz), each a 12 dB per octave section with Q 0.7071 (flat in the pass band, 3 dB down at the chosen frequency) | Steps and slope are Songsmith choices inspired by the HLF-3C's high and low filters; not measured | `Frequency Filter: ...` (3 dB down at the frequency at every position, steep below and above, flat in the middle) |
+| Mid Shaper | three peak filters: low-mid boost (200, 300, 500, 700 Hz, 1 kHz, 0 to 10 dB), mid dip (200, 300, 500, 700 Hz, 1, 1.5, 2, 3, 4, 5, 7 kHz, 0 to 10 dB), high-mid boost (1.5, 2, 3, 4, 5 kHz, 0 to 8 dB) | The positions and ranges are the MEQ-5's published ones (audio-plugins#397; before, the dip had ten steps with 4.5 kHz, the high-mid had 4.5 and 6 kHz and went to 10 dB). The broad shapes (Q 0.55 for the boosts, 0.6 for the dip) are Songsmith choices; not measured | `Mid Shaper: ...` (each band reaches its amount at its frequency, shapes keep about half the amount an octave either side, every switch position peaks where it says, a boost and a dip together cancel) |
+| Frequency Filter | one high-pass (Off, 50, 80, 100, 150, 250, 500, 750 Hz, 1, 1.5, 2 kHz) and one low-pass (Off, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15 kHz), each a 12 dB per octave section with Q 0.7071 (flat in the pass band, 3 dB down at the chosen frequency) | The positions and the 12 dB per octave slope are the HLF-3C's published ones (audio-plugins#397; before, high-pass Off to 500 Hz in eight steps and low-pass Off to 15 kHz in six). The Q is a Songsmith choice | `Frequency Filter: ...` (3 dB down at the frequency at every position, steep below and above, flat in the middle) |
 
 Behaviour notes:
 

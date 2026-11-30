@@ -35,17 +35,15 @@ namespace
         if (id == driveId)     return cellIn (EL::inputX, 0, 1, 4, 0);
         if (id == highPassId)  return cellIn (EL::inputX, 0, 2, 4, 0);
         if (id == lowPassId)   return cellIn (EL::inputX, 0, 3, 4, 0);
-        // Dynamics: the Gate (left) then the Compressor (right), five knobs each, under a row of names and two rows of switches
-        if (id == gateThresholdId) return cellIn (EL::dynamicsX, 0, 0, 5, 3);
-        if (id == gateRangeId)     return cellIn (EL::dynamicsX, 0, 1, 5, 3);
-        if (id == gateAttackId)    return cellIn (EL::dynamicsX, 0, 2, 5, 3);
-        if (id == gateHoldId)      return cellIn (EL::dynamicsX, 0, 3, 5, 3);
-        if (id == gateReleaseId)   return cellIn (EL::dynamicsX, 0, 4, 5, 3);
-        if (id == compThresholdId) return cellIn (EL::dynamicsX, 1, 0, 5, 3);
-        if (id == compRatioId)     return cellIn (EL::dynamicsX, 1, 1, 5, 3);
-        if (id == compAttackId)    return cellIn (EL::dynamicsX, 1, 2, 5, 3);
-        if (id == compReleaseId)   return cellIn (EL::dynamicsX, 1, 3, 5, 3);
-        if (id == compMakeupId)    return cellIn (EL::dynamicsX, 1, 4, 5, 3);
+        // Dynamics: the Gate (left) then the Compressor (right), under a row of names and three rows of switches (the third is
+        // each side's Fast Attack, as on the console, audio-plugins#397). The Gate has three knobs, the Compressor four.
+        if (id == gateThresholdId) return cellIn (EL::dynamicsX, 0, 0, 4, 4);
+        if (id == gateRangeId)     return cellIn (EL::dynamicsX, 0, 1, 4, 4);
+        if (id == gateReleaseId)   return cellIn (EL::dynamicsX, 0, 2, 4, 4);
+        if (id == compThresholdId) return cellIn (EL::dynamicsX, 1, 0, 4, 4);
+        if (id == compRatioId)     return cellIn (EL::dynamicsX, 1, 1, 4, 4);
+        if (id == compReleaseId)   return cellIn (EL::dynamicsX, 1, 2, 4, 4);
+        if (id == compMakeupId)    return cellIn (EL::dynamicsX, 1, 3, 4, 4);
         // Equaliser: a column for each band, low to high; Gain, Frequency, Q down each
         if (id == lfGainId)   return cellIn (EL::eqX, 0, 0, 3, 1);
         if (id == lfFreqId)   return cellIn (EL::eqX, 0, 1, 3, 1);
@@ -65,6 +63,7 @@ namespace
     {
         const int h = lineHeight, w = EL::cellWidth - 4;
         const int base = EL::moduleTop + EL::headerHeight + 3, row1 = base + EL::toggleRowHeight, row2 = row1 + EL::toggleRowHeight;   // base is the row of band and column names
+        const int row3 = row2 + EL::toggleRowHeight;
         // module headers: the module's own switch at the right
         const int headerY = EL::moduleTop + 2;
         if (id == eqOnId)       return { EL::eqX + EL::eqWidth - 118, headerY, 110, h };
@@ -74,6 +73,8 @@ namespace
         if (id == gateExpanderId) return { EL::dynamicsX + 10, row2, w, h };
         if (id == compKneeId)     return { EL::dynamicsX + 10 + EL::cellWidth, row1, w, h };
         if (id == afterEqId)      return { EL::dynamicsX + 10 + EL::cellWidth, row2, w, h };
+        if (id == gateFastAttackId) return { EL::dynamicsX + 10, row3, w, h };
+        if (id == compFastAttackId) return { EL::dynamicsX + 10 + EL::cellWidth, row3, w, h };
         // Equaliser: Bell on the Low and High bands, under the band names
         if (id == lfBellId) return { EL::eqX + 10 + 46, base, 52, h };
         if (id == hfBellId) return { EL::eqX + 10 + 3 * EL::cellWidth + 46, base, 52, h };
@@ -194,9 +195,9 @@ SongsmithAnalogDeskEditor::SongsmithAnalogDeskEditor (SongsmithAnalogDeskProcess
     addToggle (dynamicsOnId, "Dynamics On", "Dynamics On", "Dynamics On: switches the gate and the compressor on and off together. The filters and equaliser are not affected.", toggleRect (dynamicsOnId));
     addToggle (afterEqId, "After Equaliser", "Dynamics After Equaliser", "After Equaliser: puts the gate and compressor after the equaliser instead of before it. Boosting before a compressor makes it work harder on those sounds.", toggleRect (afterEqId));
     addKnob (compThresholdId, "Threshold", "Compressor Threshold", "Compressor Threshold: the level where the compressor starts turning the sound down. Turn it down and more of the sound is compressed.", plainDb, knobRect (compThresholdId));
-    addKnob (compRatioId, "Ratio", "Compressor Ratio", "Compressor Ratio: how firmly the sound above the threshold is turned down. All the way down is off, 4 is firm and 20 is very firm.",
-            [] (float v) { return v < 1.05f ? juce::String ("Off") : juce::String (v, 1) + ":1"; }, knobRect (compRatioId));
-    addKnob (compAttackId, "Attack", "Compressor Attack", "Compressor Attack: how quickly the compressor reacts to a loud sound. A slower attack lets more of the first hit through, so drums keep their punch.", msText, knobRect (compAttackId));
+    addKnob (compRatioId, "Ratio", "Compressor Ratio", "Compressor Ratio: how firmly the sound above the threshold is turned down. All the way down is off, 4 is firm, and all the way up is Limiter, which stops the sound rising above the threshold.",
+            [] (float v) { return ratioText (v); }, knobRect (compRatioId));
+    addToggle (compFastAttackId, "Fast Attack", "Compressor Fast Attack", "Compressor Fast Attack: catches a loud sound in 1 ms. Off, the compressor chooses its own attack from the music, quicker for sudden hits, which lets more of a drum's first hit through.", toggleRect (compFastAttackId));
     addKnob (compReleaseId, "Release", "Compressor Release", "Compressor Release: how quickly the compressor lets go after a loud sound.", secondsText, knobRect (compReleaseId));
     addKnob (compMakeupId, "Make-up Gain", "Make-up Gain", "Make-up Gain: the level added after compressing. Turn it up to bring the sound back to the level it had before.", plainDb, knobRect (compMakeupId));
     addToggle (compKneeId, "Soft Knee", "Soft Knee", "Soft Knee: eases the compressor in gradually around the threshold instead of all at once.", toggleRect (compKneeId));
@@ -204,9 +205,8 @@ SongsmithAnalogDeskEditor::SongsmithAnalogDeskEditor (SongsmithAnalogDeskProcess
     addToggle (gateExpanderId, "Expander", "Expander", "Expander: turns the quiet sound down gently instead of cutting it. Use it when the gate sounds abrupt.", toggleRect (gateExpanderId));
     addKnob (gateThresholdId, "Threshold", "Gate Threshold", "Gate Threshold: the level the sound must rise above to open the gate. Raise it until the quiet sounds you want to remove are turned down.", plainDb, knobRect (gateThresholdId));
     addKnob (gateRangeId, "Range", "Gate Range", "Gate Range: how far the gate turns the quiet sound down. A small range is gentler.", plainDb, knobRect (gateRangeId));
-    addKnob (gateAttackId, "Attack", "Gate Attack", "Gate Attack: how quickly the gate opens when the sound rises above the threshold.", msText, knobRect (gateAttackId));
-    addKnob (gateHoldId, "Hold", "Gate Hold", "Gate Hold: how long the gate stays open after the sound falls below the threshold, so short gaps do not chatter.", secondsText, knobRect (gateHoldId));
-    addKnob (gateReleaseId, "Release", "Gate Release", "Gate Release: how quickly the gate closes after the hold.", secondsText, knobRect (gateReleaseId));
+    addToggle (gateFastAttackId, "Fast Attack", "Gate Fast Attack", "Gate Fast Attack: opens the gate in 1 ms. Off, the gate chooses its own opening speed from the music, quicker for sudden hits.", toggleRect (gateFastAttackId));
+    addKnob (gateReleaseId, "Release", "Gate Release", "Gate Release: how quickly the gate closes once the sound falls below the threshold.", secondsText, knobRect (gateReleaseId));
 
     for (auto& t : toggles)
         t.button.setColour (juce::TextButton::textColourOffId, Colours::text);

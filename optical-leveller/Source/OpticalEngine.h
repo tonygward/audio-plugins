@@ -3,6 +3,7 @@
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <array>
 #include <cmath>
+#include <limits>
 
 // Songsmith Optical Leveller engine (OPT-01): an LA-2A-inspired optical leveller. The design choices, which
 // behaviours are published and which are Songsmith's own, and the test that checks each, are written down in
@@ -44,7 +45,9 @@ namespace SongsmithOptical
     inline constexpr float quickestSlowReleaseSeconds = 0.5f;
 
     // --- Songsmith design choices ----------------------------------------------------------------------------------
-    inline constexpr float compressRatio = 3.0f, limitRatio = 12.0f;
+    // audio-plugins#397: Compress is about 3 to 1 and Limit about infinity to 1, as Universal Audio publishes for the LA-2A
+    // (both vary with the signal on the hardware). Limit was 12 to 1 before.
+    inline constexpr float compressRatio = 3.0f, limitRatio = std::numeric_limits<float>::infinity();
     inline constexpr float compressKneeDb = 10.0f, limitKneeDb = 4.0f;
     inline constexpr float cellAttackSeconds = 0.0085f;       // with the detector below, the reduction reaches 63 % in about attackSeconds
     inline constexpr float detectorSeconds = 0.002f;          // how quickly the detector follows the signal's power
@@ -58,8 +61,9 @@ namespace SongsmithOptical
     inline constexpr float quickReleaseSeconds = 0.069f;
 
     // --- Models (songsmithstudio#22) ---------------------------------------------------------------------------------
-    // Silver: the LA-2A timing above, unchanged. Solid State: inspired by the LA-3A, whose published attack is 1.5 ms or
-    // less, with the same two-stage release (60 ms to half, then 0.5 to 5 s). Grey: inspired by the earlier grey-faced
+    // Silver: the LA-2A timing above, unchanged. Solid State: inspired by the LA-3A. audio-plugins#397: its attack follows the
+    // original UREI catalogue, "less than 250 microseconds to 0.5 milliseconds depending on program material" (it was 1.3 ms,
+    // from a later manual's "1.5 ms or less"), with the same two-stage release (the catalogue's 0.5 to 5 s). Grey: inspired by the earlier grey-faced
     // LA-2A, described as a little slower than the Silver; no figures are published, so its slower attack and softer
     // Compress knee are Songsmith design choices.
     struct Voicing
@@ -72,7 +76,7 @@ namespace SongsmithOptical
         switch (m)
         {
             case Model::grey:       return { 0.0135f, 0.0025f, 14.0f, limitKneeDb + 2.0f };   // about 15 ms to 63 %, a smoother knee
-            case Model::solidState: return { 0.0011f, 0.0004f, compressKneeDb - 4.0f, limitKneeDb };   // about 1.5 ms to 63 %, a firmer knee
+            case Model::solidState: return { 0.00030f, 0.00008f, compressKneeDb - 4.0f, limitKneeDb };   // about 0.35 ms to 63 %, a firmer knee
             case Model::silver:
             default:                return { cellAttackSeconds, detectorSeconds, compressKneeDb, limitKneeDb };
         }

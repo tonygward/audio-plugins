@@ -105,7 +105,7 @@ public:
                 expectEquals (releaseSeconds[i], releases[i]);
             expectEquals (autoReleaseIndex, 4, "Auto is the fifth release step");
             expectEquals (minThresholdDial, -15.0f);
-            expectEquals (maxThresholdDial, 10.0f);
+            expectEquals (maxThresholdDial, 15.0f, "audio-plugins#397: -15 to +15, as published");
             expectEquals (maxMakeupDb, 15.0f);
         }
 
@@ -114,7 +114,8 @@ public:
             expectWithinAbsoluteError (thresholdDbfs (0.0f), -18.0f, 1.0e-5f, "0 on the dial is the suite's reference level");
             expectWithinAbsoluteError (thresholdDbfs (10.0f), -8.0f, 1.0e-5f);
             expectWithinAbsoluteError (thresholdDbfs (-15.0f), -33.0f, 1.0e-5f);
-            expectWithinAbsoluteError (thresholdDbfs (99.0f), -8.0f, 1.0e-5f, "above the dial is clamped");
+            expectWithinAbsoluteError (thresholdDbfs (15.0f), -3.0f, 1.0e-5f, "audio-plugins#397: the dial goes to +15, as published");
+            expectWithinAbsoluteError (thresholdDbfs (99.0f), -3.0f, 1.0e-5f, "above the dial is clamped");
             expectWithinAbsoluteError (thresholdDbfs (-99.0f), -33.0f, 1.0e-5f, "below the dial is clamped");
 
             expectEquals (staticReductionDb (-60.0f, 0.0f, 1), 0.0f, "well below the threshold nothing is reduced");
@@ -123,12 +124,29 @@ public:
                                            "above the knee the slope is " + juce::String (ratios[(size_t) r]) + " to 1");
             expect (staticReductionDb (-8.0f, 0.0f, 2) > staticReductionDb (-8.0f, 0.0f, 1)
                     && staticReductionDb (-8.0f, 0.0f, 1) > staticReductionDb (-8.0f, 0.0f, 0), "a higher ratio reduces more");
-            expectWithinAbsoluteError (staticReductionDb (-18.0f, 0.0f, 1), 0.75f * kneeDb / 8.0f, 1.0e-4f, "at the threshold the knee gives a little");
+            {
+                // audio-plugins#397: a feedback loop. At the threshold the knee gives a little; and the knee reaches further over the
+                // threshold at a higher ratio, so at a lower ratio compression is under way sooner (UA: "as Ratio is decreased, the
+                // effective threshold is lowered").
+                const float atThreshold = staticReductionDb (-18.0f, 0.0f, 1);
+                expect (atThreshold > 0.05f && atThreshold < 1.0f, "at the threshold the knee gives a little, under 1 dB: " + juce::String (atThreshold));
+                auto fractionOfFull = [] (float levelDb, int r) { return staticReductionDb (levelDb, 0.0f, r) / ((levelDb + 18.0f) * (1.0f - 1.0f / ratios[(size_t) r])); };
+                juce::ignoreUnused (fractionOfFull);
+                auto onset = [] (int r) { float level = -40.0f; while (staticReductionDb (level, 0.0f, r) < 0.25f) level += 0.05f; return level; };
+                expect (onset (0) < onset (1) && onset (1) < onset (2),
+                        "compression starts lower at a lower ratio: 2:1 at " + juce::String (onset (0)) + ", 4:1 at " + juce::String (onset (1)) + ", 10:1 at " + juce::String (onset (2)) + " dBFS");
+                for (int r = 0; r < 3; ++r)
+                {
+                    // The settled reduction R satisfies the loop: R = sideChain (level - R), so the output sits where the side chain asks.
+                    const float level = -10.0f, settled = staticReductionDb (level, 0.0f, r);
+                    expectWithinAbsoluteError (sideChainDb (level - settled - thresholdDbfs (0.0f), loopSlopeFor (r), kneeFor (r)), settled, 1.0e-3f, "the loop settles where the side chain asks");
+                }
+            }
 
             // Continuous at both ends of the knee, and never falls as the level rises.
             for (int r = 0; r < 3; ++r)
             {
-                const float lo = -18.0f - 0.5f * kneeDb, hi = -18.0f + 0.5f * kneeDb;
+                const float lo = -18.0f - 0.5f * kneeFor (r), hi = -18.0f + 0.5f * kneeFor (r);
                 expectWithinAbsoluteError (staticReductionDb (lo - 1.0e-3f, 0.0f, r), staticReductionDb (lo + 1.0e-3f, 0.0f, r), 1.0e-3f, "no step at the foot of the knee");
                 expectWithinAbsoluteError (staticReductionDb (hi - 1.0e-3f, 0.0f, r), staticReductionDb (hi + 1.0e-3f, 0.0f, r), 1.0e-2f, "no step at the top of the knee");
                 float previous = -1.0f;
@@ -153,31 +171,49 @@ public:
                                            "ratio " + juce::String (ratio) + ", dial " + juce::String (dial));
             }
 
-        beginTest ("Attack: the reduction covers 63 % of a sudden step in about the attack time, at any sample rate");
-        for (double rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
-            for (int attack : { 3, 4, 5 })
+        beginTest ("Attack (audio-plugins#397, feedback): the side chain uses the published time; the loop pulls the gain down faster, more so at higher ratios, the same at any sample rate");
+        for (int ratio = 0; ratio < 3; ++ratio)
+        {
+            float previous = 0.0f;
+            for (int attack = 0; attack < 6; ++attack)
+            {
+                float first = -1.0f;
+                for (double rate : { 44100.0, 48000.0, 96000.0, 192000.0 })
+                {
+                    if (attack < 2 && rate < 96000.0)
+                        continue;   // 0.1 and 0.3 ms are a few samples at 44.1 and 48 kHz
+                    Engine e;
+                    start (e, rate, base (0.0f, ratio, attack, 3));
+                    runConstant (e, -60.0f, 0.2, rate);
+                    std::vector<float> gr { e.getGainReductionDb() };
+                    runConstant (e, -8.0f, 0.4, rate, &gr);
+                    const float setting = attackMilliseconds[(size_t) attack];
+                    const float t = timeToFraction (gr, rate, 0.632f);
+                    const auto context = juce::String (setting) + " ms at " + juce::String (ratios[(size_t) ratio]) + ":1, " + juce::String (rate) + " Hz: 63 % in " + juce::String (t) + " ms";
+                    expect (t > 0.0f && t <= setting * 1.05f + 0.02f, "never slower than the side chain's own time: " + context);
+                    expect (t >= setting / (ratios[(size_t) ratio] * 1.6f), "and not faster than the loop allows: " + context);
+                    if (first < 0.0f)
+                    {
+                        first = t;
+                        logMessage ("MEASURED " + context);
+                    }
+                    else
+                        expect (std::abs (t - first) <= 0.1f * first + 0.03f, "the same at every sample rate: " + context);
+                }
+                expect (first > previous, "a longer Attack setting is slower");
+                previous = first;
+            }
+        }
+        {
+            auto attackAt = [&] (int ratio)
             {
                 Engine e;
-                start (e, rate, base (0.0f, 1, attack, 3));
-                runConstant (e, -60.0f, 0.2, rate);
-                std::vector<float> gr { e.getGainReductionDb() };
-                runConstant (e, -8.0f, 0.4, rate, &gr);
-                const float expected = attackMilliseconds[(size_t) attack];
-                const float t = timeToFraction (gr, rate, 0.632f);
-                expect (t > expected * 0.85f && t < expected * 1.15f,
-                        juce::String (expected) + " ms attack at " + juce::String (rate) + " Hz reached 63 % in " + juce::String (t) + " ms");
-            }
-
-        beginTest ("The fastest attacks are fast: 0.1 ms, 0.3 ms and 1 ms");
-        for (int attack : { 0, 1, 2 })
-        {
-            Engine e;
-            start (e, 96000.0, base (0.0f, 1, attack, 3));
-            std::vector<float> gr { 0.0f };
-            runConstant (e, -8.0f, 0.1, 96000.0, &gr);
-            const float expected = attackMilliseconds[(size_t) attack];
-            const float t = timeToFraction (gr, 96000.0, 0.632f);
-            expect (t > expected * 0.8f && t < expected * 1.3f, juce::String (expected) + " ms attack reached 63 % in " + juce::String (t) + " ms");
+                start (e, 96000.0, base (0.0f, ratio, 4, 3));
+                std::vector<float> gr { 0.0f };
+                runConstant (e, -8.0f, 0.4, 96000.0, &gr);
+                return timeToFraction (gr, 96000.0, 0.632f);
+            };
+            expect (attackAt (2) < attackAt (1) && attackAt (1) < attackAt (0), "the loop is faster at a higher ratio, as in a feedback compressor");
         }
 
         beginTest ("Release: the reduction lets go over about the release time, for each fixed release");

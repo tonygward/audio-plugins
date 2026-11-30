@@ -132,12 +132,12 @@ public:
                 { "eq_mode", 0.0f, 2.0f, 0.0f, "EQ Mode" },
                 { "mid_low_frequency", 0.0f, 4.0f, 2.0f, "Low-Mid Boost Frequency" },
                 { "mid_low_boost", 0.0f, 10.0f, 0.0f, "Low-Mid Boost" },
-                { "mid_dip_frequency", 0.0f, 9.0f, 4.0f, "Mid Dip Frequency" },
+                { "mid_dip_frequency", 0.0f, 10.0f, 4.0f, "Mid Dip Frequency" },
                 { "mid_dip", 0.0f, 10.0f, 0.0f, "Mid Dip" },
                 { "mid_high_frequency", 0.0f, 4.0f, 2.0f, "High-Mid Boost Frequency" },
-                { "mid_high_boost", 0.0f, 10.0f, 0.0f, "High-Mid Boost" },
-                { "high_pass_frequency", 0.0f, 7.0f, 0.0f, "High-Pass Frequency" },
-                { "low_pass_frequency", 0.0f, 5.0f, 0.0f, "Low-Pass Frequency" },
+                { "mid_high_boost", 0.0f, 8.0f, 0.0f, "High-Mid Boost" },              // audio-plugins#397: the MEQ-5's 8 dB
+                { "high_pass_frequency", 0.0f, 10.0f, 0.0f, "High-Pass Frequency" },   // audio-plugins#397: the HLF-3C's eleven positions
+                { "low_pass_frequency", 0.0f, 10.0f, 0.0f, "Low-Pass Frequency" },
                 // songsmithstudio#16 (version 4): the Output panel. 0 dB and off, so an older session sounds as it did.
                 { "output_trim", -24.0f, 24.0f, 0.0f, "Output Trim" },
                 { "auto_gain", 0.0f, 1.0f, 0.0f, "Auto Gain" },
@@ -864,9 +864,9 @@ public:
             expectEquals (ed->getLowCutKnob().getValueText(), juce::String ("-3.0 dB"), "a cut reads as minus");
             expectEquals (ed->getHighBoostKnob().getValueText(), juce::String ("+12.0 dB"));
             expectEquals (ed->getHighCutKnob().getValueText(), juce::String ("-4.0 dB"));
-            expectEquals (ed->getBandwidthKnob().getValueText(), juce::String ("Narrow"));
+            expectEquals (ed->getBandwidthKnob().getValueText(), juce::String ("Broad"));   // audio-plugins#397: 10 is broad, as on the EQP-1A
             setParam (p, Peq::highBandwidthId, 0.0f);
-            expectEquals (ed->getBandwidthKnob().getValueText(), juce::String ("Broad"));
+            expectEquals (ed->getBandwidthKnob().getValueText(), juce::String ("Sharp"));
             setParam (p, Peq::lowBoostId, 0.0f);
             expectEquals (ed->getLowBoostKnob().getValueText(), juce::String ("0.0 dB"));
         }

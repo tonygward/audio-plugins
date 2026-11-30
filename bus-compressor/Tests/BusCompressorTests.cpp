@@ -168,7 +168,7 @@ public:
             SongsmithBusCompressorProcessor p;
             struct Row { const char* id; float lo, hi, def; const char* name; };
             const Row rows[] = {
-                { "threshold", -15.0f, 10.0f, 4.0f, "Threshold" },
+                { "threshold", -15.0f, 15.0f, 4.0f, "Threshold" },   // audio-plugins#397: to +15, as published
                 { "ratio", 0.0f, 2.0f, 0.0f, "Ratio" },
                 { "attack", 0.0f, 5.0f, 4.0f, "Attack" },
                 { "release", 0.0f, 4.0f, 4.0f, "Release" },

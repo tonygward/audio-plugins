@@ -160,10 +160,11 @@ juce::String SongsmithPassiveEQEditor::cutText (float db)   { return (db > 0.05f
 
 juce::String SongsmithPassiveEQEditor::bandwidthText (float value)
 {
+    // audio-plugins#397: as on the EQP-1A, 0 is sharp and 10 is broad.
     if (value <= 0.05f)
-        return "Broad";
+        return "Sharp";
     if (value >= Peq::maxBandwidth - 0.05f)
-        return "Narrow";
+        return "Broad";
     return juce::String (value, 1);
 }
 
@@ -201,7 +202,7 @@ SongsmithPassiveEQEditor::SongsmithPassiveEQEditor (SongsmithPassiveEQProcessor&
                      "Low-pass frequency: the low-pass filter turns down sound above this pitch. Off leaves the top end untouched."),
       midLowKnob (p.apvts, midLowBoostId, "Boost", "Low-Mid Boost", marks ({ 0, 5, 10 }), [] (float v) { return boostText (v); }),
       midDipKnob (p.apvts, midDipId, "Dip", "Mid Dip", marks ({ 0, 5, 10 }), [] (float v) { return cutText (v); }),
-      midHighKnob (p.apvts, midHighBoostId, "Boost", "High-Mid Boost", marks ({ 0, 5, 10 }), [] (float v) { return boostText (v); }),
+      midHighKnob (p.apvts, midHighBoostId, "Boost", "High-Mid Boost", marks ({ 0, 4, 8 }), [] (float v) { return boostText (v); }),
       modeAttachment (*p.apvts.getParameter (modeId), [this] (float v) { shownMode = juce::jlimit (0, SongsmithPassive::numModes - 1, juce::roundToInt (v)); refreshMode(); }),
       bypassAttachment (p.apvts, bypassId, bypassButton),
       outputTrimAttachment (p.apvts, outputTrimId, outputPanel.getTrim()),
@@ -231,6 +232,8 @@ SongsmithPassiveEQEditor::SongsmithPassiveEQEditor (SongsmithPassiveEQProcessor&
     midLowSwitch.setRows (2);
     midDipSwitch.setRows (2);
     midHighSwitch.setRows (2);
+    highPassSwitch.setRows (2);   // audio-plugins#397: the HLF-3C's eleven positions, on two lines so every name fits
+    lowPassSwitch.setRows (2);
 
     // PEQ-04: the EQ Mode dropdown, in its own row under the title bar and outside the blue panel.
     for (int i = 0; i < modeNames().size(); ++i)
@@ -260,7 +263,7 @@ SongsmithPassiveEQEditor::SongsmithPassiveEQEditor (SongsmithPassiveEQProcessor&
                                   "Double-click for the default.");
     highBoostKnob.slider.setTooltip ("High Boost: lifts the top end around the chosen high boost frequency. Small amounts are often enough. "
                                      "Double-click for the default.");
-    bandwidthKnob.slider.setTooltip ("Bandwidth: how wide the high boost is. Broad lifts a wide area gently, narrow lifts a smaller area. "
+    bandwidthKnob.slider.setTooltip ("Bandwidth: how wide the high boost is. Turn it up for a broad lift of a wide area, down for a sharp lift of a smaller area, as on the original unit. "
                                      "Double-click for the default.");
     highCutKnob.slider.setTooltip ("High Cut: turns down everything above the chosen high cut frequency. Useful for taking the edge off a harsh sound. "
                                    "Double-click for the default.");

@@ -10,18 +10,18 @@
 //   Tone Shaper (inspired by the EQP-1A, the original and default mode):
 //     low shelf boost  (20, 30, 60 or 100 Hz, 0 to 13.5 dB)
 //     low shelf cut    (the same switch, 0 to 17.5 dB, with its corner a little higher: see below)
-//     high peak boost  (3, 4, 5, 8, 10, 12 or 16 kHz, 0 to 18 dB, adjustable bandwidth)
+//     high peak boost  (3, 4, 5, 8, 10, 12 or 16 kHz, 0 to 18 dB, Bandwidth 0 sharp to 10 broad, as on the EQP-1A)
 //     high shelf cut   (5, 10 or 20 kHz, 0 to 16 dB)
-//   Mid Shaper (inspired by the MEQ-5):
+//   Mid Shaper (inspired by the MEQ-5; audio-plugins#397: the MEQ-5's published switch positions and ranges):
 //     low-mid peak boost (200, 300, 500, 700 Hz or 1 kHz, 0 to 10 dB)
-//     mid peak dip       (200 Hz to 7 kHz in ten steps, 0 to 10 dB)
-//     high-mid peak boost (1.5, 2, 3, 4.5 or 6 kHz, 0 to 10 dB)
-//   Frequency Filter (inspired by the HLF-3C):
-//     high-pass filter (Off, 30, 50, 80, 120, 150, 200 or 500 Hz)
-//     low-pass filter  (Off, 3, 5, 7, 10 or 15 kHz)
+//     mid peak dip       (200, 300, 500, 700 Hz, 1, 1.5, 2, 3, 4, 5 or 7 kHz, 0 to 10 dB)
+//     high-mid peak boost (1.5, 2, 3, 4 or 5 kHz, 0 to 8 dB)
+//   Frequency Filter (inspired by the HLF-3C; audio-plugins#397: the HLF-3C's published switch positions, 12 dB per octave):
+//     high-pass filter (Off, 50, 80, 100, 150, 250, 500, 750 Hz, 1, 1.5 or 2 kHz)
+//     low-pass filter  (Off, 1.5, 2, 3, 4, 5, 6, 8, 10, 12 or 15 kHz)
 //
-// The EQP-1A frequency choices and gain ranges are the published panel values. The Mid Shaper and Frequency Filter
-// steps and every filter shape, the bandwidth mapping and the corner offset of the low cut are Songsmith design choices,
+// The switch positions and gain ranges of all three modes are the published panel values (pultec-eq/docs/reference.md).
+// Every filter shape, the bandwidth-to-Q mapping and the corner offset of the low cut are Songsmith design choices,
 // listed with their tests in pultec-eq/docs/reference.md. This is an inspired design, not a circuit model.
 // Changing a frequency switch or the mode fades from the old filters to the new ones over 20 ms, so it does not click.
 // Nothing here is latency: the filters are minimum phase biquads.
@@ -32,21 +32,24 @@ namespace SongsmithPassive
     inline constexpr std::array<float, 7> highBoostFrequencies { 3000.0f, 4000.0f, 5000.0f, 8000.0f, 10000.0f, 12000.0f, 16000.0f };
     inline constexpr std::array<float, 3> highCutFrequencies { 5000.0f, 10000.0f, 20000.0f };
 
-    // Mid Shaper (design choices).
+    // Mid Shaper: the MEQ-5's switch positions (audio-plugins#397).
     inline constexpr std::array<float, 5>  midLowFrequencies  { 200.0f, 300.0f, 500.0f, 700.0f, 1000.0f };
-    inline constexpr std::array<float, 10> midDipFrequencies  { 200.0f, 300.0f, 500.0f, 700.0f, 1000.0f, 1500.0f, 2000.0f, 3000.0f, 4500.0f, 7000.0f };
-    inline constexpr std::array<float, 5>  midHighFrequencies { 1500.0f, 2000.0f, 3000.0f, 4500.0f, 6000.0f };
+    inline constexpr std::array<float, 11> midDipFrequencies  { 200.0f, 300.0f, 500.0f, 700.0f, 1000.0f, 1500.0f, 2000.0f, 3000.0f, 4000.0f, 5000.0f, 7000.0f };
+    inline constexpr std::array<float, 5>  midHighFrequencies { 1500.0f, 2000.0f, 3000.0f, 4000.0f, 5000.0f };
 
-    // Frequency Filter (design choices). Position 0 is Off (the frequency 0 means "no filter").
-    inline constexpr std::array<float, 8> highPassFrequencies { 0.0f, 30.0f, 50.0f, 80.0f, 120.0f, 150.0f, 200.0f, 500.0f };
-    inline constexpr std::array<float, 6> lowPassFrequencies  { 0.0f, 3000.0f, 5000.0f, 7000.0f, 10000.0f, 15000.0f };
+    // Frequency Filter: the HLF-3C's switch positions (audio-plugins#397). Position 0 is Off (the frequency 0 means "no filter").
+    inline constexpr std::array<float, 11> highPassFrequencies { 0.0f, 50.0f, 80.0f, 100.0f, 150.0f, 250.0f, 500.0f, 750.0f, 1000.0f, 1500.0f, 2000.0f };
+    inline constexpr std::array<float, 11> lowPassFrequencies  { 0.0f, 1500.0f, 2000.0f, 3000.0f, 4000.0f, 5000.0f, 6000.0f, 8000.0f, 10000.0f, 12000.0f, 15000.0f };
 
     inline constexpr float maxLowBoostDb = 13.5f, maxLowCutDb = 17.5f, maxHighBoostDb = 18.0f, maxHighCutDb = 16.0f;
-    inline constexpr float maxMidBoostDb = 10.0f, maxMidDipDb = 10.0f;
+    inline constexpr float maxMidBoostDb = 10.0f, maxMidDipDb = 10.0f;   // the MEQ-5's low-mid peak and dip
+    inline constexpr float maxMidHighBoostDb = 8.0f;                     // the MEQ-5's high-mid peak (audio-plugins#397)
 
     // Design choices (see reference.md).
     inline constexpr float lowCutCornerRatio = 3.0f;    // the low cut's corner sits this far above the boost corner
-    inline constexpr float minBandwidthQ = 0.35f, maxBandwidthQ = 3.0f;   // broad to narrow high boost
+    inline constexpr float minBandwidthQ = 0.35f, maxBandwidthQ = 3.0f;   // the broadest and sharpest high boost
+    // audio-plugins#397: Bandwidth turns as on the EQP-1A, 0 sharp (Q 3) to 10 broad (Q 0.35). Before, 0 was broad.
+    inline double bandwidthQ (float bandwidth01) noexcept { return maxBandwidthQ - (maxBandwidthQ - minBandwidthQ) * (double) bandwidth01; }
     inline constexpr float shelfQ = 0.5f;               // gentle shelves (Butterworth-like is 0.707)
     inline constexpr float midBoostQ = 0.55f, midDipQ = 0.6f;             // broad mid shapes, wider than the high boost's narrowest
     inline constexpr float filterQ = 0.7071f;           // each filter is one 12 dB per octave section, flat in the pass band
@@ -64,21 +67,21 @@ namespace SongsmithPassive
         float lowCutDb = 0.0f;              // 0..17.5
         int   highBoostFrequencyIndex = 3;  // 0..6
         float highBoostDb = 0.0f;           // 0..18
-        float bandwidth = 0.5f;             // 0 (broad) to 1 (narrow)
+        float bandwidth = 0.5f;             // 0 (sharp) to 1 (broad), as on the EQP-1A (audio-plugins#397)
         int   highCutFrequencyIndex = 1;    // 0..2
         float highCutDb = 0.0f;             // 0..16
 
         // Mid Shaper
         int   midLowFrequencyIndex = 2;     // 0..4 (500 Hz)
         float midLowBoostDb = 0.0f;         // 0..10
-        int   midDipFrequencyIndex = 4;     // 0..9 (1 kHz)
+        int   midDipFrequencyIndex = 4;     // 0..10 (1 kHz)
         float midDipDb = 0.0f;              // 0..10
         int   midHighFrequencyIndex = 2;    // 0..4 (3 kHz)
-        float midHighBoostDb = 0.0f;        // 0..10
+        float midHighBoostDb = 0.0f;        // 0..8
 
         // Frequency Filter
-        int   highPassIndex = 0;            // 0..7, 0 = Off
-        int   lowPassIndex = 0;             // 0..5, 0 = Off
+        int   highPassIndex = 0;            // 0..10, 0 = Off
+        int   lowPassIndex = 0;             // 0..10, 0 = Off
     };
 
     struct Biquad

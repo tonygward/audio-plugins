@@ -1,0 +1,93 @@
+{
+  "title": "Teletronix LA-2A (Silver, Grey) and UREI LA-3A (Solid State)",
+  "format": 1,
+  "measurements": [
+    {
+      "unit": "Teletronix LA-2A",
+      "id": "attack",
+      "kind": "published",
+      "quantity": "attack_to_63_percent_ms",
+      "conditions": {
+        "model": "silver",
+        "peakReduction": 50,
+        "levelDb": -6
+      },
+      "units": "ms",
+      "source": "Universal Audio, Teletronix LA-2A specification",
+      "url": "https://help.uaudio.com/hc/en-us/articles/206356233-Teletronix-LA-2A-Classic-Leveling-Amplifier",
+      "statement": "Attack time: 10 milliseconds average",
+      "value": 10,
+      "tolerance": 4,
+      "note": "Average, programme dependent; the tolerance covers that."
+    },
+    {
+      "unit": "Teletronix LA-2A",
+      "id": "release-to-half",
+      "kind": "published",
+      "quantity": "release_to_50_percent_ms",
+      "conditions": {
+        "model": "silver",
+        "peakReduction": 50,
+        "levelDb": -12,
+        "signalSeconds": 0.3
+      },
+      "units": "ms",
+      "source": "Universal Audio, Teletronix LA-2A specification",
+      "url": "https://help.uaudio.com/hc/en-us/articles/206356233-Teletronix-LA-2A-Classic-Leveling-Amplifier",
+      "statement": "Release time: approximately 0.06 seconds for 50% release",
+      "value": 60,
+      "tolerance": 20
+    },
+    {
+      "unit": "Teletronix LA-2A",
+      "id": "compress-ratio",
+      "kind": "published",
+      "quantity": "settled_ratio",
+      "conditions": {
+        "model": "silver",
+        "limit": false
+      },
+      "units": ":1",
+      "source": "Universal Audio, LA-2A Tube Compressor manual",
+      "url": "https://help.uaudio.com/hc/en-us/articles/19378009641748-LA-2A-Tube-Compressor-Manual",
+      "statement": "Compress mode gives a ratio of approximately 3:1",
+      "value": 3,
+      "tolerance": 0.5,
+      "note": "Nonlinear and frequency dependent on the unit, so \"approximately\"."
+    },
+    {
+      "unit": "Teletronix LA-2A",
+      "id": "limit-ratio",
+      "kind": "published",
+      "quantity": "settled_ratio",
+      "conditions": {
+        "model": "silver",
+        "limit": true
+      },
+      "units": ":1",
+      "source": "Universal Audio, LA-2A Tube Compressor manual",
+      "url": "https://help.uaudio.com/hc/en-us/articles/19378009641748-LA-2A-Tube-Compressor-Manual",
+      "statement": "Limit gives approximately infinity:1",
+      "min": 20,
+      "max": 1000000000,
+      "note": "Infinity to 1 is checked as 20 to 1 or firmer."
+    },
+    {
+      "unit": "UREI LA-3A",
+      "id": "attack",
+      "kind": "published",
+      "quantity": "attack_to_63_percent_ms",
+      "conditions": {
+        "model": "solidState",
+        "peakReduction": 50,
+        "levelDb": -6
+      },
+      "units": "ms",
+      "source": "UREI, Model LA-3A Leveling Amplifier catalogue",
+      "url": "https://www.steampoweredradio.com/pdf/urei/catalogs/UREI%20Model%20LA-3A%20Leveling%20Amplifier%20Catalog.pdf",
+      "statement": "Attack time: less than 250 microseconds to 0.5 milliseconds depending on program material",
+      "min": 0.2,
+      "max": 0.55
+    }
+  ]
+}

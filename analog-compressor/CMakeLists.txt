@@ -95,9 +95,10 @@ target_link_libraries(SongsmithAnalogCompressor
 if(FET_BUILD_TESTS)
     juce_add_console_app(AnalogCompressorTests PRODUCT_NAME "AnalogCompressorTests")
 
-    target_sources(AnalogCompressorTests PRIVATE Tests/AnalogCompressorTests.cpp Tests/EngineTests.cpp Tests/ColourTests.cpp Tests/AllButtonsEditorTests.cpp Tests/PresetTests.cpp ${FET_SOURCES})
+    target_sources(AnalogCompressorTests PRIVATE Tests/ReferenceTests.cpp Tests/AnalogCompressorTests.cpp Tests/EngineTests.cpp Tests/ColourTests.cpp Tests/AllButtonsEditorTests.cpp Tests/PresetTests.cpp ${FET_SOURCES})
     target_include_directories(AnalogCompressorTests PRIVATE Source)
     target_compile_definitions(AnalogCompressorTests PRIVATE
+        "SONGSMITH_REFERENCE_FILE=\"${CMAKE_CURRENT_SOURCE_DIR}/../shared/reference-measurements/analog-compressor.json\""   # audio-plugins#397
         ${FET_DEFINITIONS}
         "JucePlugin_Name=\"${FET_PRODUCT_NAME}\""
         "JucePlugin_Manufacturer=\"${FET_COMPANY_NAME}\""
@@ -116,3 +117,7 @@ if(FET_BUILD_TESTS)
             juce::juce_recommended_lto_flags
             juce::juce_recommended_warning_flags)
 endif()
+
+# audio-plugins#397: line coverage of the tests (off unless -DSONGSMITH_COVERAGE=ON; see shared/cmake/SongsmithCoverage.cmake).
+include(${CMAKE_CURRENT_SOURCE_DIR}/../shared/cmake/SongsmithCoverage.cmake)
+songsmith_enable_coverage(AnalogCompressorTests)

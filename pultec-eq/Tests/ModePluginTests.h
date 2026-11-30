@@ -62,7 +62,7 @@ public:
             // Sound: the same as a processor set by hand to those Tone Shaper values, with the mode left alone.
             SongsmithPassiveEQProcessor reference;
             for (auto [id, value] : { std::pair<const char*, float> { Peq::lowFrequencyId, 3.0f }, { Peq::lowBoostId, 6.0f }, { Peq::lowCutId, 2.5f },
-                                      { Peq::highBoostFrequencyId, 5.0f }, { Peq::highBoostId, 7.0f }, { Peq::highBandwidthId, 2.5f },
+                                      { Peq::highBoostFrequencyId, 5.0f }, { Peq::highBoostId, 7.0f }, { Peq::highBandwidthId, 7.5f },   // 2.5 then, turned round (audio-plugins#397)
                                       { Peq::highCutFrequencyId, 2.0f }, { Peq::highCutId, 3.0f } })
                 setParam (reference, id, value);
             prepare (oldSession, 48000.0, 256);
@@ -82,7 +82,7 @@ public:
 
             // Saving now records the new version, and loading that back keeps everything.
             expectEquals (oldSession.createState().getProperty ("stateVersion", 0).operator int(), SongsmithPassiveEQProcessor::stateVersion);
-            expectEquals (SongsmithPassiveEQProcessor::stateVersion, 5);   // 4: songsmithstudio#16 added Output Trim and Auto Gain; 5: audio-plugins#376 added Oversampling
+            expectEquals (SongsmithPassiveEQProcessor::stateVersion, 6);   // 4: songsmithstudio#16 added Output Trim and Auto Gain; 5: audio-plugins#376 added Oversampling; 6: audio-plugins#397
         }
 
         beginTest ("Backward compatibility: a preset file saved before the modes loads as Tone Shaper, even from another mode");
@@ -120,27 +120,35 @@ public:
             Peq::Presets::setDefaultFolderRootForTesting ({});
         }
 
-        beginTest ("PEQ-05: a session or a preset file saved with the earlier filter steps keeps the same frequencies");
+        beginTest ("PEQ-05 and audio-plugins#397: a session or a preset file saved with earlier filter steps moves to the nearest HLF-3C step");
         {
-            // Version 2 (0.5.52): high-pass Off, 30, 50, 80, 120, 200 Hz; low-pass Off, 5, 7, 10, 15 kHz.
+            // Version 2 (0.5.52): high-pass Off, 30, 50, 80, 120, 200 Hz; low-pass Off, 5, 7, 10, 15 kHz. PEQ-05 kept those frequencies;
+            // audio-plugins#397 then moves each to the nearest of the HLF-3C's positions (on a log scale).
             SongsmithPassiveEQProcessor a;
             setParam (a, Peq::modeId, 2.0f);
-            setParam (a, Peq::highPassFrequencyId, 5.0f);   // 200 Hz then
-            setParam (a, Peq::lowPassFrequencyId, 3.0f);    // 10 kHz then
+            setParam (a, Peq::highPassFrequencyId, 5.0f);   // 200 Hz in version 2
+            setParam (a, Peq::lowPassFrequencyId, 3.0f);    // 10 kHz in version 2
             auto saved = a.createState();
             saved.setProperty ("stateVersion", 2, nullptr);
             SongsmithPassiveEQProcessor b;
             b.restoreFromValueTree (saved);
-            expectEquals (SongsmithPassive::highPassFrequencies[(size_t) getParam (b, Peq::highPassFrequencyId)], 200.0f, "200 Hz stays 200 Hz");
+            expectEquals (SongsmithPassive::highPassFrequencies[(size_t) getParam (b, Peq::highPassFrequencyId)], 250.0f, "200 Hz goes to the nearest step, 250 Hz");
             expectEquals (SongsmithPassive::lowPassFrequencies[(size_t) getParam (b, Peq::lowPassFrequencyId)], 10000.0f, "10 kHz stays 10 kHz");
-            const float oldHighPassHz[] = { 0.0f, 30.0f, 50.0f, 80.0f, 120.0f, 200.0f };
+            const float oldHighPassHz[] = { 0.0f, 30.0f, 50.0f, 80.0f, 120.0f, 200.0f }, nowHighPassHz[] = { 0.0f, 50.0f, 50.0f, 80.0f, 100.0f, 250.0f };
             for (int oldIndex = 0; oldIndex < 6; ++oldIndex)
-                expectEquals (SongsmithPassive::highPassFrequencies[(size_t) Peq::migratedHighPassIndex (oldIndex)], oldHighPassHz[oldIndex], "every old high-pass step");
-            const float oldLowPassHz[] = { 0.0f, 5000.0f, 7000.0f, 10000.0f, 15000.0f };
+            {
+                const float v5 = (float) Peq::migratedHighPassIndex (oldIndex);
+                expectEquals (SongsmithPassive::highPassFrequencies[(size_t) Peq::migratedBefore397 (Peq::highPassFrequencyId, v5)], nowHighPassHz[oldIndex],
+                              "old high-pass step " + juce::String (oldHighPassHz[oldIndex]));
+            }
+            const float nowLowPassHz[] = { 0.0f, 5000.0f, 8000.0f, 10000.0f, 15000.0f };
             for (int oldIndex = 0; oldIndex < 5; ++oldIndex)
-                expectEquals (SongsmithPassive::lowPassFrequencies[(size_t) Peq::migratedLowPassIndex (oldIndex)], oldLowPassHz[oldIndex], "every old low-pass step");
+            {
+                const float v5 = (float) Peq::migratedLowPassIndex (oldIndex);
+                expectEquals (SongsmithPassive::lowPassFrequencies[(size_t) Peq::migratedBefore397 (Peq::lowPassFrequencyId, v5)], nowLowPassHz[oldIndex], "every old low-pass step");
+            }
 
-            // The same session saved now (version 3) is not remapped.
+            // The same session saved now (version 6) is not remapped.
             const auto block = stateOf (a);
             SongsmithPassiveEQProcessor c;
             c.setStateInformation (block.getData(), (int) block.getSize());
@@ -162,18 +170,68 @@ public:
                 expect (xml.writeTo (file));
                 juce::String error;
                 expect (p.presets.loadFile (file, error), error);
-                expectEquals (SongsmithPassive::highPassFrequencies[(size_t) getParam (p, Peq::highPassFrequencyId)], 200.0f, "an old preset keeps 200 Hz");
-                expectEquals (SongsmithPassive::lowPassFrequencies[(size_t) getParam (p, Peq::lowPassFrequencyId)], 15000.0f, "and 15 kHz");
+                expectEquals (SongsmithPassive::highPassFrequencies[(size_t) getParam (p, Peq::highPassFrequencyId)], 250.0f, "an old preset's 200 Hz goes to 250 Hz");
+                expectEquals (SongsmithPassive::lowPassFrequencies[(size_t) getParam (p, Peq::lowPassFrequencyId)], 15000.0f, "and 15 kHz stays");
 
-                // A preset saved now is version 2 and loads exactly as saved.
-                setParam (p, Peq::highPassFrequencyId, 7.0f);   // 500 Hz
-                setParam (p, Peq::lowPassFrequencyId, 1.0f);    // 3 kHz
+                // A preset saved now is version 3 and loads exactly as saved.
+                setParam (p, Peq::highPassFrequencyId, 7.0f);   // 750 Hz
+                setParam (p, Peq::lowPassFrequencyId, 1.0f);    // 1.5 kHz
                 expect (p.presets.saveAs ("New Filter", error), error);
                 setParam (p, Peq::highPassFrequencyId, 0.0f);
                 setParam (p, Peq::lowPassFrequencyId, 0.0f);
                 expect (p.presets.loadFile (folder.getChildFile ("New Filter.sspreset"), error), error);
                 expectEquals (getParam (p, Peq::highPassFrequencyId), 7.0f, "a new preset is not remapped");
                 expectEquals (getParam (p, Peq::lowPassFrequencyId), 1.0f);
+            }
+            root.deleteRecursively();
+            Peq::Presets::setDefaultFolderRootForTesting ({});
+        }
+
+        beginTest ("audio-plugins#397: a session saved before keeps the same width of high boost and moves the Mid Shaper to the nearest MEQ-5 step");
+        {
+            SongsmithPassiveEQProcessor a;
+            setParam (a, Peq::highBandwidthId, 2.0f);       // fairly broad then (0 was broad)
+            setParam (a, Peq::midDipFrequencyId, 8.0f);     // 4.5 kHz then
+            setParam (a, Peq::midHighFrequencyId, 4.0f);    // 6 kHz then
+            setParam (a, Peq::midHighBoostId, 8.0f);
+            auto saved = a.createState();
+            saved.setProperty ("stateVersion", 5, nullptr);
+            // A version 5 session stored the High-Mid Boost before it was capped: put 9.5 dB in the saved tree directly.
+            for (int i = 0; i < saved.getNumChildren(); ++i)
+                if (saved.getChild (i).getProperty ("id").toString() == Peq::midHighBoostId)
+                    saved.getChild (i).setProperty ("value", 9.5f, nullptr);
+            SongsmithPassiveEQProcessor b;
+            b.restoreFromValueTree (saved);
+            expectWithinAbsoluteError (getParam (b, Peq::highBandwidthId), 8.0f, 1.0e-4f, "Bandwidth turned round: 2 then is 8 now");
+            expectWithinAbsoluteError ((float) SongsmithPassive::bandwidthQ (getParam (b, Peq::highBandwidthId) / Peq::maxBandwidth),
+                                       (float) (SongsmithPassive::minBandwidthQ + (SongsmithPassive::maxBandwidthQ - SongsmithPassive::minBandwidthQ) * 0.2),
+                                       1.0e-5f, "the same Q as the old Bandwidth 2 had, so it sounds the same");
+            expectEquals (SongsmithPassive::midDipFrequencies[(size_t) getParam (b, Peq::midDipFrequencyId)], 5000.0f, "4.5 kHz goes to the nearest step, 5 kHz");
+            expectEquals (SongsmithPassive::midHighFrequencies[(size_t) getParam (b, Peq::midHighFrequencyId)], 5000.0f, "6 kHz goes to 5 kHz, the MEQ-5's highest");
+            expectWithinAbsoluteError (getParam (b, Peq::midHighBoostId), 8.0f, 1.0e-4f, "the High-Mid Boost is capped at the MEQ-5's 8 dB");
+
+            // A current session is not touched.
+            SongsmithPassiveEQProcessor c;
+            c.restoreFromValueTree (a.createState());
+            expectWithinAbsoluteError (getParam (c, Peq::highBandwidthId), 2.0f, 1.0e-4f, "a session saved now loads as saved");
+
+            // A preset file from before (version 2) is turned round the same way.
+            const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("peq-397-" + juce::String (juce::Random::getSystemRandom().nextInt()));
+            Peq::Presets::setDefaultFolderRootForTesting (root);
+            {
+                SongsmithPassiveEQProcessor p;
+                const auto folder = p.presets.getUserFolder();
+                folder.createDirectory();
+                juce::XmlElement xml (Peq::Presets::rootTag);
+                xml.setAttribute ("version", 2);
+                xml.setAttribute (Peq::highBandwidthId, 3.0);
+                xml.setAttribute (Peq::midDipFrequencyId, 8.0);   // 4.5 kHz
+                const auto file = folder.getChildFile ("Before 397.sspreset");
+                expect (xml.writeTo (file));
+                juce::String error;
+                expect (p.presets.loadFile (file, error), error);
+                expectWithinAbsoluteError (getParam (p, Peq::highBandwidthId), 7.0f, 1.0e-4f, "a preset's Bandwidth 3 is 7 now");
+                expectEquals (SongsmithPassive::midDipFrequencies[(size_t) getParam (p, Peq::midDipFrequencyId)], 5000.0f);
             }
             root.deleteRecursively();
             Peq::Presets::setDefaultFolderRootForTesting ({});
@@ -576,12 +634,13 @@ public:
             setParam (p, Peq::modeId, 1.0f);
             auto ed = make (p, L::defaultWidth);
             auto& dip = ed->getMidDipSwitch();
-            expectEquals (dip.getNumButtons(), 10);
+            expectEquals (dip.getNumButtons(), 11);   // audio-plugins#397: the MEQ-5's eleven dip positions
             expectEquals (dip.getRows(), 2);
             expectEquals (dip.getButton (0).getButtonText(), juce::String ("200 Hz"));
             expectEquals (dip.getButton (5).getButtonText(), juce::String ("1.5 kHz"));
-            expectEquals (dip.getButton (9).getButtonText(), juce::String ("7 kHz"));
-            expect (dip.getButton (5).getY() > dip.getButton (0).getY(), "the second row is below the first");
+            expectEquals (dip.getButton (8).getButtonText(), juce::String ("4 kHz"));
+            expectEquals (dip.getButton (10).getButtonText(), juce::String ("7 kHz"));
+            expect (dip.getButton (10).getY() > dip.getButton (0).getY(), "the second row is below the first");
             dip.getButton (7).onClick();
             expectEquals (getParam (p, Peq::midDipFrequencyId), 7.0f);
             expect (dip.getButton (7).getToggleState() && ! dip.getButton (4).getToggleState(), "the chosen one is lit");
@@ -589,8 +648,8 @@ public:
             setParam (p, Peq::modeId, 2.0f);
             auto f = make (p, L::defaultWidth);
             expectEquals (f->getHighPassSwitch().getButton (0).getButtonText(), juce::String ("Off"));
-            expectEquals (f->getHighPassSwitch().getNumButtons(), 8);
-            expectEquals (f->getLowPassSwitch().getNumButtons(), 6);
+            expectEquals (f->getHighPassSwitch().getNumButtons(), 11);   // audio-plugins#397: the HLF-3C's positions
+            expectEquals (f->getLowPassSwitch().getNumButtons(), 11);
             f->getLowPassSwitch().getButton (3).onClick();
             expectEquals (getParam (p, Peq::lowPassFrequencyId), 3.0f);
         }

@@ -93,9 +93,10 @@ target_link_libraries(SongsmithBusCompressor
 if(BUS_BUILD_TESTS)
     juce_add_console_app(BusCompressorTests PRODUCT_NAME "BusCompressorTests")
 
-    target_sources(BusCompressorTests PRIVATE Tests/BusCompressorTests.cpp Tests/EngineTests.cpp ${BUS_SOURCES})
+    target_sources(BusCompressorTests PRIVATE Tests/ReferenceTests.cpp Tests/BusCompressorTests.cpp Tests/EngineTests.cpp ${BUS_SOURCES})
     target_include_directories(BusCompressorTests PRIVATE Source)
     target_compile_definitions(BusCompressorTests PRIVATE
+        "SONGSMITH_REFERENCE_FILE=\"${CMAKE_CURRENT_SOURCE_DIR}/../shared/reference-measurements/bus-compressor.json\""   # audio-plugins#397
         ${BUS_DEFINITIONS}
         "JucePlugin_Name=\"${BUS_PRODUCT_NAME}\""
         "JucePlugin_Manufacturer=\"${BUS_COMPANY_NAME}\""
@@ -115,3 +116,7 @@ if(BUS_BUILD_TESTS)
             juce::juce_recommended_lto_flags
             juce::juce_recommended_warning_flags)
 endif()
+
+# audio-plugins#397: line coverage of the tests (off unless -DSONGSMITH_COVERAGE=ON; see shared/cmake/SongsmithCoverage.cmake).
+include(${CMAKE_CURRENT_SOURCE_DIR}/../shared/cmake/SongsmithCoverage.cmake)
+songsmith_enable_coverage(BusCompressorTests)
