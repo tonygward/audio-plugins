@@ -95,13 +95,7 @@
       "url": "https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf",
       "statement": "Ratio: 4:1, 8:1, 12:1, 20:1",
       "value": 8,
-      "tolerance": 0.8,
-      "knownDeviation": {
-        "issue": "https://github.com/tonygward/audio-plugins/issues/398",
-        "min": 6.9,
-        "max": 7.5,
-        "note": "Measured 7.2, 9.5 and 13.3 to 1: the soft knee sits on the output inside the feedback loop, so the slope is not reached 20 to 30 dB over."
-      }
+      "tolerance": 0.8
     },
     {
       "unit": "UREI 1176LN (Rev D)",
@@ -116,13 +110,7 @@
       "url": "https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf",
       "statement": "Ratio: 4:1, 8:1, 12:1, 20:1",
       "value": 12,
-      "tolerance": 1.2000000000000002,
-      "knownDeviation": {
-        "issue": "https://github.com/tonygward/audio-plugins/issues/398",
-        "min": 9.1,
-        "max": 9.9,
-        "note": "Measured 7.2, 9.5 and 13.3 to 1: the soft knee sits on the output inside the feedback loop, so the slope is not reached 20 to 30 dB over."
-      }
+      "tolerance": 1.2000000000000002
     },
     {
       "unit": "UREI 1176LN (Rev D)",
@@ -137,13 +125,7 @@
       "url": "https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf",
       "statement": "Ratio: 4:1, 8:1, 12:1, 20:1",
       "value": 20,
-      "tolerance": 2,
-      "knownDeviation": {
-        "issue": "https://github.com/tonygward/audio-plugins/issues/398",
-        "min": 12.8,
-        "max": 13.8,
-        "note": "Measured 7.2, 9.5 and 13.3 to 1: the soft knee sits on the output inside the feedback loop, so the slope is not reached 20 to 30 dB over."
-      }
+      "tolerance": 2
     }
   ]
 }

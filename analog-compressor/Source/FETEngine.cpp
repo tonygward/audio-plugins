@@ -25,6 +25,34 @@ namespace FET
             return (over + h) / width;
         }
 
+        // audio-plugins#398: the side chain for a knee measured at the INPUT. The steady state of the loop,
+        // G = F(L - G - T), is then exactly the quadratic soft knee  G = c knee(L - T, w)  with c = k / (k + 1)
+        // = 1 - 1/ratio: no gain reduction below T - w/2, exactly 1/ratio above T + w/2, and a smooth curve
+        // between. (Applying knee() to the output instead stretches the knee by about the ratio as seen
+        // from the input, which is why 8, 12 and 20 to 1 used to measure 7.2, 9.5 and 13.3.)
+        // Inverting  o = x - c knee(x)  in the knee: with d = 1 - 2 c (o + w/2) / w,
+        //   F(o) = w (1 - sqrt d)^2 / (2 c),   F'(o) = (1 - sqrt d) / sqrt d,
+        // which meets 0 at the foot and k o (slope k) at the top, value and slope continuous.
+        inline float inputKnee (float over, float width, float k) noexcept
+        {
+            const float h = 0.5f * width;
+            if (over <= -h || k <= 0.0f) return 0.0f;
+            const float c = k / (k + 1.0f);
+            if (over >= h * (1.0f - c)) return k * over;
+            const float s = 1.0f - std::sqrt (std::max (0.0f, 1.0f - 2.0f * c * (over + h) / width));
+            return width * s * s / (2.0f * c);
+        }
+
+        inline float inputKneeSlope (float over, float width, float k) noexcept
+        {
+            const float h = 0.5f * width;
+            if (over <= -h || k <= 0.0f) return 0.0f;
+            const float c = k / (k + 1.0f);
+            if (over >= h * (1.0f - c)) return k;
+            const float r = std::sqrt (std::max (1.0f / ((k + 1.0f) * (k + 1.0f)), 1.0f - 2.0f * c * (over + h) / width));
+            return (1.0f - r) / r;
+        }
+
         inline double logInterp (double from, double to, float knob) noexcept
         {
             const double t = std::clamp ((knob - 1.0) / 6.0, 0.0, 1.0);
@@ -175,11 +203,21 @@ namespace FET
         grOffCoeff   = coeffFor (grOffFadeSeconds, fs);
     }
 
+    float Engine::sideChainDb (float over) const noexcept
+    {
+        return allButtons ? k * knee (over, kneeDb) : inputKnee (over, kneeDb, k);
+    }
+
+    float Engine::sideChainSlope (float over) const noexcept
+    {
+        return allButtons ? k * kneeSlope (over, kneeDb) : inputKneeSlope (over, kneeDb, k);
+    }
+
     float Engine::solve (float levelDb, float g0) const noexcept
     {
         // All Buttons over-compression: extra GR from the input overshoot (independent of G).
         const float extra = overSlope * std::max (0.0f, levelDb - thresholdDb - overStartDb);
-        const float target0 = k * knee (levelDb - g0 - thresholdDb, kneeDb) + extra;
+        const float target0 = sideChainDb (levelDb - g0 - thresholdDb) + extra;
         float a = target0 > g0 ? attackCoeff : releaseCoeff;
 
         if (allButtons)
@@ -204,13 +242,13 @@ namespace FET
         for (int it = 0; it < 8; ++it)
         {
             const float over = levelDb - g - thresholdDb;
-            const float f = g - g0 - a * (k * knee (over, kneeDb) + extra - g0);
+            const float f = g - g0 - a * (sideChainDb (over) + extra - g0);
             if (std::abs (f) < 1.0e-6f)
                 break;
 
             if (f > 0.0f) hi = g; else lo = g;
 
-            const float df = 1.0f + a * k * kneeSlope (over, kneeDb);
+            const float df = 1.0f + a * sideChainSlope (over);
             float next = g - f / df;
             if (! (next > lo && next < hi))
                 next = 0.5f * (lo + hi);   // Newton left the bracket: bisect
@@ -238,7 +276,7 @@ namespace FET
         auto u  = [] (double g) { return std::expm1 (g * c); };
         auto du = [] (double g) { return c * std::exp (g * c); };
         auto gOf = [] (double uu) { return std::log1p (std::max (0.0, uu)) / c; };
-        auto target = [&] (double g) { return (double) (k * knee (levelDb - (float) g - thresholdDb, kneeDb) + extra); };
+        auto target = [&] (double g) { return (double) (sideChainDb (levelDb - (float) g - thresholdDb) + extra); };
 
         const double g0 = g0f, a = af, u0 = u (g0);
         double lo = gOf (u0 + a * (u (target (g0)) - u0)), hi = g0;
@@ -255,7 +293,7 @@ namespace FET
 
             if (f > 0.0) hi = x; else lo = x;
 
-            const double df = du (x) + a * du (tg) * k * kneeSlope ((float) over, kneeDb);
+            const double df = du (x) + a * du (tg) * sideChainSlope ((float) over);
             double next = x - f / df;
             if (! (next > lo && next < hi))
                 next = 0.5 * (lo + hi);   // Newton left the bracket: bisect
@@ -343,7 +381,7 @@ namespace FET
         {
             const float mid = 0.5f * (lo + hi);
             const float extra = overSlope * std::max (0.0f, levelDb - thresholdDb - overStartDb);
-            if (mid - k * knee (levelDb - mid - thresholdDb, kneeDb) - extra > 0.0f) hi = mid; else lo = mid;
+            if (mid - sideChainDb (levelDb - mid - thresholdDb) - extra > 0.0f) hi = mid; else lo = mid;
         }
         return 0.5f * (lo + hi);
     }

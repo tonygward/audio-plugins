@@ -3,6 +3,10 @@
 Every Songsmith plugin, installer and release shares one version number, kept in the `VERSION` file. Each version has one release on the [Releases page](https://github.com/tonygward/audio-plugins/releases), tagged `vX.Y.Z`. Releases from before one shared version keep the tags they had (`v0.2.0` to `v0.4.0`, `compressor-v0.1.0`, `maximizer-v0.1.0`, `studio-v1.0.0`), and the plugin changelogs ([Songsmith EQ](eq/CHANGELOG.md), [Songsmith Maximiser](maximiser/CHANGELOG.md)) hold their earlier entries. Versions 1.1.0 to 1.3.8 came first: the suite was then renumbered to 0.5.0, which is why the numbers below 0.5.0 are higher.
 
 
+## Unreleased
+
+- **Songsmith Analog Compressor: the 8, 12 and 20 ratios now compress at their full ratio.** On loud peaks the 8:1, 12:1 and 20:1 buttons used to act more like 7, 9.5 and 13 to 1; they now hold exactly 8, 12 and 20 to 1 once the level is well over the threshold, as published for the original (4:1 already did). Around the usual working level the amount of compression is the same as before, so projects sound almost the same; on very loud peaks they are held about 1 dB more firmly. There is nothing you need to do.
+
 ## 0.5.93
 
 - **Songsmith Passive EQ: the switches and Bandwidth now match the original units.** **Bandwidth** turns the way it does on the hardware: 0 is a sharp lift and 10 a broad one. The **Mid Shaper** has the original's positions (the Mid Dip now has eleven, including 4 and 5 kHz, and the High-Mid Boost goes from 1.5 to 5 kHz, up to 8 dB), and the **Frequency Filter** has the original's eleven positions on each filter (High-Pass 50 Hz to 2 kHz, Low-Pass 1.5 to 15 kHz). Your projects and presets open with each switch on the nearest new position and Bandwidth turned round, so the high boost keeps the same width; a setting between two positions moves a little (4.5 kHz becomes 5 kHz, for example). If a project used those switches, have a quick listen.
