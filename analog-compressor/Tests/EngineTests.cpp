@@ -42,6 +42,16 @@ struct TransferTests final : juce::UnitTest
             const float out1 = in1 - e.staticGainReductionDb (in1), out2 = in2 - e.staticGainReductionDb (in2);
             expectWithinAbsoluteError ((out2 - out1) / 10.0f, 1.0f / ratio, 0.01f, "slope above the knee");
 
+            // audio-plugins#398: the knee is measured at the input. The curve is exactly the quadratic soft knee
+            // of width w centred on the threshold, so the slope is 1 / ratio from just w/2 over the threshold.
+            for (float x = -0.75f * w; x <= 1.5f * w; x += 0.25f)
+            {
+                const float h = 0.5f * w, c = 1.0f - 1.0f / ratio;
+                const float expected = x <= -h ? 0.0f : x >= h ? c * x : c * (x + h) * (x + h) / (2.0f * w);
+                expectWithinAbsoluteError (e.staticGainReductionDb (t + x), expected, 1.0e-3f,
+                                           "input-referenced knee at " + juce::String (x, 2) + " dB over");
+            }
+
             // Monotonic, continuous (soft knee) and never above unity gain.
             float prevOut = -200.0f, prevSlope = 0.0f;
             bool monotonic = true, smooth = true, nonNegative = true;

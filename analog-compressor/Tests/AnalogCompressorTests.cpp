@@ -1028,7 +1028,7 @@ struct TwoToOneTests final : juce::UnitTest
             using E = Engine;
             expectEquals (E::numHardwareRatios, 4);
             expectEquals (E::gentleRatioIndex, 4);
-            const float ratios[] = { 4.0f, 8.0f, 12.0f, 20.0f }, thresholds[] = { -19.5f, -17.0f, -15.5f, -13.8f }, knees[] = { 10.0f, 8.0f, 7.0f, 6.0f };
+            const float ratios[] = { 4.0f, 8.0f, 12.0f, 20.0f }, thresholds[] = { -20.6f, -18.7f, -17.4f, -15.6f } /* audio-plugins#398 */, knees[] = { 10.0f, 8.0f, 7.0f, 6.0f };
             for (int i = 0; i < 4; ++i)
             {
                 expectEquals (E::ratios[(size_t) i], ratios[i]);

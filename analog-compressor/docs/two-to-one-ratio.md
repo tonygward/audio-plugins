@@ -16,7 +16,7 @@ A fifth ratio button, **2:1**, for gentle compression on acoustic guitar, vocals
 | | 4:1 | 2:1 |
 |---|---|---|
 | Ratio above the knee | 4:1 | 2:1 |
-| Threshold (peak dBFS) | -19.5 | -22.0 |
+| Threshold (peak dBFS) | -20.6 | -22.1 |
 | Knee width | 10 dB | 10 dB |
 
 The threshold and knee are Songsmith choices. Because 2:1 starts a little lower, it eases in earlier but removes less gain at loud levels: above about -14.5 dBFS peak it takes off less gain than 4:1. Attack and release timing use the same model as the other ratios, and Ignore Below, oversampling, stereo link, bypass and latency are unchanged because 2:1 is only another row in the engine's gain-computer table (`FETEngine.h`, index 4). Later model variants (ACOMP-10) can reuse that row rather than add a second gain computer.

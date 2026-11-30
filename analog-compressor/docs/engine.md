@@ -22,7 +22,7 @@ The fixed pre-amp gain between the FET and the detector is folded into the thres
 Gain reduction `G` is in dB, ≥ 0. The applied gain is `10^(-G/20)`. For each sample:
 
 1. **Level.** `L` is the peak of `|x|` over the channels, in dBFS (floor -150 dB). This is the full-wave rectifier (CR2/CR3, UG p. 10). `x` is the sample *before* the gain cell, so the output level is `L - G`.
-2. **Gain computer.** The steady-state target is `k · knee(L - G - T)`, with `k = ratio - 1`. A detector on the output that turns overshoot into GR with gain `k` gives an input/output slope of `1/(1+k) = 1/ratio`.
+2. **Gain computer.** The detector sees the output, `o = L - G - T` over the threshold, and asks for `F(o)`. Above the knee `F(o) = k · o`, with `k = ratio - 1`: a detector on the output that turns overshoot into GR with gain `k` gives an input/output slope of `1/(1+k) = 1/ratio`. In the knee, `F` is chosen so the loop settles exactly on a quadratic soft knee measured at the input (audio-plugins#398, below).
 3. **Ballistics.** One-pole smoothing, like the capacitor C22 charged through the attack pot and discharged through the release pot (UG p. 10).
    - **Attack**, in dB: `G[n] = G[n-1] + a · (target(G[n]) - G[n-1])`, with the attack coefficient, while the target is above `G[n-1]`.
    - **Release** (ACOMP-18), in the gain cell's control voltage. The cell is a divider, R5 over the FET (UG p. 8, Figs. 3-4), so its gain is `1 / (1 + u)` with `u` = R5 × the FET's conductance, which in its linear region follows the gate voltage on the timing capacitor. The capacitor discharges exponentially, so `u = 10^(G/20) - 1` decays exponentially: `u[n] = u[n-1] + a · (u(target) - u[n-1])`, with the release coefficient. Near 0 dB, `u` is proportional to `G`, so shallow release is exactly as before. Deep gain reduction recovers at an almost steady number of dB per second instead, so heavy compression lets go more slowly, which is the 1176's programme-dependent release. It adds no constants. It is a modelling choice: the FET's conductance is only roughly linear in gate voltage, and no measured hardware release curve was available.
@@ -51,11 +51,11 @@ The hardware uses a 25 kΩ attack pot (R55) and a 5 MΩ release pot (R56) with f
 
 | Button | Ratio | Threshold (peak dBFS, Input 0 dB) | Knee width |
 |---|---|---|---|
-| 4 | 4:1 | -19.5 | 10 dB |
-| 8 | 8:1 | -17.0 | 8 dB |
-| 12 | 12:1 | -15.5 | 7 dB |
-| 20 | 20:1 | -13.8 | 6 dB |
-| 2 (Songsmith addition) | 2:1 | -22.0 | 10 dB |
+| 4 | 4:1 | -20.6 | 10 dB |
+| 8 | 8:1 | -18.7 | 8 dB |
+| 12 | 12:1 | -17.4 | 7 dB |
+| 20 | 20:1 | -15.6 | 6 dB |
+| 2 (Songsmith addition) | 2:1 | -22.1 | 10 dB |
 
 These are the published facts the table follows:
 
@@ -67,7 +67,9 @@ The numbers themselves are not published. The thresholds are spread so that swit
 
 **Calibration point.** This mirrors the "Q bias" procedure (UG p. 5), which sets the threshold so a sine drops 1.0 dB, done at 20:1 (MA §9). The digital reference is 0 VU = -18 dBFS RMS. At 20:1 with Input 0 dB, a 1 kHz sine at -18 dBFS RMS gets 1.0 dB of gain reduction (tested, ±0.25 dB). The other thresholds hang off this one using the table.
 
-The knee is quadratic and centred on the threshold. It is applied to the *output* level, because that is what the feedback detector sees.
+The knee is quadratic, centred on the threshold and measured at the *input*: the steady-state gain reduction is `(1 - 1/ratio) · knee(L - T)`, no gain reduction below `T - w/2` and exactly 1/ratio above `T + w/2` (tested, and checked against the published ratios in `Tests/ReferenceTests.cpp`). The feedback detector only sees the output, so its side chain is the inverse: with `c = 1 - 1/ratio`, `h = w/2` and `d = 1 - 2c(o + h)/w`, `F(o) = w (1 - √d)² / (2c)` in the knee, which meets 0 at the foot and `k · o` at the top with value and slope continuous.
+
+**Before audio-plugins#398** the knee was applied to the output (`k · knee(o)`). Seen from the input that stretches it by about the ratio, so 20 to 30 dB over the threshold the 8, 12 and 20 buttons measured 7.2, 9.5 and 13.3 to 1. The thresholds were moved with the fix (from -19.5, -17.0, -15.5, -13.8 and -22.0) so the gain reduction at -15 dBFS peak, the calibration level, is what it was; from -30 to 0 dBFS the curves stay within about 1 dB of the old ones. All Buttons keeps its own knee on the output, tuned to measure "between 12:1 and 20:1" ([all-buttons.md](all-buttons.md)).
 
 ## Timing: the measurement
 

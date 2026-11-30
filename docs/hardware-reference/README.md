@@ -37,9 +37,7 @@ A figure from a source that could only be read as a summary is still used, and [
 
 An entry may carry `knownDeviation`: the plugin does not match the unit yet, an issue says why, and the measurement is held in the range it has now so it cannot drift further. The test fails if the plugin starts to match, which is the signal to remove the entry.
 
-| Plugin | What | Measured | The unit | Issue |
-|---|---|---|---|---|
-| Analog Compressor | Ratio 8, 12 and 20 to 1, settled 20 to 30 dB over the threshold | 7.2, 9.5 and 13.3 to 1 | 8, 12 and 20 to 1 | [#398](https://github.com/tonygward/audio-plugins/issues/398) |
+None at present. The last, the Analog Compressor's 8, 12 and 20 to 1 (measured 7.2, 9.5 and 13.3), was fixed in [#398](https://github.com/tonygward/audio-plugins/issues/398): they now measure 8, 12 and 20.
 
 ## The file format
 

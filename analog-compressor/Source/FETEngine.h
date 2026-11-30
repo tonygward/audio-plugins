@@ -27,12 +27,13 @@ namespace FET
         static constexpr int numRatios = 5;
 
         // Gain computer constants per ratio (4, 8, 12, 20, then Songsmith 2:1). Modelling choices, see
-        // docs/engine.md: thresholds rise with ratio (UM p. 9, p. 21), soft knee (UM p. 21),
-        // 20:1 calibrated like the Q-bias procedure (UG p. 5). 2:1 is a Songsmith design choice: the lowest
+        // docs/engine.md: thresholds rise with ratio (UM p. 9, p. 21), soft knee (UM p. 21) measured at the input so
+        // each ratio is exact above it (audio-plugins#398), 20:1 calibrated like the Q-bias procedure (UG p. 5). The
+        // thresholds were moved in #398 so the gain reduction at -15 dBFS peak is what it was before. 2:1 is a Songsmith design choice: the lowest
         // threshold and a wide soft knee, so it eases in gently. Above about -14.5 dBFS it takes off less gain
         // than 4:1 (docs/two-to-one-ratio.md).
         static constexpr std::array<float, numRatios> ratios       { 4.0f, 8.0f, 12.0f, 20.0f, 2.0f };
-        static constexpr std::array<float, numRatios> thresholdsDb { -19.5f, -17.0f, -15.5f, -13.8f, -22.0f };   // peak dBFS
+        static constexpr std::array<float, numRatios> thresholdsDb { -20.6f, -18.7f, -17.4f, -15.6f, -22.1f };   // peak dBFS
         static constexpr std::array<float, numRatios> kneeWidthsDb { 10.0f, 8.0f, 7.0f, 6.0f, 10.0f };
 
         // Published ranges (UG p. 1, UM p. 38), clockwise = faster (UM p. 8).
@@ -94,6 +95,10 @@ namespace FET
 
     private:
         float solve (float levelDb, float previousGr) const noexcept;
+        // The gain reduction the side chain asks for at an output this many dB over the threshold, and its slope:
+        // a knee measured at the input (audio-plugins#398). All Buttons keeps its tuned knee on the output.
+        float sideChainDb (float over) const noexcept;
+        float sideChainSlope (float over) const noexcept;
         float solveRelease (float levelDb, float previousGr, float coeff, float extra) const noexcept;
         void updateCoefficients() noexcept;
 
