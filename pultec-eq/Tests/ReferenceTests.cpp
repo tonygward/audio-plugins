@@ -4,6 +4,8 @@
 #include <juce_core/juce_core.h>
 #include "PassiveEngine.h"
 #include "../../shared/Tests/SongsmithReference.h"
+#include <utility>
+#include <vector>
 
 namespace
 {
@@ -73,6 +75,61 @@ namespace
         return widthAtHalf (1.0f) - widthAtHalf (0.0f);
     }
 
+    // HW-01 / PEQ-07 (audio-plugins#408): figures from the EQP-1A circuit model (docs/hardware-reference/circuits/eqp1a).
+    // The engine is settled once, then its response is read across a logarithmic grid.
+    template <typename Fn>
+    void scan (Params p, double rate, double lo, double hi, Fn&& visit)
+    {
+        Engine e;
+        e.prepare (rate);
+        e.setParams (p);
+        std::vector<float> silence (4096, 0.0f);
+        for (int i = 0; i < (int) (rate / 4096.0) + 2; ++i)
+        {
+            float* ch[] = { silence.data() };
+            e.process (ch, 1, (int) silence.size());
+        }
+        const int n = 800;
+        for (int i = 0; i < n; ++i)
+        {
+            const double f = lo * std::pow (hi / lo, i / (double) (n - 1));
+            visit (f, (double) e.responseDb (f));
+        }
+    }
+
+    // Low boost and low cut both fully up at one switch position: where the dip above the boost is, and how deep.
+    std::pair<double, double> boostAndCutDip (const juce::var& c)
+    {
+        Params p;
+        p.lowFrequencyIndex = (int) c["index"];
+        p.lowBoostDb = maxLowBoostDb;
+        p.lowCutDb = maxLowCutDb;
+        double dipDb = 1.0e9, dipHz = 0.0;
+        scan (p, 96000.0, 20.0, 5000.0, [&] (double f, double db) { if (db < dipDb) { dipDb = db; dipHz = f; } });
+        return { dipHz, dipDb };
+    }
+    double boostAndCutDipHz (const juce::var& c) { return boostAndCutDip (c).first; }
+    double boostAndCutDipDb (const juce::var& c) { return boostAndCutDip (c).second; }
+
+    // The high boost fully up at 8 kHz, at a Bandwidth (0 sharp, 1 broad): its peak, and its width at half the peak in octaves.
+    std::pair<double, double> highBoostShape (const juce::var& c)
+    {
+        Params p;
+        p.highBoostFrequencyIndex = 3;
+        p.highBoostDb = maxHighBoostDb;
+        p.bandwidth = (float) (double) c["bandwidth"];
+        std::vector<std::pair<double, double>> curve;
+        scan (p, 96000.0, 500.0, 40000.0, [&] (double f, double db) { curve.emplace_back (f, db); });
+        double peak = -1.0e9;
+        for (auto& [f, db] : curve) peak = juce::jmax (peak, db);
+        double lo = 0.0, hi = 0.0;
+        for (auto& [f, db] : curve)
+            if (db > peak / 2.0) { if (lo == 0.0) lo = f; hi = f; }
+        return { peak, std::log2 (hi / lo) };
+    }
+    double highBoostPeakDb (const juce::var& c) { return highBoostShape (c).first; }
+    double highBoostWidthOctaves (const juce::var& c) { return highBoostShape (c).second; }
+
     // The slope well past the corner, in dB per octave (between two and three octaves away).
     double filterSlope (const juce::var& c)
     {
@@ -104,6 +161,10 @@ public:
             { "full_gain_db", fullGainDb },
             { "bandwidth_broadening_octaves", bandwidthBroadening },
             { "filter_slope_db_per_octave", filterSlope },
+            { "boost_and_cut_dip_hz", boostAndCutDipHz },
+            { "boost_and_cut_dip_db", boostAndCutDipDb },
+            { "high_boost_peak_db", highBoostPeakDb },
+            { "high_boost_width_octaves", highBoostWidthOctaves },
         });
         expectGreaterThan (n, 60, "every switch position, gain and slope is checked");
 
