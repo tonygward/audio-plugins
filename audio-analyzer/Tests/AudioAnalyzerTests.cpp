@@ -82,10 +82,10 @@ namespace
     void settle (int milliseconds = 120) { juce::MessageManager::getInstance()->runDispatchLoopUntil (milliseconds); }
 
     // Reads one file to its result through the app's own background reader.
-    bool analyseInWindow (AnalyzerUI& ui, const juce::File& f)
+    bool analyseInWindow (AnalyzerUI& ui, const juce::File& f, int timeoutMs = 30000)
     {
         ui.analyse (f);
-        return waitUntil ([&] { return ui.getState() == AnalyzerUI::State::showing; });
+        return waitUntil ([&] { return ui.getState() == AnalyzerUI::State::showing; }, timeoutMs);
     }
 
     juce::String readingValue (AnalyzerUI& ui, const juce::String& caption)
@@ -701,7 +701,8 @@ public:
 
             // A long file does not grow the picture.
             const auto longFile = writeSilentMp3 (folder, "long-wave.mp3", 600.0, 0, 0, 9);
-            expect (analyseInWindow (ui, longFile), "ten minutes");
+            // A ten-minute MP3 can take longer than 30 s on a busy macOS (universal) runner; allow two minutes, as for the twelve-minute file.
+            expect (analyseInWindow (ui, longFile, 120000), "ten minutes");
             expectEquals ((int) wave.getPeaks().size(), Songsmith::FileAnalysis::waveformColumns, "ten minutes still hold the same number of slices");
             expect (ui.getResult().waveformPeaks.size() <= (size_t) Songsmith::FileAnalysis::waveformColumns, "a capped amount of memory");
 
