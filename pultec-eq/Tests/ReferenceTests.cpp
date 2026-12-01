@@ -11,9 +11,11 @@ namespace
 {
     using namespace SongsmithPassive;
 
-    // The response once the gains have glided to their settings.
+    // The response once the gains have glided to their settings. PEQ-07 (audio-plugins#408): the Tone Shaper is measured as
+    // every new session has it, the EQP-1A circuit (Params::circuit); the other modes are the same in both voicings.
     float settled (Params p, double rate, double hz)
     {
+        p.circuit = true;
         Engine e;
         e.prepare (rate);
         e.setParams (p);
@@ -49,7 +51,8 @@ namespace
         Params p;
         if (control == "lowBoost")    { p.lowFrequencyIndex = 0; p.lowBoostDb = 99.0f; return settled (p, 48000.0, 0.5); }
         if (control == "lowCut")      { p.lowFrequencyIndex = 0; p.lowCutDb = 99.0f;   return settled (p, 48000.0, 0.5); }
-        if (control == "highBoost")   { p.highBoostFrequencyIndex = 3; p.highBoostDb = 99.0f; return settled (p, 48000.0, 8000.0); }
+        // The panel's 18 dB is the boost at the sharpest Bandwidth: in the EQP-1A circuit, broadening lowers it (PEQ-07).
+        if (control == "highBoost")   { p.highBoostFrequencyIndex = 3; p.highBoostDb = 99.0f; p.bandwidth = 0.0f; return settled (p, 48000.0, 8000.0); }
         if (control == "highCut")     { p.highCutFrequencyIndex = 0; p.highCutDb = 99.0f;  return settled (p, 192000.0, 90000.0); }
         p.mode = Mode::midShaper;
         if (control == "midLowBoost")  { p.midLowFrequencyIndex = 2; p.midLowBoostDb = 99.0f; return settled (p, 48000.0, 500.0); }
@@ -67,9 +70,11 @@ namespace
             p.highBoostFrequencyIndex = 3;   // 8 kHz
             p.highBoostDb = 12.0f;
             p.bandwidth = bandwidth01;
+            // Half of its own peak: in the EQP-1A circuit (PEQ-07) broadening also lowers the boost, so a fixed level would not do.
+            const double half = settled (p, 192000.0, 8000.0) / 2.0;
             double lo = 8000.0, hi = 8000.0;
-            while (lo > 20.0 && settled (p, 96000.0, lo) > 6.0f) lo /= 1.02;
-            while (hi < 40000.0 && settled (p, 96000.0, hi) > 6.0f) hi *= 1.02;
+            while (lo > 20.0 && settled (p, 192000.0, lo) > half) lo /= 1.02;
+            while (hi < 80000.0 && settled (p, 192000.0, hi) > half) hi *= 1.02;
             return std::log2 (hi / lo);
         };
         return widthAtHalf (1.0f) - widthAtHalf (0.0f);
@@ -80,6 +85,7 @@ namespace
     template <typename Fn>
     void scan (Params p, double rate, double lo, double hi, Fn&& visit)
     {
+        p.circuit = true;
         Engine e;
         e.prepare (rate);
         e.setParams (p);
@@ -97,7 +103,7 @@ namespace
         }
     }
 
-    // Low boost and low cut both fully up at one switch position: where the dip above the boost is, and how deep.
+    // Low Boost and Low Cut both at their largest amounts at one switch position: where the dip above the boost is, and how deep.
     std::pair<double, double> boostAndCutDip (const juce::var& c)
     {
         Params p;
@@ -111,7 +117,7 @@ namespace
     double boostAndCutDipHz (const juce::var& c) { return boostAndCutDip (c).first; }
     double boostAndCutDipDb (const juce::var& c) { return boostAndCutDip (c).second; }
 
-    // The high boost fully up at 8 kHz, at a Bandwidth (0 sharp, 1 broad): its peak, and its width at half the peak in octaves.
+    // High Boost at its largest amount at 8 kHz, at a Bandwidth (0 sharp, 1 broad): its peak, and its width at half the peak in octaves.
     std::pair<double, double> highBoostShape (const juce::var& c)
     {
         Params p;
@@ -119,7 +125,7 @@ namespace
         p.highBoostDb = maxHighBoostDb;
         p.bandwidth = (float) (double) c["bandwidth"];
         std::vector<std::pair<double, double>> curve;
-        scan (p, 96000.0, 500.0, 40000.0, [&] (double f, double db) { curve.emplace_back (f, db); });
+        scan (p, 192000.0, 500.0, 80000.0, [&] (double f, double db) { curve.emplace_back (f, db); });   // 192 kHz: the top octave is not squeezed
         double peak = -1.0e9;
         for (auto& [f, db] : curve) peak = juce::jmax (peak, db);
         double lo = 0.0, hi = 0.0;

@@ -61,6 +61,7 @@ public:
 
             // Sound: the same as a processor set by hand to those Tone Shaper values, with the mode left alone.
             SongsmithPassiveEQProcessor reference;
+            reference.circuitToneShaper = false;   // PEQ-07: an old session keeps the classic curves
             for (auto [id, value] : { std::pair<const char*, float> { Peq::lowFrequencyId, 3.0f }, { Peq::lowBoostId, 6.0f }, { Peq::lowCutId, 2.5f },
                                       { Peq::highBoostFrequencyId, 5.0f }, { Peq::highBoostId, 7.0f }, { Peq::highBandwidthId, 7.5f },   // 2.5 then, turned round (audio-plugins#397)
                                       { Peq::highCutFrequencyId, 2.0f }, { Peq::highCutId, 3.0f } })
@@ -82,7 +83,59 @@ public:
 
             // Saving now records the new version, and loading that back keeps everything.
             expectEquals (oldSession.createState().getProperty ("stateVersion", 0).operator int(), SongsmithPassiveEQProcessor::stateVersion);
-            expectEquals (SongsmithPassiveEQProcessor::stateVersion, 7);   // 4: songsmithstudio#16 added Output Trim and Auto Gain; 5: audio-plugins#376 added Oversampling; 6: audio-plugins#397; 7: audio-plugins#401 added Dither
+            expectEquals (SongsmithPassiveEQProcessor::stateVersion, 8);   // 4: songsmithstudio#16 added Output Trim and Auto Gain; 5: audio-plugins#376 added Oversampling; 6: audio-plugins#397; 7: audio-plugins#401 added Dither; 8: PEQ-07 the Tone Shaper voicing
+            expectEquals (oldSession.createState().getProperty ("toneShaperVoicing").toString(), juce::String ("classic"),
+                          "and an old session saved again keeps the classic curves");
+        }
+
+        beginTest ("PEQ-07: new sessions use the EQP-1A circuit; sessions saved before version 8 keep the classic curves they were mixed with");
+        {
+            SongsmithPassiveEQProcessor fresh;
+            expect (fresh.circuitToneShaper.load(), "a new instance uses the circuit");
+            expect (fresh.getEngineParams().circuit);
+            const auto saved = fresh.createState();
+            expectEquals ((int) saved.getProperty ("stateVersion"), 8);
+            expectEquals (saved.getProperty ("toneShaperVoicing").toString(), juce::String ("circuit"));
+
+            // A version 7 session (no voicing saved): the classic curves, bit-identical to how it sounded.
+            auto v7 = saved.createCopy();
+            v7.setProperty ("stateVersion", 7, nullptr);
+            v7.removeProperty ("toneShaperVoicing", nullptr);
+            SongsmithPassiveEQProcessor old;
+            old.restoreFromValueTree (v7);
+            expect (! old.circuitToneShaper.load(), "version 7 loads with the classic curves");
+            SongsmithPassiveEQProcessor classic, circuit;
+            classic.circuitToneShaper = false;
+            for (auto* p : { &old, &classic, &circuit })
+            {
+                setParam (*p, Peq::lowFrequencyId, 1.0f); setParam (*p, Peq::lowBoostId, 8.0f); setParam (*p, Peq::lowCutId, 6.0f);
+                setParam (*p, Peq::highBoostId, 6.0f);
+                prepare (*p, 48000.0, 256);
+            }
+            const auto in = programme (24000);
+            const auto heard = run (old, in, 256);
+            expect (heard == run (classic, in, 256), "bit-identical to the classic Tone Shaper");
+            expect (heard != run (circuit, in, 256), "and different from the circuit");
+
+            // Version 8 keeps whichever was saved, through the host's saved-state path.
+            for (const bool useCircuit : { false, true })
+            {
+                SongsmithPassiveEQProcessor a;
+                a.circuitToneShaper = useCircuit;
+                juce::MemoryBlock block;
+                a.getStateInformation (block);
+                SongsmithPassiveEQProcessor b;
+                b.circuitToneShaper = ! useCircuit;
+                b.setStateInformation (block.getData(), (int) block.getSize());
+                expect (b.circuitToneShaper.load() == useCircuit, useCircuit ? "circuit comes back" : "classic comes back");
+            }
+
+            // A starting point never changes the voicing.
+            SongsmithPassiveEQProcessor c;
+            c.circuitToneShaper = false;
+            for (int i = 0; i < c.getNumPrograms(); ++i)
+                c.setCurrentProgram (i);
+            expect (! c.circuitToneShaper.load(), "loading every starting point leaves the classic curves in place");
         }
 
         beginTest ("Backward compatibility: a preset file saved before the modes loads as Tone Shaper, even from another mode");
@@ -243,6 +296,7 @@ public:
                                     "More Attack on a Soft-Sounding Part", "Rumble Cleanup", "Tighter Rhythm Guitar", "Telephone Voice or Guitar" };
             const int modes[] = { 0, 0, 0, 1, 1, 1, 2, 2, 2 };
             SongsmithPassiveEQProcessor p;
+            p.circuitToneShaper = false;   // the table's own amounts (PEQ-07: the circuit adjusts a few)
             const auto& list = Peq::Presets::factory();
             for (int k = 0; k < 9; ++k)
             {
@@ -284,9 +338,14 @@ public:
 
         beginTest ("PEQ-05: each use-case starting point does what its name says");
         {
-            auto responseFor = [] (const char* name)
+            // PEQ-07: in both voicings. In the EQP-1A circuit the boost-and-cut dip sits higher (about 600 Hz at 60 Hz, 250 to
+            // 400 Hz at 30 Hz), so "the low middle" and "the notes above it" are checked there.
+            for (const bool circuit : { false, true })
+            {
+            auto responseFor = [circuit] (const char* name)
             {
                 SongsmithPassiveEQProcessor p;
+                p.circuitToneShaper = circuit;
                 const auto& list = Peq::Presets::factory();
                 for (int i = 0; i < (int) list.size(); ++i)
                     if (juce::String (list[(size_t) i].name) == name)
@@ -298,10 +357,10 @@ public:
             };
             auto kick = responseFor ("Punchy Kick");
             expectGreaterThan (kick->responseDb (60.0), 1.5f, "Punchy Kick lifts 60 Hz");
-            expectLessThan (kick->responseDb (200.0), 0.0f, "and takes a little away from the low middle");
+            expectLessThan (kick->responseDb (circuit ? 600.0 : 200.0), 0.0f, "and takes a little away from the low middle");
             auto bass = responseFor ("Deep, Tight Bass");
             expectGreaterThan (bass->responseDb (30.0), 1.0f, "Deep, Tight Bass lifts 30 Hz");
-            expectLessThan (bass->responseDb (100.0), -0.3f, "and tightens the notes above it");
+            expectLessThan (bass->responseDb (circuit ? 250.0 : 100.0), -0.3f, "and tightens the notes above it");
             auto air = responseFor ("Mix Bus Air");
             expectGreaterThan (air->responseDb (16000.0), 1.5f, "Mix Bus Air lifts 16 kHz");
             expectLessThan (std::abs (air->responseDb (500.0)), 0.3f, "and leaves the middle alone");
@@ -323,6 +382,7 @@ public:
             auto phone = responseFor ("Telephone Voice or Guitar");
             expectWithinAbsoluteError (phone->responseDb (500.0), -3.0f, 0.2f, "Telephone Voice is 3 dB down at 500 Hz");
             expectWithinAbsoluteError (phone->responseDb (3000.0), -3.0f, 0.5f, "and at 3 kHz");
+            }
         }
 
         beginTest ("A new preset saves the mode and every setting, and reloads them");

@@ -15,6 +15,7 @@ SongsmithPassiveEQProcessor::SongsmithPassiveEQProcessor()
                           .withOutput ("Output", juce::AudioChannelSet::stereo(), true)),
       apvts (*this, nullptr, "PARAMETERS", createParameterLayout())
 {
+    presets.circuitVoicing = &circuitToneShaper;   // PEQ-07
     lowFrequencyRaw       = apvts.getRawParameterValue (Peq::lowFrequencyId);
     lowBoostRaw           = apvts.getRawParameterValue (Peq::lowBoostId);
     lowCutRaw             = apvts.getRawParameterValue (Peq::lowCutId);
@@ -130,6 +131,7 @@ SongsmithPassive::Params SongsmithPassiveEQProcessor::getEngineParams() const no
     p.bandwidth               = highBandwidthRaw->load (std::memory_order_relaxed) / Peq::maxBandwidth;
     p.highCutFrequencyIndex   = juce::roundToInt (highCutFrequencyRaw->load (std::memory_order_relaxed));
     p.highCutDb               = highCutRaw->load (std::memory_order_relaxed);
+    p.circuit                 = circuitToneShaper.load (std::memory_order_relaxed);
     p.mode                    = (SongsmithPassive::Mode) juce::jlimit (0, SongsmithPassive::numModes - 1, juce::roundToInt (modeRaw->load (std::memory_order_relaxed)));
     p.midLowFrequencyIndex    = juce::roundToInt (midLowFrequencyRaw->load (std::memory_order_relaxed));
     p.midLowBoostDb           = midLowBoostRaw->load (std::memory_order_relaxed);
@@ -373,6 +375,7 @@ juce::ValueTree SongsmithPassiveEQProcessor::createState()
 {
     auto state = apvts.copyState();
     state.setProperty (versionId, stateVersion, nullptr);
+    state.setProperty (voicingId, circuitToneShaper.load() ? "circuit" : "classic", nullptr);
 
     juce::ValueTree ui (uiId);
     ui.setProperty ("editorWidth", editorWidth.load(), nullptr);
@@ -427,6 +430,9 @@ void SongsmithPassiveEQProcessor::restoreFromValueTree (const juce::ValueTree& s
         }
         fresh.appendChild (juce::ValueTree ("PARAM", { { "id", rp->paramID }, { "value", value } }), nullptr);
     }
+
+    // PEQ-07 (version 8): sessions saved before keep the classic Tone Shaper curves they were mixed with.
+    circuitToneShaper.store (savedVersion >= 8 ? saved.getProperty (voicingId, "circuit").toString() != "classic" : false);
 
     apvts.replaceState (fresh);
     history.clear();   // a loaded session starts with a clean Undo history

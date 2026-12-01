@@ -38,18 +38,22 @@ Pot positions run from 0 (no effect) to 1 (most effect). The network was rebuilt
 
 The fitted values are the authors' adjustments to match Sound On Sound's measurements of the 2019 reissue. Each figure's range spans both readings plus a margin, because neither reading is certain.
 
-**The drawing values were read from the drawing images by Claude, not by a person.** The drawings are scans, and HW-01 asks for a person to check the values before a figure is relied on. Until then, every `circuit` entry holds the engine where it is through `knownDeviation`, and nothing in the plugin is changed because of these figures.
+**The drawing values were read from the drawing images by Claude, not by a person.** The drawings are scans, and HW-01 asks for a person to check them; the owner chose to go ahead on this reading and check it afterwards. `pultec-eq/Source/PassiveCircuit.h` uses the drawing reading.
+
+## The panel's decibels
+
+The panel's 0 to 10 marks are not decibels, but the Passive EQ's knobs are. Each knob's dB is what that control does on its own, with every other control at zero: Low Boost and Low Cut at 0.1 Hz, High Boost at its resonance at Bandwidth 0, High Cut at 1 MHz (`panelPots` in sim.mjs, `Taper` in PassiveCircuit.h). This is a Songsmith choice. The figures are taken at the published largest amounts: 13.5, 17.5 and 18 dB.
 
 ## What it shows
 
-| Figure | Drawing | Fitted | Songsmith Passive EQ today |
+| Figure | Drawing | Fitted | Classic Tone Shaper (sessions saved before) |
 |---|---|---|---|
-| Low boost and low cut both full at 30 Hz: the dip | −7.8 dB at 257 Hz | −6.5 dB at 282 Hz | −9.5 dB at 45 Hz |
-| The same at 60 Hz | −7.8 dB at 547 Hz | −6.5 dB at 553 Hz | −9.5 dB at 90 Hz |
-| High boost full at 8 kHz, Bandwidth 0 (sharp) | +19.7 dB, 1.8 octaves wide at half | +20.0 dB, 1.6 octaves | +18.0 dB, 0.45 octaves |
-| The same at Bandwidth 10 (broad) | +11.0 dB, 3.3 octaves | +10.0 dB, 3.2 octaves | +18.0 dB, 3.1 octaves |
+| Low Boost 13.5 dB and Low Cut 17.5 dB at 30 Hz: the dip | −7.0 dB at 277 Hz | −5.8 dB at 293 Hz | −9.5 dB at 45 Hz |
+| The same at 60 Hz | −7.0 dB at 591 Hz | −5.8 dB at 575 Hz | −9.5 dB at 90 Hz |
+| High Boost 18 dB at 8 kHz, Bandwidth 0 (sharp) | +18 dB, 1.9 octaves wide at half | +18 dB, 1.7 octaves | +18.0 dB, 0.45 octaves |
+| The same at Bandwidth 10 (broad) | +10.3 dB, 3.3 octaves | +9.4 dB, 3.2 octaves | +18.0 dB, 3.1 octaves |
 
-- **Boost and cut together:** in the circuit, the dip sits 6 to 9 times above the switch frequency. The Tone Shaper puts it 1.5 times above, because its low cut's corner is a Songsmith choice ("3 times above the boost corner").
-- **Bandwidth:** in the circuit, turning Bandwidth towards broad lowers the peak as it widens it. The Tone Shaper keeps the height. Its sharpest setting is also about four times narrower than the circuit's.
+- **Boost and cut together:** in the circuit, the dip sits 6 to 9 times above the switch frequency. The classic curves put it 1.5 times above, because their low cut's corner is a Songsmith choice ("3 times above the boost corner").
+- **Bandwidth:** in the circuit, turning Bandwidth towards broad lowers the peak as it widens it. The classic curves keep the height, and are about four times narrower at the sharpest setting.
 
-Changing the engine to match changes how existing sessions sound, so it is a separate step of #408.
+New sessions run the Tone Shaper as this network (#408, state version 8); sessions saved before keep the classic curves. The plugin's figures match the circuit's within each range, checked by the reference tests.

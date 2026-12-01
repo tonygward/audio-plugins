@@ -201,17 +201,40 @@ namespace Peq
         p->endChangeGesture();
     }
 
+    // PEQ-07: amounts for the EQP-1A circuit voicing, for the starting points whose classic amounts would not do what their
+    // names say there (checked by "PEQ-05: each use-case starting point does what its name says" and "stays gentle"). In the
+    // circuit, low boost and low cut overlap less, so the same amounts lift more and dip higher; and Bandwidth lowers the
+    // high boost as it broadens it. Every other starting point loads the same amounts in both voicings.
+    const std::vector<Presets::CircuitAmounts>& Presets::circuitAmounts()
+    {
+        static const std::vector<CircuitAmounts> list {
+            { "Punchy Kick",      7.0f, 6.0f, 0.0f },   // +3.7 dB at 60 Hz, -2 dB at 600 Hz (classic amounts: +7.6 dB, over 6 dB)
+            { "Deep, Tight Bass", 7.0f, 6.0f, 0.0f },   // +3.6 dB at 30 Hz, -1.5 dB at 250 Hz (classic amounts: +6.9 dB)
+            { "Mix Bus Air",      0.0f, 0.0f, 3.5f },   // +2 dB at 16 kHz at Bandwidth 8.5 (classic amount: +1 dB)
+        };
+        return list;
+    }
+
     void Presets::loadFactory (int index)
     {
         const auto& list = factory();
         if (index < 0 || index >= (int) list.size())
             return;
         const auto& f = list[(size_t) index];
+        float lowBoost = f.lowBoost, lowCut = f.lowCut, highBoost = f.highBoost;
+        if (circuitVoicing != nullptr && circuitVoicing->load())
+            for (const auto& c : circuitAmounts())
+                if (juce::String (c.name) == f.name)
+                {
+                    lowBoost = c.lowBoost;
+                    lowCut = c.lowCut;
+                    highBoost = c.highBoost;
+                }
         setParam (lowFrequencyId, (float) f.lowFrequency);
-        setParam (lowBoostId, f.lowBoost);
-        setParam (lowCutId, f.lowCut);
+        setParam (lowBoostId, lowBoost);
+        setParam (lowCutId, lowCut);
         setParam (highBoostFrequencyId, (float) f.highBoostFrequency);
-        setParam (highBoostId, f.highBoost);
+        setParam (highBoostId, highBoost);
         setParam (highBandwidthId, f.bandwidth);
         setParam (highCutFrequencyId, (float) f.highCutFrequency);
         setParam (highCutId, f.highCut);

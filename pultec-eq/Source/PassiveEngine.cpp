@@ -123,6 +123,21 @@ namespace SongsmithPassive
         return s;
     }
 
+    Circuit::Pots Engine::potsFor (const Params& p, const std::array<float, 4>& g) noexcept
+    {
+        const auto& t = Circuit::taper();
+        Circuit::Pots k;
+        k.lowIndex = p.lowFrequencyIndex;
+        k.highBoostIndex = p.highBoostFrequencyIndex;
+        k.highCutIndex = p.highCutFrequencyIndex;
+        k.bandwidth = p.bandwidth;
+        k.lowBoost  = Circuit::Taper::position (t.lowBoost[(size_t) k.lowIndex], g[0]);
+        k.lowCut    = Circuit::Taper::position (t.lowCut[(size_t) k.lowIndex], -g[1]);
+        k.highBoost = Circuit::Taper::position (t.highBoost[(size_t) k.highBoostIndex], g[2]);
+        k.highCut   = Circuit::Taper::position (t.highCut[(size_t) k.highCutIndex], -g[3]);
+        return k;
+    }
+
     bool Engine::isNeutral (const Params& p) noexcept
     {
         if (p.mode == Mode::frequencyFilter)
@@ -137,6 +152,9 @@ namespace SongsmithPassive
     {
         fs = juce::jmax (8000.0, sampleRate);
         fadeLength = juce::jmax (1, juce::roundToInt (fs * fadeSeconds));
+        Circuit::taper();   // built here, never on the audio thread
+        network.prepare (fs);
+        fadeNetwork.prepare (fs);
         for (auto& g : gain)
             g.reset (fs, 0.02);
         reset();
@@ -156,6 +174,8 @@ namespace SongsmithPassive
         for (auto& ch : fadeState)
             for (auto& s : ch)
                 s = { 0.0, 0.0 };
+        network.reset();
+        fadeNetwork.reset();
     }
 
     void Engine::setParams (const Params& p) noexcept
@@ -165,6 +185,7 @@ namespace SongsmithPassive
         params.highBoostFrequencyIndex = juce::jlimit (0, (int) highBoostFrequencies.size() - 1, p.highBoostFrequencyIndex);
         params.highCutFrequencyIndex   = juce::jlimit (0, (int) highCutFrequencies.size() - 1, p.highCutFrequencyIndex);
         params.mode = (int) p.mode >= 0 && (int) p.mode < numModes ? p.mode : Mode::toneShaper;
+        params.circuit = p.circuit;
         params.midLowFrequencyIndex  = juce::jlimit (0, (int) midLowFrequencies.size() - 1, p.midLowFrequencyIndex);
         params.midDipFrequencyIndex  = juce::jlimit (0, (int) midDipFrequencies.size() - 1, p.midDipFrequencyIndex);
         params.midHighFrequencyIndex = juce::jlimit (0, (int) midHighFrequencies.size() - 1, p.midHighFrequencyIndex);
@@ -181,7 +202,7 @@ namespace SongsmithPassive
 
         // A switch moved while sound is passing: keep the filters as they were and fade to the new ones.
         // Only the controls of the mode in use count: a switch of another mode changes nothing you can hear.
-        const bool modeChanged = before.mode != params.mode;
+        const bool modeChanged = before.mode != params.mode || before.circuit != params.circuit;
         bool switchMoved = modeChanged;
         switch (params.mode)
         {
@@ -201,8 +222,10 @@ namespace SongsmithPassive
         }
         if (switchMoved && ! flat)
         {
+            fadeIsCircuit = before.circuit && before.mode == Mode::toneShaper;
             fadeSections = sections;
             fadeState = state;
+            fadeNetwork = network;
             fadeRemaining = fadeLength;
         }
 
@@ -221,10 +244,19 @@ namespace SongsmithPassive
     void Engine::updateSections (const std::array<float, 4>& g) noexcept
     {
         sections = buildSections (params, g, fs);
+        if (usesCircuit())
+            network.setPots (potsFor (params, g));
     }
 
     float Engine::responseDb (double frequency) const noexcept
     {
+        if (usesCircuit())
+        {
+            Circuit::Network n;   // the network at the settings the engine is heading for
+            n.prepare (fs);
+            n.setPots (potsFor (params, targetGains (params)));
+            return (float) n.responseDb (frequency);
+        }
         float total = 0.0f;
         for (const auto& b : buildSections (params, targetGains (params), fs))
             total += b.magnitudeDb (frequency, fs);
@@ -268,11 +300,12 @@ namespace SongsmithPassive
                     for (int i = 0; i < count; ++i)
                     {
                         const double in = (double) sane (x[i]);
-                        double v = runChain (sections, state[(size_t) c], in);
+                        double v = usesCircuit() ? network.processSample (c, in) : runChain (sections, state[(size_t) c], in);
                         if (i < fadeRemaining)
                         {
                             // The old filters' share falls from 1 to 0 across the fade.
-                            const double old = runChain (fadeSections, fadeState[(size_t) c], in);
+                            const double old = fadeIsCircuit ? fadeNetwork.processSample (c, in)
+                                                             : runChain (fadeSections, fadeState[(size_t) c], in);
                             v += (old - v) * ((double) (fadeRemaining - i) / (double) fadeLength);
                         }
                         x[i] = (float) v;

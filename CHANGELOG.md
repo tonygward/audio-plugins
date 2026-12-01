@@ -3,6 +3,10 @@
 Every Songsmith plugin, installer and release shares one version number, kept in the `VERSION` file. Each version has one release on the [Releases page](https://github.com/tonygward/audio-plugins/releases), tagged `vX.Y.Z`. Releases from before one shared version keep the tags they had (`v0.2.0` to `v0.4.0`, `compressor-v0.1.0`, `maximizer-v0.1.0`, `studio-v1.0.0`), and the plugin changelogs ([Songsmith EQ](eq/CHANGELOG.md), [Songsmith Maximiser](maximiser/CHANGELOG.md)) hold their earlier entries. Versions 1.1.0 to 1.3.8 came first: the suite was then renumbered to 0.5.0, which is why the numbers below 0.5.0 are higher.
 
 
+## Unreleased
+
+- **Songsmith Passive EQ: the Tone Shaper is now the original unit's circuit, in new sessions.** It is simulated from the published drawings of the EQP-1A's passive circuit. Boost and Cut together (the famous low-end trick) now lift the bass and dip much higher up, as on the unit; a small Low Cut is a gentle tilt; and turning Bandwidth towards broad also lowers the high boost. **Projects you have already mixed keep the sound they had**: nothing to do. Punchy Kick, Deep, Tight Bass and Mix Bus Air load slightly different amounts in a new session so they still do what their names say. For the most faithful top end at 44.1 or 48 kHz, try Oversampling 4×.
+
 ## 0.5.98
 
 Behind-the-scenes improvements and fixes. There is nothing you need to do.

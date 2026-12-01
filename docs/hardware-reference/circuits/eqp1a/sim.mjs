@@ -99,3 +99,24 @@ if (process.argv[1] && process.argv[1].endsWith('sim.mjs')) {
     for (let i = 0; i < 3; i++) console.log(`high cut ${[5, 10, 20][i]}k: at 20 kHz ${relDb(v, { ...flat, hc: 1, hcIndex: i }, 20000).toFixed(1)} dB, -3 dB near ${freqs(600).find(f => relDb(v, { ...flat, hc: 1, hcIndex: i }, f) < -3)?.toFixed(0)} Hz`);
   }
 }
+
+// --- The panel's dB values as pot positions (the same rule as pultec-eq/Source/PassiveCircuit.h) ---------------------
+// Each knob's dB is what it does on its own, with every other control at zero: Low Boost and Low Cut at 0.1 Hz; High Boost
+// at its resonance at the sharpest Bandwidth; High Cut at 1 MHz. A value the circuit cannot reach turns the pot to its end.
+export const resonanceHz = (v, i) => 1 / (2 * Math.PI * Math.sqrt(v.hb[i].L * v.hb[i].C));
+function potFor(dbAt, db) {
+  if (db <= 0) return 0;
+  if (dbAt(1) <= db) return 1;
+  let lo = 0, hi = 1;
+  for (let k = 0; k < 60; k++) { const m = (lo + hi) / 2; if (dbAt(m) < db) lo = m; else hi = m; }
+  return (lo + hi) / 2;
+}
+// panel: { loIndex, lowBoost, lowCut, hbIndex, highBoost, bw (0..1), hcIndex, highCut } in dB.
+export function panelPots(v, panel) {
+  const s = { ...flat, loIndex: panel.loIndex ?? flat.loIndex, hbIndex: panel.hbIndex ?? flat.hbIndex, hcIndex: panel.hcIndex ?? flat.hcIndex, bw: panel.bw ?? flat.bw };
+  s.lb = potFor(p => relDb(v, { ...flat, loIndex: s.loIndex, lb: p }, 0.1), panel.lowBoost ?? 0);
+  s.lc = potFor(p => -relDb(v, { ...flat, loIndex: s.loIndex, lc: p }, 0.1), panel.lowCut ?? 0);
+  s.hb = potFor(p => relDb(v, { ...flat, hbIndex: s.hbIndex, hb: p, bw: 0 }, resonanceHz(v, s.hbIndex)), panel.highBoost ?? 0);
+  s.hc = potFor(p => -relDb(v, { ...flat, hcIndex: s.hcIndex, hc: p }, 1e6), panel.highCut ?? 0);
+  return s;
+}

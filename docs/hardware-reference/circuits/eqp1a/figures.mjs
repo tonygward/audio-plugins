@@ -1,19 +1,23 @@
 // The figures the reference tests compare against, from the circuit model (see README.md).
-import { drawing, fitted, flat, relDb } from './sim.mjs';
+import { drawing, fitted, flat, relDb, panelPots } from './sim.mjs';
+
+// The panel's largest amounts (the published ranges), which the figures are taken at.
+export const panelMax = { lowBoost: 13.5, lowCut: 17.5, highBoost: 18 };
 
 const grid = (lo, hi, n = 2000) => Array.from({ length: n }, (_, i) => lo * Math.pow(hi / lo, i / (n - 1)));
 
-// Low boost and low cut both fully up at one switch position: the dip above the boost.
+// Low Boost and Low Cut both at their largest panel amounts at one switch position: the dip above the boost.
 export function boostAndCut(v, loIndex) {
-  const s = { ...flat, lb: 1, lc: 1, loIndex };
+  const s = panelPots(v, { loIndex, lowBoost: panelMax.lowBoost, lowCut: panelMax.lowCut });
   let dipDb = 1e9, dipHz = 0;
   for (const f of grid(20, 5000)) { const d = relDb(v, s, f); if (d < dipDb) { dipDb = d; dipHz = f; } }
   return { dipHz, dipDb, at20Hz: relDb(v, s, 20) };
 }
 
-// The high boost fully up at 8 kHz: its peak and its width at half the peak (octaves), at Bandwidth 0 (sharp) and 10 (broad).
+// High Boost at its largest panel amount at 8 kHz: its peak and its width at half the peak (octaves), at Bandwidth 0
+// (sharp) and 10 (broad).
 export function highBoost(v, bw) {
-  const s = { ...flat, hb: 1, hbIndex: 3, bw };
+  const s = panelPots(v, { hbIndex: 3, highBoost: panelMax.highBoost, bw });
   let peakDb = -1e9, peakHz = 0;
   for (const f of grid(1000, 40000)) { const d = relDb(v, s, f); if (d > peakDb) { peakDb = d; peakHz = f; } }
   let lo = peakHz, hi = peakHz;
@@ -54,19 +58,19 @@ export function entries() {
   d.boostAndCut.forEach((b, i) => {
     const g = f.boostAndCut[i];
     out.push({ ...base, id: `boost-and-cut-dip-${b.lowHz}hz`, quantity: 'boost_and_cut_dip_hz', conditions: { index: i }, units: 'Hz',
-      statement: `Low boost and low cut both fully up at ${b.lowHz} Hz: the dip above the boost is at ${b.dipHz.toFixed(0)} Hz (drawing) or ${g.dipHz.toFixed(0)} Hz (fitted)`,
+      statement: `Low Boost 13.5 dB and Low Cut 17.5 dB at ${b.lowHz} Hz: the dip above the boost is at ${b.dipHz.toFixed(0)} Hz (drawing) or ${g.dipHz.toFixed(0)} Hz (fitted)`,
       ...span(b.dipHz, g.dipHz, 0.1 * Math.min(b.dipHz, g.dipHz)) });
     out.push({ ...base, id: `boost-and-cut-dip-depth-${b.lowHz}hz`, quantity: 'boost_and_cut_dip_db', conditions: { index: i }, units: 'dB',
-      statement: `Low boost and low cut both fully up at ${b.lowHz} Hz: the dip is ${b.dipDb.toFixed(1)} dB (drawing) or ${g.dipDb.toFixed(1)} dB (fitted)`,
+      statement: `Low Boost 13.5 dB and Low Cut 17.5 dB at ${b.lowHz} Hz: the dip is ${b.dipDb.toFixed(1)} dB (drawing) or ${g.dipDb.toFixed(1)} dB (fitted)`,
       ...span(b.dipDb, g.dipDb, 0.5) });
   });
   for (const [k, bw] of [['sharp', 0], ['broad', 1]]) {
     const a = d.highBoost[k], b = f.highBoost[k];
     out.push({ ...base, id: `high-boost-peak-${k}`, quantity: 'high_boost_peak_db', conditions: { bandwidth: bw }, units: 'dB',
-      statement: `High boost fully up at 8 kHz, Bandwidth ${bw ? 10 : 0}: +${a.peakDb.toFixed(1)} dB (drawing) or +${b.peakDb.toFixed(1)} dB (fitted)`,
+      statement: `High Boost 18 dB at 8 kHz, Bandwidth ${bw ? 10 : 0}: +${a.peakDb.toFixed(1)} dB (drawing) or +${b.peakDb.toFixed(1)} dB (fitted)`,
       ...span(a.peakDb, b.peakDb, 0.5) });
     out.push({ ...base, id: `high-boost-width-${k}`, quantity: 'high_boost_width_octaves', conditions: { bandwidth: bw }, units: 'octaves',
-      statement: `High boost fully up at 8 kHz, Bandwidth ${bw ? 10 : 0}: ${a.widthOctaves.toFixed(2)} octaves wide at half its boost (drawing) or ${b.widthOctaves.toFixed(2)} (fitted)`,
+      statement: `High Boost 18 dB at 8 kHz, Bandwidth ${bw ? 10 : 0}: ${a.widthOctaves.toFixed(2)} octaves wide at half its boost (drawing) or ${b.widthOctaves.toFixed(2)} (fitted)`,
       ...span(a.widthOctaves, b.widthOctaves, 0.15) });
   }
   return out;
