@@ -3,6 +3,10 @@
 Every Songsmith plugin, installer and release shares one version number, kept in the `VERSION` file. Each version has one release on the [Releases page](https://github.com/tonygward/audio-plugins/releases), tagged `vX.Y.Z`. Releases from before one shared version keep the tags they had (`v0.2.0` to `v0.4.0`, `compressor-v0.1.0`, `maximizer-v0.1.0`, `studio-v1.0.0`), and the plugin changelogs ([Songsmith EQ](eq/CHANGELOG.md), [Songsmith Maximiser](maximiser/CHANGELOG.md)) hold their earlier entries. Versions 1.1.0 to 1.3.8 came first: the suite was then renumbered to 0.5.0, which is why the numbers below 0.5.0 are higher.
 
 
+## 0.5.98
+
+Behind-the-scenes improvements and fixes. There is nothing you need to do.
+
 ## 0.5.97
 
 - **New starting points in seven plugins.** Each is named for what it is for and comes from published home-studio mixing lessons: **Bass Guitar**, **Firm Vocal Control**, **Vocal Finishing**, **Backing Vocal Smoothing** and **Electric Guitar Bus Smoothing** in the Compressor; **Vocal Peaks Before Levelling** and **Kick Drum Ring Control** in the Analog Compressor; **Second-Stage Vocal Levelling** and **Backing Vocal Smoothing** in the Optical Leveller; **Electric Guitar Bus Warmth** in the Passive EQ; **Backing Vocals Smooth and Airy**, **Electric Guitar Clarity** and **Bass Guitar Grit and Presence** in the Analog Desk; **Dynamic Song Mastering** in the Maximiser; and **Vocals - De-essing** in the EQ. They are starting points: adjust them by ear. Every existing starting point is unchanged.
