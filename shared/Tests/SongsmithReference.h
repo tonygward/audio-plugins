@@ -10,6 +10,10 @@
 //                in a manual or specification sheet: attack and release times, ratios, filter slopes, ranges.
 //   "capture"    a measurement of a real unit made with the procedure in docs/hardware-reference/capturing.md
 //                (a step response, a static curve, a frequency response), with the unit's serial number and date.
+//   "circuit"    (HW-01, audio-plugins#404) a figure derived by simulating a published schematic, for example in
+//                LTspice. It sits between the two: better than a Songsmith guess, but a simulation, never a measurement of
+//                a unit. It names the simulator and the netlist kept in shared/docs/hardware-reference/circuits/, so the
+//                figure can be reproduced; "source" and "url" name the schematic it was drawn from.
 //
 // The plugin's test executable measures its own engine under the same conditions, with a function for each quantity,
 // and compares. A measurement whose quantity the plugin cannot measure fails, so adding data never passes silently.
@@ -27,6 +31,21 @@ namespace Songsmith::Reference
     inline juce::var load (const juce::File& file)
     {
         return juce::JSON::parse (file.loadFileAsString());
+    }
+
+    // Where the simulation netlists and fitting scripts behind "circuit" figures live (relative to the repository root).
+    inline constexpr const char* circuitFolder = "shared/docs/hardware-reference/circuits/";
+
+    inline bool isKnownKind (const juce::String& kind)
+    {
+        return kind == "published" || kind == "circuit" || kind == "capture";
+    }
+
+    // A "circuit" figure must be reproducible: it names the simulator and a netlist kept in the repository.
+    inline bool hasCircuitProvenance (const juce::var& entry)
+    {
+        return entry["simulator"].toString().isNotEmpty()
+            && entry["netlist"].toString().startsWith (circuitFolder);
     }
 
     inline juce::String describe (const juce::var& entry)
@@ -49,12 +68,15 @@ namespace Songsmith::Reference
         {
             const auto what = describe (entry);
             const auto kind = entry["kind"].toString();
-            test.expect (kind == "published" || kind == "capture", what + ": kind is published or capture");
+            test.expect (isKnownKind (kind), what + ": kind is published, circuit or capture");
             test.expect (entry["source"].toString().isNotEmpty() && entry["url"].toString().startsWith ("http"),
                          what + ": every figure says where it comes from");
             if (kind == "capture")
                 test.expect (entry["serial"].toString().isNotEmpty() && entry["date"].toString().isNotEmpty(),
                              what + ": a capture names the unit's serial number and the date");
+            if (kind == "circuit")
+                test.expect (hasCircuitProvenance (entry), what + ": a circuit figure names its simulator and a netlist in "
+                                                                  + juce::String (circuitFolder));
 
             const auto quantity = entry["quantity"].toString();
             const auto it = measures.find (quantity);
@@ -70,7 +92,8 @@ namespace Songsmith::Reference
             const double hi = entry["max"].isVoid() ? value + tolerance : (double) entry["max"];
             const auto expected = hasValue ? juce::String (value) + " ± " + juce::String (tolerance)
                                            : juce::String (lo) + " to " + juce::String (hi);
-            const auto line = "REFERENCE [" + kind + "] " + what + ": measured " + juce::String (measured, 4) + ", the unit " + expected
+            const auto line = "REFERENCE [" + kind + "] " + what + ": measured " + juce::String (measured, 4)
+                              + (kind == "circuit" ? ", the simulated circuit " : ", the unit ") + expected
                               + " " + entry["units"].toString() + " (" + entry["source"].toString() + ")";
             test.logMessage (line);
 
