@@ -76,3 +76,84 @@ Manuals and specification sheets are cited by link only. They are the manufactur
 | [Sound On Sound, Waves L1](https://www.soundonsound.com/node/4924498) | Summary | Background |
 
 The release range (0.01 to 1000 ms) and the 1.5 ms look-ahead come from the L1 manual as cited in `maximiser/README.md`; they could not be reconfirmed online on 29 November 2026.
+
+## Circuit sources (HW-01, audio-plugins#404)
+
+The published specifications leave much of each unit's behaviour unstated, and the plugins fill those gaps with Songsmith design choices. Simulating the circuits could replace some of those choices with figures derived from published schematics. This section lists what is freely available for that work and says, for each plugin, whether it is enough. Gathered on 1 December 2026.
+
+**One status added for this section**
+- **Located:** the document was found and its link checked, but it is a scanned drawing or an image, so its contents were not read here. A person has to read the values off it before any figure is derived from it.
+
+Schematics, drawings and papers are cited by link only. Nothing is copied into this repository.
+
+### Pultec EQP-1A, MEQ-5 and HLF-3C (Songsmith Passive EQ)
+
+| Source | Status | What it gives |
+|---|---|---|
+| [Barrera, Lizarraga-Seijas and Font, "Modeling the Pultec EQP-1A with Wave Digital Filters", SMC 2024](https://smcnetwork.org/smc2024/papers/SMC2024_paper_id132.pdf) (CC BY 3.0) | Read | A wave digital filter model of the passive equalizer stage. The authors state that "the original schematics for the circuit of the EQP-1A are not publicly available". They built the circuit from the EQP-1R diagram, Gyraf's clone and the manual's curves, then adjusted "the value of some components" until LTspice matched measurements of the 2019 reissue published by Sound On Sound. They report the result as visually identical but not numerically compared. The input and output resistors were removed, and the valve make-up stage and the transformers are out of scope. They state an insertion loss of 16 dB. |
+| [ABSounds, EQP-WDF-1A (GitHub)](https://github.com/ABSounds/EQP1A-WDF) (GPL-3.0) | Read (README only) | The paper's code: LTspice netlists, the Python prototype and a JUCE plug-in. The README notes "some adjustments in the values of the elements". **GPL code: read it for the topology, but copy nothing into Songsmith.** |
+| [Gyraf, Do-A-Pultec](https://gyraf.dk/gy_pd/pultec/pultec.htm) | Read (page) | A reverse-engineered EQP-1A filter schematic ([image](https://gyraf.dk/gy_pd/pultec/pultech.gif)) and the MEQ-5 filter sections ([image](https://gyraf.dk/gy_pd/pultec/meq5.gif)). The page says: "the transformer data are guesswork and dc-resistances". The MEQ-5 was never built ("I have'nt built a prototype yet"). |
+| [Gyraf EQP-1A schematic image](https://gyraf.dk/gy_pd/pultec/pultech.gif), [MEQ-5 image](https://gyraf.dk/gy_pd/pultec/meq5.gif) | Located | Component values are on the drawings. |
+| [RecPro Audio, DIY Pultec EQP-1A](https://recproaudio.com/diy_pro_audio/pultec_eqp1a.htm) | Read (page) | A build "from the original Pulse Techniques Pultec schematic", with a [schematic](https://recproaudio.com/diy_pro_audio/diy_files/eqp_1a/eqp-1a_schem.jpg), a [filter schematic](https://recproaudio.com/diy_pro_audio/diy_files/eqp_1a/eqp1a_filter_schematic.jpg) and a parts list (all Located). It uses a Cinemag CML-150T replacement inductor, so its inductor is not the original. |
+| [Pultec EQP-1A user manual (The History of Recording)](https://www.thehistoryofrecording.com/Manuals/Pultec/Pultec_EQP-1A_Manual.pdf) | Located (cited by the SMC paper) | The original response curves for each control. |
+| [Sound On Sound, Pulse Techniques EQP-1A review](https://www.soundonsound.com/reviews/pulse-techniques-eqp-1a) | Summary | Measured curves of the 2019 reissue: the reference the SMC model was fitted to. |
+| [GroupDIY, Pultec HLF-3C](https://groupdiy.com/threads/pultec-hlf-3c.63499) | Summary | Links a Gyraf HLF-3C schematic. Not a resonant filter: capacitors at the low end, a tapped inductor and capacitors at the high end. The original multi-tapped inductors (VTA1430, VTA1421) are no longer sold. |
+| [GroupDIY, MEQ mid-range EQ Pultec style](https://groupdiy.com/threads/meq-mid-range-eq-pultec-style-was-meq500.27964) | Summary | Builders report MEQ-5 filter schematics that differ from both the circuit board and Gyraf's drawing. |
+
+### Teletronix LA-2A (Songsmith Optical Leveller)
+
+| Source | Status | What it gives |
+|---|---|---|
+| [LA-2A manual, block diagram and circuit description (ManualsOnline)](https://manualsonline.com/manuals/mfg/inova/la2a.html?p=13), pages 13 to 16 | Read (OCR text; the drawings are scrambled) | Valves: 12AX7 and 6AQ5 in the side chain; 12AX7 and 12BH7 in the output stage. Values are legible on the figures but cannot be placed reliably. The side chain is described both ways. Page 13: "the signal is fed into both the side-chain circuit and the gain reduction circuit". Page 16: "The LA-2A is a feed-back style compressor" and "the signal that is used to drive the side-chain circuit is affected by the gain reduced signal". On the T4: "it releases quickly (40-80 milliseconds) to approximately half of its off resistance" and "The remainder of its release can take place over as much as several seconds". On the side chain's filter: "A pre-emphasis circuit is provided on the output of the 12AX7", "usually set to a flat frequency response". The manual is titled "Inova LA-2A", so check that it describes the original. |
+| [Teletronix LA-2A Leveling Amplifier manual, circa 1966](https://www.steampoweredradio.com/pdf/teletronix/Teletronix%20LA-2A%20Leveling%20Amplifier%20Circa%201966.pdf) | Located (too large to fetch) | The original manual and schematic. **The deciding source for the side chain's feed point.** |
+| [Universal Audio LA-2A manual (Barry Rudolph)](https://www.barryrudolph.com/recall/manuals/uaaudiola2.pdf) | Located (scanned) | The reissue manual, which includes the schematic. |
+| [Najnudel, Müller, Hélie and Roze, "Power-balanced dynamic modeling of vactrols: application to a VTL5C3/2", DAFx 2023](https://www.dafx.de/paper-archive/2023/DAFx23_paper_50.pdf) (CC BY 4.0) | Read | A physical, passive model of a light-dependent resistor and its light source, with programme-dependent attack and release. Fitted to measurements of a real VTL5C3/2 and used to simulate "a simple optical compressor". It confirms that turn-on runs from "a few tens of microseconds" and turn-off to "a few hundreds of milliseconds", and that "the attack time decreases with the received light". It models a VTL5C3/2, not the T4's electroluminescent panel. |
+| [Eichas et al., modelling an optocoupler-based dynamic range control circuit (HSU Hamburg)](https://www.hsu-hh.de/ant/wp-content/uploads/sites/699/2017/10/Eichas-Modeling-of-an-optocoupler-based-audio-dynamic-range-control-circuit-99480W.pdf) | Located (text not extractable here) | A grey-box model of an optocoupler compressor that names the T4 as the LA-2A's element. Which circuit it models has to be checked. |
+| [Xvive VTL5C3/2 (Tubes and More listing)](https://www.tubesandmore.com/products/R-VTL5C32) | Summary | 3 ms rise, 50 ms decay, 6 kΩ on, 10 MΩ off: a stand-in for the T4, not the T4. |
+| [Excelitas/PerkinElmer VTL5C series datasheet (qsl.net mirror)](https://www.qsl.net/wa1ion/vactrol/vactrol.pdf) | Located (text not extractable here) | Rise and decay curves and resistance against current, for each VTL5C part. |
+| [Norman Koren, Improved vacuum tube models for SPICE](https://www.normankoren.com/Audio/Tubemodspice_article.html) | Read | Triode and pentode models with fitted parameters for the 12AX7 (MU 100, EX 1.4, KG1 1060, KP 600, KVB 300) and the 12AU7 (MU 21.5, EX 1.3, KG1 1180, KP 84, KVB 300). **No 12BH7 or 6AQ5.** Copyright Norman Koren, with no licence stated: use the published equations, and don't copy the model library. |
+| [Simionato and Fasciani, state-space models of optical compressors (arXiv 2408.12549)](https://arxiv.org/abs/2408.12549) | Blocked (the PDF is too large to fetch) | A neural model validated on an LA-2A. Its data set could give measured attack and release curves; check its licence. |
+
+### SSL G series bus compressor (Songsmith Bus Compressor)
+
+| Source | Status | What it gives |
+|---|---|---|
+| [Gyraf, The SSL Clone](https://gyraf.dk/gy_pd/ssl/ssl.htm) | Read | A 2006 clone of the 4000 E mix-bus compressor. Quoted: "The fifth step on the release is an "Auto" setting, combining two release time constants (91k+6u8 and 750k+u47)", that is 91 kΩ with 6.8 µF (about 0.62 s) and 750 kΩ with 0.47 µF (about 0.35 s). Attack 0.1, 0.3, 1, 3, 10 and 30 ms; release 0.1, 0.3, 0.6, 1.2 s and Auto. A full-wave rectifier in two TL074 stages, with a 0.6 V diode drop as "The "real" threshold to be overcome before charging the attack/release caps". The original used a dbx 202XT VCA; the clone uses a THAT 2180 or 2181. Unlike the original, the clone shares one side chain between both channels. |
+| [Gyraf clone schematic (PDF)](https://gyraf.dk/gy_pd/ssl/ssl.pdf), [82E26](https://gyraf.dk/gy_pd/ssl/ssl_82e26.gif) and [82E27](https://gyraf.dk/gy_pd/ssl/ssl_82e27.gif) reference drawings | Located | The full values, including the attack resistors and the release capacitors. |
+| [KA Electronics, SSL schematics library](https://www.ka-electronics.com/images/SSL/ssl_drawings_index.htm) | Read (index) | SSL card drawings as PDFs, including 82E26 Quad Mix Amp and [82E27 Compressor Time Constants](https://www.ka-electronics.com/images/SSL/ssl_82E27.pdf) (Located). No terms are stated: link only. |
+| [GroupDIY, a question about the Auto release resistors](https://groupdiy.com/threads/jakobs-ssl-g-compressor-clone-project.62239/) | Summary | Asks whether the 91k and 750k in Gyraf's Auto network are swapped; no answer seen. **Check against 82E27 before using either.** |
+| [THAT Corporation, 2180 series VCA](https://thatcorp.com/?p=580) | Read | Control law "± 6.1 mV/dB", exponential (decibel-linear) gain; THD 0.005 to 0.03 %, mostly second harmonic. [Datasheet](https://thatcorp.com/datashts/THAT_2180-Series_Datasheet.pdf) with SPICE models (Located). The page carries an end-of-life notice for several THAT parts. |
+| [Gu, Zhang, Juvela and Wu, "Solid State Bus-Comp" (arXiv 2504.04589, DAFx 2025)](https://arxiv.org/abs/2504.04589) | Read (abstract) | A 2528-hour data set of an SSL 500 G-Bus: 175 songs, 220 setting combinations. [Project page](https://www.yichenggu.com/SolidStateBusComp/). Measured hardware, so it could check the Auto release against a real unit; check the data set's licence. |
+
+### SSL 4000 E channel strip (Songsmith Analog Desk)
+
+| Source | Status | What it gives |
+|---|---|---|
+| [KA Electronics, SSL schematics library](https://www.ka-electronics.com/images/SSL/ssl_drawings_index.htm) | Read (index) | [82E10 Channel Dynamics](https://www.ka-electronics.com/images/SSL/ssl_82E10.pdf), [82E242 Channel Equalizer](https://www.ka-electronics.com/images/SSL/ssl_82E242.pdf) (the "black" EQ), its [ECO "with Boost/Cut, Freq and Q info"](https://www.ka-electronics.com/images/SSL/ssl_82E242_eco.pdf) and [82E02 Channel Equalizer](https://www.ka-electronics.com/images/SSL/ssl_82E02.pdf) (the "brown" EQ). All Located. |
+| [GroupDIY, SSL 4K channel dynamics](https://groupdiy.com/threads/ssl-4k-channel-dynamics-and-more-in-future-pcbs-kits-available.45348/page-6) | Read (partly) | Builders' redrawn channel compressor schematics ([ssl1.pdf](https://groupdiy.com/attachments/ssl1-pdf.63363/), [ssl2.pdf](https://groupdiy.com/attachments/ssl2-pdf.63364/), Located) and calibration notes: "TP2 SET -5VDC @ 1.55 RMS". No time constants in the text. |
+| [GroupDIY, SSL 4000 EQ](https://groupdiy.com/threads/ssl-4000-eq.45484/page-13) | Read (last page) | Builders' notes only: pot laws and op-amps. |
+
+### UREI 1176LN (Songsmith Analog Compressor; only if time allows)
+
+| Source | Status | What it gives |
+|---|---|---|
+| [Gyraf 1176 Rev F schematic](https://www.gyraf.dk/gy_pd/1176/1176sch.gif) (via [Mason Audio](https://www.masonaudio.org/diy/comp1176)) | Located | Rev F only. Mason Audio gives no component values. |
+| [UA 1176LN user guide](https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf) | Located (scanned) | The schematic pages could not be read here. |
+
+No Rev A, 1176AE or Lindell schematic was found in this search.
+
+## Is it enough? (HW-01 steps 2 to 5)
+
+| Step | Verdict | What a simulation can replace | What stays a guess |
+|---|---|---|---|
+| **2. Passive EQ** | **Yes, for the EQP-1A's passive network.** A published, open (CC BY) method already modelled it, fitted to measured curves of the reissue. | The boost-and-cut curve, which replaces "the low cut's corner sits 3 times above the boost corner" (`pultec-eq/docs/reference.md`); how the bands interact; the Bandwidth control's real shape, which replaces "Q 3 to 0.35" (`PassiveEngine.h`). | Inductor and transformer data ("guesswork and dc-resistances", Gyraf). The SMC model's component values were themselves adjusted to fit. The MEQ-5 has conflicting drawings and was never prototyped by Gyraf. The HLF-3C's tapped inductors are unknown beyond part numbers. The valve stage's colour: Koren covers the 12AX7 and 12AU7 it uses. **Derive figures from the drawings by reading their values, never by copying the GPL code.** |
+| **3. Optical Leveller** | **Partly.** The side chain's feed point can be settled from the 1966 manual once a person reads its schematic. | The feed point: today the engine is feed-forward, and `optical-leveller/docs/engine.md` calls that "a simplification", while the manual says "feed-back style". The side chain's pre-emphasis response, from the schematic's values. A programme-dependent cell model from the DAFx 2023 method. | The T4 itself: no datasheet exists, only the VTL5C stand-ins and the manual's "40-80 milliseconds ... to approximately half". The 12BH7 and 6AQ5 have no free Koren parameters. Transformer saturation must be fitted. The Grey model's timing stays a Songsmith choice. |
+| **4. Bus Compressor** | **Yes, if 82E27 is legible.** The Auto release network and the time-constant card are published. | Auto release: two RC constants (91 kΩ with 6.8 µF and 750 kΩ with 0.47 µF), replacing `autoFastSeconds`/`autoSlowSeconds`/`autoFullDb` in `BusEngine.h`. The detector's 0.6 V diode threshold sets the knee. | Which resistor goes with which capacitor (the GroupDIY question). The dbx 202's own colour: the THAT 2180 figures are a substitute. A real unit can be compared only through the Solid State Bus-Comp data set, if its licence allows. |
+| **5. Analog Desk** | **Probably.** The 82E10 dynamics and 82E242/82E02 EQ drawings are indexed. | The automatic attack, replacing "3–30 ms" (`autoAttackFastestMs`/`autoAttackSlowestMs` in `DeskEngine.h`). Each EQ band's width against its gain, from the 82E242 ECO's "Boost/Cut, Freq and Q info". | Everything, until a person confirms the PDFs are legible scans with values. Console colour from the circuit would also need the VCA and op-amp models. |
+| **Analog Compressor (optional)** | **Not yet.** | — | Only Rev F was found. The Rev A, 1176AE and Lindell offsets stay as they are. |
+
+### What step 1 could not do
+
+The drawings marked Located are scans or images. Their component values have to be read by a person before any `circuit` figure is derived. The follow-up issues say so, and none of them claims a figure is circuit-derived until its value is checked against the drawing.
+
+Follow-up issues, one at a time: [PEQ-07 (#408)](https://github.com/tonygward/audio-plugins/issues/408), [OPT-20 (#409)](https://github.com/tonygward/audio-plugins/issues/409), [BUS-02 (#410)](https://github.com/tonygward/audio-plugins/issues/410), [DESK-01 (#411)](https://github.com/tonygward/audio-plugins/issues/411). The Analog Compressor check has no issue until a Rev A, 1176AE or Lindell schematic is found.
