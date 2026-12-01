@@ -24,7 +24,7 @@ Sources: [Pulse Techniques EQP-1A](https://www.pulsetechniques.com/products/tube
 | Switch positions and gain ranges above | Published | `The switch positions and gain ranges are the published panel values` |
 | Filter maths (shelves and peak) | Published: the Audio EQ Cookbook by Robert Bristow-Johnson | `Low boost`, `Low cut`, `High boost`, `High cut` |
 | Low boost and low cut at the same frequency can be used together | Published behaviour of the hardware, widely documented | `Boost and cut together` |
-| The low cut's corner sits **3 times** above the boost corner, which makes a net bump at the bottom with a dip above it | Songsmith design choice, not measured from hardware | `Boost and cut together` (checks the shape, not a measured match) |
+| The low cut's corner sits **3 times** above the boost corner, which makes a net bump at the bottom with a dip above it | Songsmith design choice, not measured from hardware. **The EQP-1A circuit puts the dip 6 to 9 times above the switch frequency** (a simulation of the published drawings, [#408](https://github.com/tonygward/audio-plugins/issues/408); [circuit figures](../../docs/hardware-reference/circuits/eqp1a/README.md)): recorded as a known deviation until the engine is changed | `Boost and cut together` (checks the shape, not a measured match); reference `boost-and-cut-dip-*` (circuit, known deviation) |
 | Bandwidth 0 is sharp and 10 is broad, as on the EQP-1A (audio-plugins#397) | Published direction | `High boost`, and the reference test `bandwidth-direction` |
 | Bandwidth 0 to 10 maps to Q 3 (sharp) to 0.35 (broad) | Songsmith design choice | `High boost` (sharp is narrower than broad) |
 | Shelves use Q 0.5 (gentle) | Songsmith design choice | `Low boost`, `High cut` |

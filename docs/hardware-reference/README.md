@@ -21,14 +21,15 @@ REFERENCE [published] Teletronix LA-2A / attack: measured 9.6623, the unit 10 ±
 |---|---|---:|
 | Songsmith Analog Compressor | UREI / UA 1176LN, Rev D | 8 |
 | Songsmith Optical Leveller | Teletronix LA-2A, UREI LA-3A | 5 |
-| Songsmith Passive EQ | Pultec EQP-1A, MEQ-5, HLF-3C | 67 |
+| Songsmith Passive EQ | Pultec EQP-1A, MEQ-5, HLF-3C | 79 (12 of them circuit figures) |
 | Songsmith Bus Compressor | SSL G series bus compressor | 17 |
 | Songsmith Analog Desk | SSL 4000 E channel strip | 38 |
 | Songsmith Maximiser | Waves L1 | 2 |
 
-## The two kinds of figure
+## The three kinds of figure
 
 - **published:** measured on real units by the manufacturer (or by a plugin maker who modelled the unit) and printed in a manual or specification: attack and release times, ratios, filter slopes, ranges. These are what the tests use today.
+- **circuit:** derived by simulating a published schematic ([HW-01](https://github.com/tonygward/audio-plugins/issues/404)), not measured on a unit. It names the model that computes it (`model`, a script under [circuits/](circuits)), so it can be reproduced. The first are the EQP-1A's boost-and-cut dip and Bandwidth figures ([circuits/eqp1a](circuits/eqp1a/README.md)).
 - **capture:** a measurement of a real unit made with [capturing.md](capturing.md), with the unit's serial number and the date. None exist yet: nobody on the project has had one of these units on a bench. When one is added, its test runs with no code change if the plugin can already measure that quantity, and fails until it can.
 
 A figure from a source that could only be read as a summary is still used, and [sources.md](sources.md) says so.
@@ -37,7 +38,9 @@ A figure from a source that could only be read as a summary is still used, and [
 
 An entry may carry `knownDeviation`: the plugin does not match the unit yet, an issue says why, and the measurement is held in the range it has now so it cannot drift further. The test fails if the plugin starts to match, which is the signal to remove the entry.
 
-None at present. The last, the Analog Compressor's 8, 12 and 20 to 1 (measured 7.2, 9.5 and 13.3), was fixed in [#398](https://github.com/tonygward/audio-plugins/issues/398): they now measure 8, 12 and 20.
+**Passive EQ (11, [#408](https://github.com/tonygward/audio-plugins/issues/408)):** the EQP-1A circuit puts the dip of boost and cut together 6 to 9 times above the switch frequency, and its Bandwidth control lowers the high boost as it widens it. The Tone Shaper puts the dip 1.5 times above, keeps the height, and is about four times narrower at its sharpest. See [circuits/eqp1a](circuits/eqp1a/README.md).
+
+The last one fixed before these, the Analog Compressor's 8, 12 and 20 to 1 (measured 7.2, 9.5 and 13.3), was fixed in [#398](https://github.com/tonygward/audio-plugins/issues/398): they now measure 8, 12 and 20.
 
 ## The file format
 
@@ -68,6 +71,7 @@ None at present. The last, the Analog Compressor's 8, 12 and 20 to 1 (measured 7
 - `statement` is the figure as the source states it (word for word where the source could be read in full).
 - `quantity` names a measuring function in the plugin's `ReferenceTests.cpp`; `conditions` are its settings and test signal.
 - A `capture` also needs `serial` and `date`.
+- A `circuit` also needs `model`: the script under `docs/hardware-reference/circuits/` that computes it.
 - `knownDeviation` (optional): `{ "issue": "<GitHub issue URL>", "min": ..., "max": ... }`.
 
 ## What changed because of the audit (audio-plugins#397)

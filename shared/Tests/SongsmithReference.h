@@ -4,12 +4,15 @@
 //
 // Each hardware-inspired plugin has a file in shared/reference-measurements/ that lists measurements of the real unit:
 // what was measured (the quantity and the conditions: the settings and the test signal), the value, the tolerance, and
-// where the figure comes from. Two kinds exist:
+// where the figure comes from. Three kinds exist:
 //
 //   "published"  a figure the manufacturer (or a plugin maker who modelled the unit) measured on real units and printed
 //                in a manual or specification sheet: attack and release times, ratios, filter slopes, ranges.
 //   "capture"    a measurement of a real unit made with the procedure in docs/hardware-reference/capturing.md
 //                (a step response, a static curve, a frequency response), with the unit's serial number and date.
+//   "circuit"    a figure derived by simulating a published schematic (HW-01, audio-plugins#404), between the two:
+//                not a measurement of a unit. It names the model that computes it ("model", a script under
+//                docs/hardware-reference/circuits/) so the figure can be reproduced.
 //
 // The plugin's test executable measures its own engine under the same conditions, with a function for each quantity,
 // and compares. A measurement whose quantity the plugin cannot measure fails, so adding data never passes silently.
@@ -49,12 +52,15 @@ namespace Songsmith::Reference
         {
             const auto what = describe (entry);
             const auto kind = entry["kind"].toString();
-            test.expect (kind == "published" || kind == "capture", what + ": kind is published or capture");
+            test.expect (kind == "published" || kind == "capture" || kind == "circuit", what + ": kind is published, capture or circuit");
             test.expect (entry["source"].toString().isNotEmpty() && entry["url"].toString().startsWith ("http"),
                          what + ": every figure says where it comes from");
             if (kind == "capture")
                 test.expect (entry["serial"].toString().isNotEmpty() && entry["date"].toString().isNotEmpty(),
                              what + ": a capture names the unit's serial number and the date");
+            if (kind == "circuit")
+                test.expect (entry["model"].toString().startsWith ("docs/hardware-reference/circuits/"),
+                             what + ": a circuit figure names the model that computes it");
 
             const auto quantity = entry["quantity"].toString();
             const auto it = measures.find (quantity);

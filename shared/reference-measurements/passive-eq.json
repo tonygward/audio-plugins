@@ -1064,6 +1064,253 @@
       "statement": "12 dB per octave low and high cut filters",
       "value": 12,
       "tolerance": 1
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/eqp1a/figures.mjs",
+      "source": "EQP-1A passive network simulated from the RecPro and Gyraf drawings (values) and Barrera et al., SMC 2024 (fitted values)",
+      "url": "https://recproaudio.com/diy_pro_audio/pultec_eqp1a.htm",
+      "id": "boost-and-cut-dip-20hz",
+      "quantity": "boost_and_cut_dip_hz",
+      "conditions": {
+        "index": 0
+      },
+      "units": "Hz",
+      "statement": "Low boost and low cut both fully up at 20 Hz: the dip above the boost is at 118 Hz (drawing) or 141 Hz (fitted)",
+      "min": 106.61,
+      "max": 152.82,
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/408",
+        "min": 28.965,
+        "max": 30.756
+      }
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/eqp1a/figures.mjs",
+      "source": "EQP-1A passive network simulated from the RecPro and Gyraf drawings (values) and Barrera et al., SMC 2024 (fitted values)",
+      "url": "https://recproaudio.com/diy_pro_audio/pultec_eqp1a.htm",
+      "id": "boost-and-cut-dip-depth-20hz",
+      "quantity": "boost_and_cut_dip_db",
+      "conditions": {
+        "index": 0
+      },
+      "units": "dB",
+      "statement": "Low boost and low cut both fully up at 20 Hz: the dip is -8.0 dB (drawing) or -6.5 dB (fitted)",
+      "min": -8.52,
+      "max": -6.04,
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/408",
+        "min": -9.753,
+        "max": -9.185
+      }
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/eqp1a/figures.mjs",
+      "source": "EQP-1A passive network simulated from the RecPro and Gyraf drawings (values) and Barrera et al., SMC 2024 (fitted values)",
+      "url": "https://recproaudio.com/diy_pro_audio/pultec_eqp1a.htm",
+      "id": "boost-and-cut-dip-30hz",
+      "quantity": "boost_and_cut_dip_hz",
+      "conditions": {
+        "index": 1
+      },
+      "units": "Hz",
+      "statement": "Low boost and low cut both fully up at 30 Hz: the dip above the boost is at 257 Hz (drawing) or 282 Hz (fitted)",
+      "min": 231.03,
+      "max": 307.65,
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/408",
+        "min": 43.545,
+        "max": 46.239
+      }
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/eqp1a/figures.mjs",
+      "source": "EQP-1A passive network simulated from the RecPro and Gyraf drawings (values) and Barrera et al., SMC 2024 (fitted values)",
+      "url": "https://recproaudio.com/diy_pro_audio/pultec_eqp1a.htm",
+      "id": "boost-and-cut-dip-depth-30hz",
+      "quantity": "boost_and_cut_dip_db",
+      "conditions": {
+        "index": 1
+      },
+      "units": "dB",
+      "statement": "Low boost and low cut both fully up at 30 Hz: the dip is -7.8 dB (drawing) or -6.5 dB (fitted)",
+      "min": -8.3,
+      "max": -6.04,
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/408",
+        "min": -9.753,
+        "max": -9.185
+      }
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/eqp1a/figures.mjs",
+      "source": "EQP-1A passive network simulated from the RecPro and Gyraf drawings (values) and Barrera et al., SMC 2024 (fitted values)",
+      "url": "https://recproaudio.com/diy_pro_audio/pultec_eqp1a.htm",
+      "id": "boost-and-cut-dip-60hz",
+      "quantity": "boost_and_cut_dip_hz",
+      "conditions": {
+        "index": 2
+      },
+      "units": "Hz",
+      "statement": "Low boost and low cut both fully up at 60 Hz: the dip above the boost is at 547 Hz (drawing) or 553 Hz (fitted)",
+      "min": 492.44,
+      "max": 607.96,
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/408",
+        "min": 86.907,
+        "max": 92.283
+      }
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/eqp1a/figures.mjs",
+      "source": "EQP-1A passive network simulated from the RecPro and Gyraf drawings (values) and Barrera et al., SMC 2024 (fitted values)",
+      "url": "https://recproaudio.com/diy_pro_audio/pultec_eqp1a.htm",
+      "id": "boost-and-cut-dip-depth-60hz",
+      "quantity": "boost_and_cut_dip_db",
+      "conditions": {
+        "index": 2
+      },
+      "units": "dB",
+      "statement": "Low boost and low cut both fully up at 60 Hz: the dip is -7.8 dB (drawing) or -6.5 dB (fitted)",
+      "min": -8.33,
+      "max": -6.04,
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/408",
+        "min": -9.753,
+        "max": -9.185
+      }
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/eqp1a/figures.mjs",
+      "source": "EQP-1A passive network simulated from the RecPro and Gyraf drawings (values) and Barrera et al., SMC 2024 (fitted values)",
+      "url": "https://recproaudio.com/diy_pro_audio/pultec_eqp1a.htm",
+      "id": "boost-and-cut-dip-100hz",
+      "quantity": "boost_and_cut_dip_hz",
+      "conditions": {
+        "index": 3
+      },
+      "units": "Hz",
+      "statement": "Low boost and low cut both fully up at 100 Hz: the dip above the boost is at 790 Hz (drawing) or 940 Hz (fitted)",
+      "min": 711.05,
+      "max": 1019.23,
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/408",
+        "min": 144.925,
+        "max": 153.89
+      }
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/eqp1a/figures.mjs",
+      "source": "EQP-1A passive network simulated from the RecPro and Gyraf drawings (values) and Barrera et al., SMC 2024 (fitted values)",
+      "url": "https://recproaudio.com/diy_pro_audio/pultec_eqp1a.htm",
+      "id": "boost-and-cut-dip-depth-100hz",
+      "quantity": "boost_and_cut_dip_db",
+      "conditions": {
+        "index": 3
+      },
+      "units": "dB",
+      "statement": "Low boost and low cut both fully up at 100 Hz: the dip is -8.0 dB (drawing) or -6.5 dB (fitted)",
+      "min": -8.52,
+      "max": -6.04,
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/408",
+        "min": -9.753,
+        "max": -9.185
+      }
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/eqp1a/figures.mjs",
+      "source": "EQP-1A passive network simulated from the RecPro and Gyraf drawings (values) and Barrera et al., SMC 2024 (fitted values)",
+      "url": "https://recproaudio.com/diy_pro_audio/pultec_eqp1a.htm",
+      "id": "high-boost-peak-sharp",
+      "quantity": "high_boost_peak_db",
+      "conditions": {
+        "bandwidth": 0
+      },
+      "units": "dB",
+      "statement": "High boost fully up at 8 kHz, Bandwidth 0: +19.7 dB (drawing) or +20.0 dB (fitted)",
+      "min": 19.18,
+      "max": 20.48,
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/408",
+        "min": 17.452,
+        "max": 18.531
+      }
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/eqp1a/figures.mjs",
+      "source": "EQP-1A passive network simulated from the RecPro and Gyraf drawings (values) and Barrera et al., SMC 2024 (fitted values)",
+      "url": "https://recproaudio.com/diy_pro_audio/pultec_eqp1a.htm",
+      "id": "high-boost-width-sharp",
+      "quantity": "high_boost_width_octaves",
+      "conditions": {
+        "bandwidth": 0
+      },
+      "units": "octaves",
+      "statement": "High boost fully up at 8 kHz, Bandwidth 0: 1.82 octaves wide at half its boost (drawing) or 1.56 (fitted)",
+      "min": 1.41,
+      "max": 1.97,
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/408",
+        "min": 0.401,
+        "max": 0.501
+      }
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/eqp1a/figures.mjs",
+      "source": "EQP-1A passive network simulated from the RecPro and Gyraf drawings (values) and Barrera et al., SMC 2024 (fitted values)",
+      "url": "https://recproaudio.com/diy_pro_audio/pultec_eqp1a.htm",
+      "id": "high-boost-peak-broad",
+      "quantity": "high_boost_peak_db",
+      "conditions": {
+        "bandwidth": 1
+      },
+      "units": "dB",
+      "statement": "High boost fully up at 8 kHz, Bandwidth 10: +11.0 dB (drawing) or +10.0 dB (fitted)",
+      "min": 9.52,
+      "max": 11.47,
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/408",
+        "min": 17.46,
+        "max": 18.54
+      }
+    },
+    {
+      "unit": "Pultec EQP-1A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/eqp1a/figures.mjs",
+      "source": "EQP-1A passive network simulated from the RecPro and Gyraf drawings (values) and Barrera et al., SMC 2024 (fitted values)",
+      "url": "https://recproaudio.com/diy_pro_audio/pultec_eqp1a.htm",
+      "id": "high-boost-width-broad",
+      "quantity": "high_boost_width_octaves",
+      "conditions": {
+        "bandwidth": 1
+      },
+      "units": "octaves",
+      "statement": "High boost fully up at 8 kHz, Bandwidth 10: 3.27 octaves wide at half its boost (drawing) or 3.15 (fitted)",
+      "min": 3,
+      "max": 3.42
     }
   ]
 }
