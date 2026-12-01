@@ -79,11 +79,33 @@ A new instance does nothing: every amount starts at zero, and the sound passes t
 - **Frequency Filter:** the High-Pass and Low-Pass frequencies are **stepped knobs**, like the original unit's, with every position printed around them (Off, then the eleven frequencies; the unit, Hz or kHz, is printed under the knob). Turn the knob, or click a printed frequency; it never rests between positions. Every saved setting is kept.
 - **Dither** sits directly to the left of Oversampling. Dither and Oversampling sit together at the right of the row under the title bar, outside the panel: Oversampling directly under Bypass, Dither directly to its left. Both are **Off** by default, so your projects sound exactly as before. **Dither** (Off, 16-bit, 24-bit) adds a very quiet noise before the output is rounded to 16 or 24 bits; turn it on only when this plugin is the last thing before an export at that bit depth. **Oversampling** (Off, 2×, 4×) runs the processing at two or four times the sample rate; it uses more processing power and adds a little delay, which the plugin tells your recording program about. Starting points and presets never change either.
 
+## The Tone Shaper is now the EQP-1A's circuit (audio-plugins#408)
+
+In a **new** session, the Tone Shaper is the original EQP-1A's passive circuit itself: its coils, capacitors and pots, simulated from the published drawings of the unit. **Sessions saved before keep the curves they were mixed with**, so nothing you have already mixed changes. There is no new control: a session remembers which it uses.
+
+What you will hear differently in a new session:
+
+- **Boost and Cut together at the same frequency** (the famous low-end trick) now behave as on the unit: the bass lifts, and the dip lands much higher, about 6 to 9 times above the frequency you chose (around 260 Hz at 30 Hz, 550 Hz at 60 Hz). Before, the dip sat just above the boost.
+- **A small Low Cut is a gentle tilt** that reaches well into the middle, as the circuit's is, rather than a shelf at the chosen frequency.
+- **Bandwidth** widens the high boost and also lowers it, as on the unit: at 10 (broad) the most it lifts is about 10 dB. **High Boost's number is what it lifts at Bandwidth 0** (sharp).
+- The **16 kHz** high boost sits at 16.9 kHz, where the drawing's coil and capacitor resonate.
+- Three starting points load different amounts in a new session so they still do what their names say: **Punchy Kick** and **Deep, Tight Bass** (Low Boost 7 dB, Low Cut 6 dB) and **Mix Bus Air** (High Boost 3.5 dB). In older sessions they load exactly as before.
+
+At 44.1 and 48 kHz the circuit is followed within half a decibel up to 5 kHz. Above about 10 kHz every digital equaliser squeezes the top octave; with **Oversampling 4×** the Tone Shaper follows the circuit within half a decibel all the way to 20 kHz. You do not need to do anything: Oversampling Off is fine for most work.
+
+![Songsmith Passive EQ, Bass Weight, in a session saved before (the classic curves)](docs/images/editor-tone-shaper-classic-bass-weight.png)
+
+![Songsmith Passive EQ, Bass Weight, in a new session (the EQP-1A circuit)](docs/images/editor-tone-shaper-circuit-bass-weight.png)
+
+*Real screenshots, rendered by the test executable (`PassiveEQTests --screenshot <file> --scale 2 --preset 0`, with `--classic` for the first). The same Bass Weight settings: before, the boost and the cut nearly cancel; in the circuit, the bass lifts by about 3.5 dB with a gentle dip around 1 kHz.*
+
+Not yet verified in a DAW, and not compared with a real unit: the circuit's values were read from scanned drawings and are listed, with where each comes from, in [docs/hardware-reference/circuits/eqp1a](../docs/hardware-reference/circuits/eqp1a/README.md).
+
 ## Where the numbers come from
 
-The frequencies and the largest amounts (13.5 dB low boost, 17.5 dB low cut, 18 dB high boost and 16 dB high cut) are the values printed on the hardware's panel. The filter shapes, the width of the high boost and the relationship between the low boost and low cut are Songsmith design choices, checked by automated tests. [docs/reference.md](docs/reference.md) lists which is which, with the source and the test for each.
+The frequencies and the largest amounts (13.5 dB low boost, 17.5 dB low cut, 18 dB high boost and 16 dB high cut) are the values printed on the hardware's panel. In a new session the Tone Shaper's shapes come from the EQP-1A circuit (above); in a session saved before audio-plugins#408, the filter shapes, the width of the high boost and the relationship between the low boost and low cut are Songsmith design choices. Both are checked by automated tests. [docs/reference.md](docs/reference.md) lists which is which, with the source and the test for each.
 
-It does not model the original's valves or transformers, so it shapes the tone without adding that colour. It also does not add the original's small level change, so with everything at zero the level is untouched.
+It does not model the original's valves or transformers (only the passive circuit between them), so it shapes the tone without adding that colour. It also does not add the original's small level change, so with everything at zero the level is untouched.
 
 ## Presets
 

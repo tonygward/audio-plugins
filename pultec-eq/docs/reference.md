@@ -17,14 +17,29 @@ These are the values on the hardware's panel, from manufacturer and retailer pag
 
 Sources: [Pulse Techniques EQP-1A](https://www.pulsetechniques.com/products/tube-equalizers/eqp-1a/), [MusicTech: Vintage Pultec EQP-1A](https://musictech.com/2014/05/pultec-eqp-1a/), [Universal Audio help](https://help.uaudio.com/hc/en-us/articles/7183176266260), [Vintage King preset charts](https://vintageking.com/blog/presets-pultec-eqp-1a-program-equalizer/). One retailer listing gives different switch counts; the manufacturer figures were used.
 
-## What is published and what is a Songsmith design choice
+## The Tone Shaper as the EQP-1A circuit (PEQ-07, audio-plugins#408)
+
+New sessions (state version 8) run the Tone Shaper as the EQP-1A's passive network (`Source/PassiveCircuit.h`). Sessions saved at version 7 or earlier keep the classic curves in the next table, bit for bit.
+
+| Behaviour | Status | Test |
+|---|---|---|
+| The network: high boost pot and resonant branch, high cut, low cut capacitor and pot, the 1 kΩ and 10 kΩ output divider, low boost pot and capacitor | Derived from the circuit: the RecPro and Gyraf drawings, the same topology as Barrera et al., SMC 2024 ([values and sources](../../docs/hardware-reference/circuits/eqp1a/README.md)). The values were read from scanned drawings, not yet checked by a person | `PassiveCircuitTests`; `test/eqp1a-circuit.test.mjs` (the JavaScript model) |
+| The boost-and-cut dip: 6 to 9 times above the switch frequency, 6 to 7 dB deep at the largest amounts | Circuit (simulated, not measured on a unit) | reference `boost-and-cut-dip-*` (circuit) |
+| Bandwidth lowers the high boost as it widens it; 1.7 to 1.9 octaves wide at 0, 3.2 to 3.3 at 10 | Circuit | reference `high-boost-peak-*`, `high-boost-width-*` (circuit), `bandwidth-direction` |
+| Each knob's dB is what it does on its own: Low Boost and Low Cut at the lowest frequencies, High Boost at its peak at Bandwidth 0, High Cut at the highest | Songsmith design choice (the panel's 0 to 10 marks are not decibels) | `Each panel amount is what that control does on its own` |
+| Source 300 Ω, load 10 kΩ | Songsmith reading of the drawing (a 600 Ω source into the input transformer's termination; the interstage transformer) | as above |
+| The high boost's coil and capacitor are pre-warped at their resonance, and widened to match the analogue curve an octave below the peak | Songsmith design choice (the digital form of the circuit) | `The digital network follows the analogue one`: within 0.5 dB to 5 kHz at 44.1 and 48 kHz (1.5 dB to 10 kHz), to 10 kHz at 88.2 and 96 kHz, and to 20 kHz at 176.4 and 192 kHz (Oversampling 4×) |
+| Punchy Kick, Deep, Tight Bass and Mix Bus Air load different amounts in a new session (`Presets::circuitAmounts`) | Songsmith design choice, so each still does what its name says and stays within 6 dB | `PEQ-05: each use-case starting point does what its name says`, `The starting points set every sound parameter` |
+| Sessions saved before keep the classic curves | Design principle 1 | `PEQ-07: new sessions use the EQP-1A circuit; sessions saved before version 8 keep the classic curves` |
+
+## What is published and what is a Songsmith design choice (the classic curves, sessions saved before version 8)
 
 | Behaviour | Status | Test |
 |---|---|---|
 | Switch positions and gain ranges above | Published | `The switch positions and gain ranges are the published panel values` |
 | Filter maths (shelves and peak) | Published: the Audio EQ Cookbook by Robert Bristow-Johnson | `Low boost`, `Low cut`, `High boost`, `High cut` |
 | Low boost and low cut at the same frequency can be used together | Published behaviour of the hardware, widely documented | `Boost and cut together` |
-| The low cut's corner sits **3 times** above the boost corner, which makes a net bump at the bottom with a dip above it | Songsmith design choice, not measured from hardware. **The EQP-1A circuit puts the dip 6 to 9 times above the switch frequency** (a simulation of the published drawings, [#408](https://github.com/tonygward/audio-plugins/issues/408); [circuit figures](../../docs/hardware-reference/circuits/eqp1a/README.md)): recorded as a known deviation until the engine is changed | `Boost and cut together` (checks the shape, not a measured match); reference `boost-and-cut-dip-*` (circuit, known deviation) |
+| The low cut's corner sits **3 times** above the boost corner, which makes a net bump at the bottom with a dip above it | Songsmith design choice, not measured from hardware. The EQP-1A circuit puts the dip 6 to 9 times above the switch frequency, which is what new sessions get (above) | `Boost and cut together` (checks the shape, not a measured match) |
 | Bandwidth 0 is sharp and 10 is broad, as on the EQP-1A (audio-plugins#397) | Published direction | `High boost`, and the reference test `bandwidth-direction` |
 | Bandwidth 0 to 10 maps to Q 3 (sharp) to 0.35 (broad) | Songsmith design choice | `High boost` (sharp is narrower than broad) |
 | Shelves use Q 0.5 (gentle) | Songsmith design choice | `Low boost`, `High cut` |

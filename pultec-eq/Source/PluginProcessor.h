@@ -18,12 +18,14 @@ class SongsmithPassiveEQProcessor : public juce::AudioProcessor, private juce::T
 public:
     // Saved-state format. 1 = the three frequency switches, the four amounts, the bandwidth, Bypass, and the editor's
     // width and preset name. Bump it when the meaning of saved data changes, and migrate in restoreFromValueTree().
-    static constexpr int stateVersion = 7;   // 2: PEQ-04 added the EQ Mode and its controls (older sessions load as Tone Shaper)
+    static constexpr int stateVersion = 8;   // 2: PEQ-04 added the EQ Mode and its controls (older sessions load as Tone Shaper)
                                               // 4: songsmithstudio#16 added Output Trim and Auto Gain (older sessions load at 0 dB with Auto Gain off)
                                               // 3: PEQ-05 added 150 and 500 Hz High-Pass and 3 kHz Low-Pass steps (version 2 filter positions are remapped)
                                               // 5: audio-plugins#376 added Oversampling (older sessions load with it Off, as they always sounded)
                                               // 6: audio-plugins#397 moved the switches to the original units' positions
                                               // 7: audio-plugins#401 added Dither (older sessions load with it Off, as they sounded)
+                                              // 8: PEQ-07 (audio-plugins#408): the Tone Shaper voicing. New sessions use the EQP-1A circuit;
+                                              //    sessions saved at version 7 or earlier load with the classic curves, as they sounded
 
     SongsmithPassiveEQProcessor();
     ~SongsmithPassiveEQProcessor() override;
@@ -70,6 +72,10 @@ public:
     // Editor state saved with the session (not automatable): window width.
     std::atomic<int> editorWidth { Peq::EditorLayout::defaultWidth };
 
+    // PEQ-07: true = the Tone Shaper is the EQP-1A circuit (every new instance); false = the classic curves (sessions saved
+    // before state version 8). Saved with the session; not a host parameter, and presets never change it.
+    std::atomic<bool> circuitToneShaper { true };
+
     // The output level for the editor's stereo meter: each channel's peak after all the processing and Bypass, read once by the
     // editor (the same shared meter as Songsmith EQ and Songsmith Compressor). Written lock-free from the audio thread.
     Songsmith::UI::OutputMeterState outputMeter;
@@ -93,7 +99,7 @@ public:
     int getOversamplingIndex() const noexcept { return juce::jlimit (0, 2, juce::roundToInt (oversamplingRaw->load (std::memory_order_relaxed))); }   // the setting
 
     static constexpr double bypassFadeSeconds = 0.02;
-    static inline const juce::Identifier versionId { "stateVersion" }, uiId { "UI" };
+    static inline const juce::Identifier versionId { "stateVersion" }, uiId { "UI" }, voicingId { "toneShaperVoicing" };
 
 private:
     juce::AudioParameterBool* bypassParam = nullptr;

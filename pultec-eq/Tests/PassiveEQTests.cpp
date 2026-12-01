@@ -440,19 +440,32 @@ public:
         {
             const auto& list = Peq::Presets::factory();
             expectEquals ((int) list.size(), 20, "ten from earlier, nine more (PEQ-05), and one appended (audio-plugins#402)");
+            // PEQ-07: in both Tone Shaper voicings. The classic curves load every starting point's own amounts; the EQP-1A
+            // circuit loads the few in Presets::circuitAmounts() instead, and both must stay gentle.
+            for (const bool circuit : { false, true })
+            {
             SongsmithPassiveEQProcessor p;
+            p.circuitToneShaper = circuit;
             expectEquals (p.getNumPrograms(), 20);   // audio-plugins#402: one appended
             setParam (p, Peq::bypassId, 1.0f);
             for (int i = 0; i < p.getNumPrograms(); ++i)
             {
                 p.setCurrentProgram (i);
                 const auto& f = list[(size_t) i];
+                float lowBoost = f.lowBoost, lowCut = f.lowCut, highBoost = f.highBoost;
+                for (const auto& c : Peq::Presets::circuitAmounts())
+                    if (circuit && juce::String (c.name) == f.name)
+                    {
+                        lowBoost = c.lowBoost;
+                        lowCut = c.lowCut;
+                        highBoost = c.highBoost;
+                    }
                 expectEquals (p.getProgramName (i), juce::String (f.name));
                 expectEquals (getParam (p, Peq::lowFrequencyId), (float) f.lowFrequency, f.name);
-                expectWithinAbsoluteError (getParam (p, Peq::lowBoostId), f.lowBoost, 1.0e-3f, f.name);
-                expectWithinAbsoluteError (getParam (p, Peq::lowCutId), f.lowCut, 1.0e-3f, f.name);
+                expectWithinAbsoluteError (getParam (p, Peq::lowBoostId), lowBoost, 1.0e-3f, f.name);
+                expectWithinAbsoluteError (getParam (p, Peq::lowCutId), lowCut, 1.0e-3f, f.name);
                 expectEquals (getParam (p, Peq::highBoostFrequencyId), (float) f.highBoostFrequency, f.name);
-                expectWithinAbsoluteError (getParam (p, Peq::highBoostId), f.highBoost, 1.0e-3f, f.name);
+                expectWithinAbsoluteError (getParam (p, Peq::highBoostId), highBoost, 1.0e-3f, f.name);
                 expectWithinAbsoluteError (getParam (p, Peq::highBandwidthId), f.bandwidth, 1.0e-3f, f.name);
                 expectEquals (getParam (p, Peq::highCutFrequencyId), (float) f.highCutFrequency, f.name);
                 expectWithinAbsoluteError (getParam (p, Peq::highCutId), f.highCut, 1.0e-3f, f.name);
@@ -490,10 +503,12 @@ public:
                 else
                 {
                     for (double hz = 20.0; hz < 20000.0; hz *= 1.1)
-                        expect (std::abs (e.responseDb (hz)) <= 6.0f, juce::String (f.name) + " stays gentle at " + juce::String (hz) + " Hz");
+                        expect (std::abs (e.responseDb (hz)) <= 6.0f, juce::String (f.name) + (circuit ? " (circuit)" : " (classic)")
+                                                                        + " stays gentle at " + juce::String (hz) + " Hz");
                 }
             }
             expectEquals (p.getProgramName (99), juce::String());
+            }
 
             // Names say what they are for: Title Case, no model names, no tutorial titles, no playful names.
             for (const auto& f : list)
@@ -1074,6 +1089,7 @@ public:
         beginTest ("PEQ-06: choosing from the grouped menu loads the starting point, switches the mode, and is one Undo step");
         {
             SongsmithPassiveEQProcessor p;
+            p.circuitToneShaper = false;   // the table's own amounts (PEQ-07: the circuit adjusts a few)
             auto ed = make (p, Peq::EditorLayout::defaultWidth);
             auto& box = ed->getPresetBox();
             const auto& factory = Peq::Presets::factory();
@@ -1342,7 +1358,7 @@ public:
             SongsmithPassiveEQProcessor a;
             Songsmith::ConfigRowTests::setChoice (a, Peq::ditherId, 2);
             auto s = a.createState();
-            expectEquals ((int) s.getProperty ("stateVersion"), 7, "saved as version 7");
+            expectEquals ((int) s.getProperty ("stateVersion"), SongsmithPassiveEQProcessor::stateVersion, "saved at the current version");
             juce::ValueTree old (s.getType());
             old.setProperty ("stateVersion", 6, nullptr);
             for (int i = 0; i < s.getNumChildren(); ++i)
@@ -1396,11 +1412,13 @@ struct ConsoleRunner final : juce::UnitTestRunner
     void logMessage (const juce::String& m) override { std::printf ("%s\n", m.toRawUTF8()); std::fflush (stdout); }
 };
 
-// PassiveEQTests --screenshot <file.png> [--scale 2] [--preset N]: renders the editor with a starting point
+// PassiveEQTests --screenshot <file.png> [--scale 2] [--preset N] [--classic]: renders the editor with a starting point
+// (--classic: the Tone Shaper's classic curves, as a session saved before PEQ-07 has them)
 // loaded to a PNG, so UI changes can be checked without a host.
-static int renderScreenshot (const juce::File& file, float scale, int preset)
+static int renderScreenshot (const juce::File& file, float scale, int preset, bool classic)
 {
     SongsmithPassiveEQProcessor p;
+    p.circuitToneShaper = ! classic;
     p.setCurrentProgram (preset);
     prepare (p, 48000.0, 512);
     std::unique_ptr<SongsmithPassiveEQEditor> editor (dynamic_cast<SongsmithPassiveEQEditor*> (p.createEditor()));
@@ -1435,14 +1453,16 @@ int main (int argc, char* argv[])
         {
             float scale = 1.0f;
             int preset = 0;
+            bool classic = false;
             for (int j = 1; j < argc; ++j)
             {
                 if (juce::String (argv[j]) == "--scale" && j + 1 < argc)
                     scale = juce::jlimit (1.0f, 4.0f, juce::String (argv[j + 1]).getFloatValue());
                 if (juce::String (argv[j]) == "--preset" && j + 1 < argc)
                     preset = juce::jlimit (0, (int) Peq::Presets::factory().size() - 1, juce::String (argv[j + 1]).getIntValue());
+                classic = classic || juce::String (argv[j]) == "--classic";
             }
-            return renderScreenshot (juce::File::getCurrentWorkingDirectory().getChildFile (argv[i + 1]), scale, preset);
+            return renderScreenshot (juce::File::getCurrentWorkingDirectory().getChildFile (argv[i + 1]), scale, preset, classic);
         }
 
     ConsoleRunner runner;

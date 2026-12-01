@@ -38,9 +38,7 @@ A figure from a source that could only be read as a summary is still used, and [
 
 An entry may carry `knownDeviation`: the plugin does not match the unit yet, an issue says why, and the measurement is held in the range it has now so it cannot drift further. The test fails if the plugin starts to match, which is the signal to remove the entry.
 
-**Passive EQ (11, [#408](https://github.com/tonygward/audio-plugins/issues/408)):** the EQP-1A circuit puts the dip of boost and cut together 6 to 9 times above the switch frequency, and its Bandwidth control lowers the high boost as it widens it. The Tone Shaper puts the dip 1.5 times above, keeps the height, and is about four times narrower at its sharpest. See [circuits/eqp1a](circuits/eqp1a/README.md).
-
-The last one fixed before these, the Analog Compressor's 8, 12 and 20 to 1 (measured 7.2, 9.5 and 13.3), was fixed in [#398](https://github.com/tonygward/audio-plugins/issues/398): they now measure 8, 12 and 20.
+None at present. The most recent, the Passive EQ's 11 circuit figures, were fixed in [#408](https://github.com/tonygward/audio-plugins/issues/408): new sessions run the Tone Shaper as the EQP-1A circuit ([circuits/eqp1a](circuits/eqp1a/README.md)). Before them, the Analog Compressor's 8, 12 and 20 to 1 (measured 7.2, 9.5 and 13.3), was fixed in [#398](https://github.com/tonygward/audio-plugins/issues/398): they now measure 8, 12 and 20.
 
 ## The file format
 

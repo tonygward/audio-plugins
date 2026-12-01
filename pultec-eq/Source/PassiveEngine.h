@@ -4,6 +4,7 @@
 #include <array>
 #include <cmath>
 #include <complex>
+#include "PassiveCircuit.h"
 
 // Engine for the Pultec-style EQ (PEQ-01), with three modes (PEQ-04). Up to four filters in series per channel:
 //
@@ -23,6 +24,8 @@
 // The switch positions and gain ranges of all three modes are the published panel values (pultec-eq/docs/reference.md).
 // Every filter shape, the bandwidth-to-Q mapping and the corner offset of the low cut are Songsmith design choices,
 // listed with their tests in pultec-eq/docs/reference.md. This is an inspired design, not a circuit model.
+// PEQ-07 (audio-plugins#408): with Params::circuit on (every new session), the Tone Shaper is instead the EQP-1A's passive
+// network itself (PassiveCircuit.h), derived from the published drawings. Sessions saved before keep the curves above.
 // Changing a frequency switch or the mode fades from the old filters to the new ones over 20 ms, so it does not click.
 // Nothing here is latency: the filters are minimum phase biquads.
 // process() does not allocate, lock or log.
@@ -60,6 +63,7 @@ namespace SongsmithPassive
     struct Params
     {
         Mode  mode = Mode::toneShaper;
+        bool  circuit = false;              // PEQ-07: the Tone Shaper as the EQP-1A circuit (new sessions); false = the classic curves
 
         // Tone Shaper
         int   lowFrequencyIndex = 2;        // 0..3
@@ -133,6 +137,9 @@ namespace SongsmithPassive
         static bool isNeutral (const Params& p) noexcept;   // nothing would change the sound
 
         void updateSections (const std::array<float, 4>& gainsDb) noexcept;
+        bool usesCircuit() const noexcept { return params.circuit && params.mode == Mode::toneShaper; }
+        // The circuit's pot positions for a set of Tone Shaper gains (dB, as targetGains gives them).
+        static Circuit::Pots potsFor (const Params& p, const std::array<float, 4>& gainsDb) noexcept;
 
         double fs = 48000.0;
         Params params;
@@ -148,5 +155,9 @@ namespace SongsmithPassive
         std::array<Biquad, numSections> fadeSections;
         std::array<std::array<std::array<double, 2>, numSections>, maxChannels> fadeState {};
         int fadeLength = 960, fadeRemaining = 0;
+
+        // PEQ-07: the circuit Tone Shaper, and the copy it fades from when a switch moves.
+        Circuit::Network network, fadeNetwork;
+        bool fadeIsCircuit = false;
     };
 }

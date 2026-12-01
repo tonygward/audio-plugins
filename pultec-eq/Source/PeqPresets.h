@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "../../shared/Source/SongsmithPresetMenu.h"
+#include <atomic>
 #include <vector>
 
 // Factory starting points (compiled in) and your own presets (XML files), the same workflow as the other Songsmith
@@ -61,6 +62,13 @@ namespace Peq
         static std::vector<FactoryCategory> withoutEmptyCategories (const std::vector<FactoryCategory>& groups);
 
         explicit Presets (juce::AudioProcessorValueTreeState& state) : apvts (state) {}
+
+        // PEQ-07 (audio-plugins#408): the processor's Tone Shaper voicing. With the EQP-1A circuit, a few starting points
+        // need different amounts to do what their names say (circuitAmounts); with the classic curves, every starting
+        // point loads exactly the amounts it always had. Null = the classic curves.
+        const std::atomic<bool>* circuitVoicing = nullptr;
+        struct CircuitAmounts { const char* name; float lowBoost, lowCut, highBoost; };
+        static const std::vector<CircuitAmounts>& circuitAmounts();
 
         static juce::File getDefaultUserFolder();
         // Tests: redirect the default folder under 'root' (an empty File is the real location).
