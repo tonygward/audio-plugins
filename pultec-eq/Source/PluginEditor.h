@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginProcessor.h"
+#include "../../shared/Source/SongsmithPresetMenu.h"
 #include "PeqLookAndFeel.h"
 #include "PeqCurve.h"
 #include "../../shared/Source/SongsmithGuidance.h"
@@ -171,6 +172,9 @@ private:
     void timerCallback() override { refreshCurve(); refreshHistoryButtons(); advanceMeter (1.0 / 30.0); }
     void refreshHistoryButtons();
     void rebuildPresetMenu();
+public:
+    Songsmith::UI::PresetMenu::Controller<Peq::Presets>& getPresetMenu() noexcept { return *presetMenu; }   // tests (audio-plugins#402)
+private:
     void refreshMode();   // the mode changed (the musician, a preset, automation or a loaded session): show its controls
     void presetChosen();
     void savePresetAsync();
@@ -221,7 +225,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ditherAttachment;
 
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
-    juce::ComboBox presetBox;
+    Songsmith::UI::PresetMenu::PresetBox presetBox;   // audio-plugins#402: Up and Down step through the starting points
+    std::unique_ptr<Songsmith::UI::PresetMenu::Controller<Peq::Presets>> presetMenu;   // audio-plugins#402: after presetBox, so it goes first
     juce::TooltipWindow tooltips { this, 600 };
 
     // Latency and the optional Processing Load readout, in the strip below the controls.
@@ -230,9 +235,6 @@ private:
     // A transparent hit target over the painted title; hovering it shows what the plugin does.
     Songsmith::Guidance::TitleHint titleHint { JucePlugin_Name };
 
-    std::unique_ptr<juce::AlertWindow> saveDialog;
-    static constexpr int savePresetId = 1000, openFolderId = 1001, firstUserId = 100;
-    juce::Array<juce::File> userPresetFiles;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SongsmithPassiveEQEditor)
 };

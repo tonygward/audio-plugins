@@ -59,7 +59,11 @@ It does not model the original's valves, transformers or noise, so it levels the
 
 ## Presets
 
-Four starting points, each named for what it is used for and level-matched at -18 dBFS so you compare the evenness and not the loudness: **Lead Vocal Levelling**, **Bass Guitar Levelling**, **Acoustic Guitar Smoothing** and **Drum Room Control**. Hover over the preset menu for a listening cue. **Save preset...** keeps your own as `.sspreset` files in `%APPDATA%\Songsmith Studio\Songsmith Optical Leveller\Presets` (Windows) or `~/Library/Songsmith Studio/Songsmith Optical Leveller/Presets` (macOS), and **Open presets folder** takes you there. Where each starting point comes from: [docs/presets.md](docs/presets.md).
+Six starting points, each named for what it is used for and level-matched at -18 dBFS so you compare the evenness and not the loudness: **Lead Vocal Levelling**, **Bass Guitar Levelling**, **Acoustic Guitar Smoothing**, **Drum Room Control**, and (since audio-plugins#402) **Second-Stage Vocal Levelling** and **Backing Vocal Smoothing**. The **Preset** menu is laid out as in Songsmith EQ: **Save**, **Save As...**, **Delete** and **Reveal preset folder** first, then the **Starting Points** in one submenu per use (Drums, Bass, Guitars, Vocals and so on), then **User Presets**. The name of the preset in use is shown in the box; choosing it again reloads it, and Up and Down step through the starting points. Hover over the preset menu for a listening cue. **Save As...** keeps your own as `.sspreset` files in `%APPDATA%\Songsmith Studio\Songsmith Optical Leveller\Presets` (Windows) or `~/Library/Songsmith Studio/Songsmith Optical Leveller/Presets` (macOS), and **Reveal preset folder** takes you there. Where each starting point comes from: [docs/presets.md](docs/presets.md) and [starting-points-402.md](../shared/docs/starting-points-402.md).
+
+![Songsmith Optical Leveller with the Second-Stage Vocal Levelling starting point](docs/images/editor-second-stage-vocal.png)
+
+*A real screenshot, rendered by the test executable (`OpticalLevellerTests --screenshot <file> --preset 4`). The name of the starting point in use is shown in the preset box.*
 
 ## Good to know
 

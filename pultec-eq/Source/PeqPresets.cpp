@@ -101,6 +101,11 @@ namespace Peq
               "A deliberately thin, small sound, like an old telephone or a cheap radio: a high-pass filter at 500 Hz and a low-pass filter at 3 kHz. Listen for the body and the shine disappearing. "
               "If it is too extreme, choose lower and higher frequencies. Use it as an effect, not on a whole mix.",
               2,  2, 0.0f,  4, 0.0f,  2, 0.0f,  6, 3 },
+            // audio-plugins#402: appended, so the starting points above keep their places. Sources and interpretation: docs/presets.md.
+            { "Electric Guitar Bus Warmth",   2, 0.0f, 0.0f,   3, 0.0f, 5.0f,   1, 0.0f,
+              "A broad lift around 300 Hz on a group of electric guitars: high enough not to be muddy, low enough to add warmth. Listen for the guitars sounding fuller. "
+              "If they turn muddy, lower Low-Mid Boost. It also makes the sound louder, so compare at the same level.",
+              1,  1, 2.0f,  4, 0.0f,  2, 0.0f,  0, 0 },
         };
         return presets;
     }
@@ -109,6 +114,14 @@ namespace Peq
     // starting point can never silently move another one (the test in PassiveEQTests checks every starting point is in
     // exactly one group). Each is in one group only, even when it could suit two: "Telephone Voice or Guitar" is under
     // Vocals, and "More Attack on a Soft-Sounding Part" under Utility because it is not tied to one instrument.
+    std::vector<Songsmith::UI::PresetMenu::Group> Presets::menuGroups()
+    {
+        std::vector<Songsmith::UI::PresetMenu::Group> groups;
+        for (const auto& c : withoutEmptyCategories (categories()))
+            groups.push_back ({ c.name, c.presets });
+        return groups;
+    }
+
     const std::vector<FactoryCategory>& Presets::categories()
     {
         static const std::vector<FactoryCategory> groups = []
@@ -117,7 +130,7 @@ namespace Peq
             const std::vector<Named> layout {
                 { "Drums",                 { "Punchy Kick", "Kick Drum Weight" } },
                 { "Bass",                  { "Deep, Tight Bass", "Bass Weight", "Bass Definition" } },
-                { "Guitar",                { "Acoustic Guitar Brightness", "Tighter Rhythm Guitar" } },
+                { "Guitars",               { "Acoustic Guitar Brightness", "Tighter Rhythm Guitar", "Electric Guitar Bus Warmth" } },
                 { "Vocals",                { "Clear Lead Vocal", "Lead Vocal Presence", "Lead Vocal Air", "Telephone Voice or Guitar" } },
                 { "Mix Bus and Mastering", { "Mix Bus Air", "Mix Bus Polish" } },
                 { "Utility",               { "Rumble Cleanup", "Clear Low Rumble", "Reduce Boxy Mids", "Soften Harsh Highs",

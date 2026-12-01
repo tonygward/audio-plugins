@@ -1,6 +1,7 @@
 #pragma once
 
 #include <juce_audio_processors/juce_audio_processors.h>
+#include "../../shared/Source/SongsmithPresetMenu.h"
 #include <vector>
 
 // Factory starting points (compiled in) and user presets (XML files), in the same workflow as
@@ -51,6 +52,8 @@ namespace FET
         // True when a user preset with this name (after the same cleaning saveAs applies) is already saved.
         bool userPresetExists (const juce::String& name) const;
         static bool isFactoryName (const juce::String& name);
+        // audio-plugins#402: the preset menu's Starting Points, grouped by use as in Songsmith EQ. A view only: the index is what is stored.
+        static std::vector<Songsmith::UI::PresetMenu::Group> menuGroups();
 
         static const char* const presetParameterIds[];
         static const int numPresetParameters;

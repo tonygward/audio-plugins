@@ -3238,7 +3238,7 @@ public:
 
         beginTest ("The starting points are listed after the original factory presets");
         {
-            expectEquals ((int) list.size(), 19);
+            expectEquals ((int) list.size(), 20);   // audio-plugins#402: Vocal de-essing appended
             const int firstTemplate = list.empty() ? 0 : list.front();
             expectEquals (firstTemplate, 8, "the 8 original presets keep their indices");
             for (size_t k = 0; k < list.size(); ++k)

@@ -503,7 +503,7 @@ public:
                 midCount += f.mode == 1;
                 filterCount += f.mode == 2;
             }
-            expectEquals (midCount, 5, "five Mid Shaper starting points (two, and three more in PEQ-05)");
+            expectEquals (midCount, 6, "six Mid Shaper starting points (two, three more in PEQ-05, and Electric Guitar Bus Warmth in audio-plugins#402)");
             expectEquals (filterCount, 5, "five Frequency Filter starting points (two, and three more in PEQ-05)");
             p.history.runStep ("preset load", [&] { p.presets.loadFactory (6); });
             expectEquals (getParam (p, Peq::modeId), 1.0f, "loading a Mid Shaper starting point selects Mid Shaper");

@@ -67,6 +67,10 @@ public:
 
 private:
     void timerCallback() override;
+public:
+    // For tests: the preset menu's behaviour (the same in every plugin).
+    Songsmith::UI::PresetMenu::Controller<Songsmith::UserPresets>& getPresetMenu() noexcept { return *presetMenu; }
+private:
     void layoutContent();
     void paintContent (juce::Graphics&);
     void refreshHistoryButtons();
@@ -105,7 +109,8 @@ private:
     void refreshLook();   // the dropdown, its tooltip, and the toolbox colours, from the parameters (also for automation and restored sessions)
 
     juce::TextButton bypassButton { "Bypass" }, undoButton { "Undo" }, redoButton { "Redo" };
-    juce::ComboBox presetBox;
+    Songsmith::UI::PresetMenu::PresetBox presetBox;   // audio-plugins#402: Up and Down step through the starting points
+    std::unique_ptr<Songsmith::UI::PresetMenu::Controller<Songsmith::UserPresets>> presetMenu;   // audio-plugins#402: after presetBox, so it goes first
     Songsmith::ConfigRow::Controls configRow;   // audio-plugins#401
     juce::Rectangle<int> titleBounds;   // the product name, painted
 

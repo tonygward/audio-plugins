@@ -31,7 +31,10 @@ The controls float in a panel on the graph. Drag it by its background to move it
   ![Clean](../docs/screenshots/comp-23-look-0-after.png) ![Blue](../docs/screenshots/comp-23-look-2-after.png) ![Anniversary](../docs/screenshots/comp-23-look-3-after.png)
 
   *Real screenshots, rendered by the test executable (`CompressorTests --screenshot <file> --look 0` to `--look 4`).*
-- **Preset:** starting points for a kind of sound: Acoustic Guitar, Lead Vocal Control, Drum Bus Glue and Gentle Level Smoothing. Adjust Threshold by ear afterwards.
+- **Preset:** starting points for a kind of sound: Acoustic Guitar, Lead Vocal Control, Drum Bus Glue, Gentle Level Smoothing, and (since audio-plugins#402) Bass Guitar, Firm Vocal Control, Vocal Finishing, Backing Vocal Smoothing and Electric Guitar Bus Smoothing. Adjust Threshold by ear afterwards. The **Preset** menu is laid out as in Songsmith EQ: **Save**, **Save As...**, **Delete** and **Reveal preset folder** first, then the **Starting Points** in one submenu per use (Drums, Bass, Guitars, Vocals and so on), then **User Presets**. The name of the preset in use is shown in the box; choosing it again reloads it, and Up and Down step through the starting points. You can now save your own presets too (**Save As...**); they are kept as `.sspreset` files in `Songsmith Studio/Songsmith Compressor/Presets` and never store Bypass, Dither, Oversampling or the window size. Where the new starting points come from: [starting-points-402.md](../shared/docs/starting-points-402.md).
+  ![Songsmith Compressor with the Firm Vocal Control starting point](../docs/screenshots/comp-402-firm-vocal-control.png)
+
+  *A real screenshot, rendered by the test executable (`CompressorTests --screenshot <file> --preset 5`). The name of the starting point in use is shown in the preset box.*
 - **Undo, Redo and Bypass** work as in every Songsmith plugin.
 
 The meters show the input and output peak and how much the compressor is turning the level down (Gain Reduction). The input and output meters show sample peak, not true peak. A red mark means a sample reached 0 dBFS; click a meter to clear it.

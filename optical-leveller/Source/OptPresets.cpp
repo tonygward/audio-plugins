@@ -30,8 +30,22 @@ namespace Opt
               "Very light smoothing for strummed or picked acoustic guitar. The needle should barely move. If it never moves, nothing is being changed." },
             { "Drum Room Control", 50.0f, 3.5f, true,
               "Limit holds the loudest hits of a drum room in check and brings up the room between them. Listen for pumping and use Compress if it is too obvious." },
+            // audio-plugins#402: appended, so the four above keep their places. Sources and interpretation: docs/presets.md.
+            { "Second-Stage Vocal Levelling", 66.0f, 6.5f, false,
+              "The second of two compressors on a lead vocal, after a fast one that catches the peaks: deeper, smooth levelling. The needle can move 5 to 7 dB on loud lines without the vocal sounding squashed. Lower Peak Reduction if it does." },
+            { "Backing Vocal Smoothing", 42.0f, 1.5f, false,
+              "Gentle levelling for backing vocals, so the group stays at one level behind the lead. The needle should move a little on most phrases. If the harmonies lose their life, lower Peak Reduction." },
         };
         return presets;
+    }
+
+
+    std::vector<Songsmith::UI::PresetMenu::Group> Presets::menuGroups()
+    {
+        return { { "Drums", { 3 } },
+                 { "Bass", { 1 } },
+                 { "Guitars", { 2 } },
+                 { "Vocals", { 0, 4, 5 } } };
     }
 
     juce::File Presets::getDefaultUserFolder()

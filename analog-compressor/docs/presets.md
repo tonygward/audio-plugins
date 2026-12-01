@@ -38,3 +38,9 @@ Hover over the **Preset** menu to read the listening cue for the loaded starting
 - **What a preset stores:** Input, Output, Attack, Release, Ratio, 2:1, All Buttons, Gain Reduction Off and Ignore Below. It never stores bypass, oversampling or the editor size.
 - **Loading** a preset is one automation gesture per control it changes. A preset file with missing values loads them as defaults, and out-of-range values are clamped.
 - Installers and uninstallers never touch this folder.
+
+## Starting points and the preset menu (audio-plugins#402)
+
+Added: **Vocal Peaks Before Levelling** (catches peaks before an Optical Leveller does the levelling) and **Kick Drum Ring Control**. The menu now uses the suite layout. Every earlier starting point keeps its name, settings and place, so saved sessions, host program numbers and your own preset files are unaffected. The sources (video, timestamp, settings and how they were interpreted) are in [starting-points-402.md](../../shared/docs/starting-points-402.md).
+
+- [ ] Not yet verified by ear: listen to each new starting point on real material, level-matched, in a DAW.

@@ -33,3 +33,9 @@ Make-up Gain matches the reduction at a peak level of -12 dBFS, so the starting 
 - [ ] Listen on a mix bus and a drum bus with the plugin switched in and out at the same listening level, and write short listening notes here. Timing and gain reduction are measured by automated tests; the listening is not done.
 - [ ] Watch Joe Gilder's bus-compression tutorials and record any change to a starting point here, with the source.
 - [ ] Check the step values and ranges in [engine.md](engine.md) against the manual of the SSL unit you want to follow, and decide whether a sidechain filter or Auto release behaviour should change.
+
+## Starting points and the preset menu (audio-plugins#402)
+
+No starting point was added: the sources checked offered nothing the five existing ones do not already cover. The menu now uses the suite layout. Every earlier starting point keeps its name, settings and place, so saved sessions, host program numbers and your own preset files are unaffected. The sources (video, timestamp, settings and how they were interpreted) are in [starting-points-402.md](../../shared/docs/starting-points-402.md).
+
+- [ ] Not yet verified by ear: listen to each new starting point on real material, level-matched, in a DAW.

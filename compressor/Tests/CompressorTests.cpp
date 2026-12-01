@@ -14,6 +14,7 @@
 #include "../../shared/Tests/SongsmithUpdateTests.h"
 #include "../../shared/Tests/SongsmithBeforeAfterTests.h"
 #include "../../shared/Tests/SongsmithConfigRowTests.h"
+#include "../../shared/Tests/SongsmithPresetMenuTests.h"
 #include "SongsmithWording.h"
 
 namespace
@@ -451,7 +452,7 @@ public:
         {
             SongsmithCompressorAudioProcessor p;
             auto ed = make (p, Comp::EditorLayout::defaultWidth);
-            ed->getPresetBox().setSelectedItemIndex (0, juce::sendNotificationSync);
+            ed->getPresetBox().setSelectedId (1, juce::sendNotificationSync);   // starting point 0 (audio-plugins#402: the item number is the index plus one)
             expectWithinAbsoluteError (ed->getRatioSlider().getValue(), 1.3, 0.011, "ratio on the knob");
             expect (ed->getPresetBox().getTooltip().contains ("acoustic guitar"), "tooltip explains the preset");
             expect (ed->getUndoButton().isEnabled(), "Undo is available");
@@ -1473,7 +1474,114 @@ public:
     }
 };
 
+//==============================================================================
+// audio-plugins#402: the added starting points, the shared preset menu and your own presets.
+class CompressorStartingPointTests final : public juce::UnitTest
+{
+public:
+    CompressorStartingPointTests() : juce::UnitTest ("Compressor starting points and presets (audio-plugins#402)", "Compressor") {}
+
+    void runTest() override
+    {
+        beginTest ("The four original starting points keep their places and names; five are appended with their sourced settings");
+        {
+            const auto& pr = Comp::getPresets();
+            expectEquals ((int) pr.size(), 9);
+            const char* original[] = { "Acoustic Guitar", "Lead Vocal Control", "Drum Bus Glue", "Gentle Level Smoothing" };
+            for (int i = 0; i < 4; ++i)
+                expectEquals (juce::String (pr[(size_t) i].name), juce::String (original[i]), "index " + juce::String (i) + " unchanged");
+            struct Want { const char* name; float ratio, attack, release; };
+            const Want want[] = { { "Bass Guitar", 4.0f, 30.0f, 60.0f },            // about 4:1, slow attack, quick release (How to Mix #Bass, 9:07)
+                                  { "Firm Vocal Control", 3.5f, 15.0f, 15.0f },     // 3-4:1, 10-20 ms (Vocal Compression Mistakes, 2:04)
+                                  { "Vocal Finishing", 1.2f, 30.0f, 30.0f },        // about 1.2:1, 30/30 ms (The 5-Plugin Vocal Chain, 9:54)
+                                  { "Backing Vocal Smoothing", 1.3f, 30.0f, 50.0f },// 1.2-1.5:1, 30/50 ms, also for backing vocals (Butter Compression, 3:42, 6:22)
+                                  { "Electric Guitar Bus Smoothing", 1.2f, 30.0f, 30.0f } };   // 1.1-1.2:1, about 30/30 ms (Mix Together S3 Ep 8, 49:11)
+            for (int i = 0; i < 5; ++i)
+            {
+                const auto& p = pr[(size_t) (4 + i)];
+                expectEquals (juce::String (p.name), juce::String (want[i].name));
+                expectWithinAbsoluteError (p.ratio, want[i].ratio, 1.0e-4f, juce::String (p.name) + " ratio");
+                expectWithinAbsoluteError (p.attackMs, want[i].attack, 1.0e-4f, juce::String (p.name) + " attack");
+                expectWithinAbsoluteError (p.releaseMs, want[i].release, 1.0e-4f, juce::String (p.name) + " release");
+                expect (p.autoMakeup && p.mixPercent == 100.0f, juce::String (p.name) + ": level matched, fully wet");
+            }
+        }
+
+        beginTest ("Each starting point loads in one Undo step, leaves Dither, Oversampling and Bypass alone, and keeps the level close on a steady tone");
+        for (int i = 0; i < (int) Comp::getPresets().size(); ++i)
+        {
+            const auto& pr = Comp::getPresets()[(size_t) i];
+            SongsmithCompressorAudioProcessor p;
+            prepare (p, 48000.0, 512);
+            Songsmith::ConfigRowTests::setChoice (p, Comp::ditherId, 0);
+            p.history.clear();
+            p.history.runStep ("preset load", [&] { p.applyPreset (i); });
+            expect (p.history.canUndo(), juce::String (pr.name) + ": one Undo step");
+            expectEquals (Songsmith::ConfigRowTests::choice (p, Comp::ditherId)->getIndex(), 0, juce::String (pr.name) + ": Dither stays off");
+            expectEquals (Songsmith::ConfigRowTests::choice (p, Comp::oversamplingId)->getIndex(), 0, juce::String (pr.name) + ": Oversampling untouched");
+            expectEquals (p.presets.currentName, juce::String (pr.name), juce::String (pr.name) + ": the preset in use");
+
+            // Three seconds of a -18 dBFS RMS tone (the suite's fixture); the last second is compared with the input.
+            const int n = 48000 * 3;
+            std::vector<float> tone ((size_t) n);
+            for (int k = 0; k < n; ++k)
+                tone[(size_t) k] = 0.17783f * 1.41421f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * k / 48000.0);
+            const auto out = run (p, { tone, tone }, 512);
+            double si = 0.0, so = 0.0;
+            for (int k = n - 48000; k < n; ++k)
+            {
+                si += (double) tone[(size_t) k] * tone[(size_t) k];
+                so += (double) out[0][(size_t) k] * out[0][(size_t) k];
+            }
+            const double diffDb = 10.0 * std::log10 (so / si);
+            logMessage ("  " + juce::String (pr.name) + ": output " + juce::String (diffDb, 2) + " dB against the input, gain reduction "
+                        + juce::String (p.readAndReset (p.gainReductionDb), 1) + " dB");
+            if (i >= 4)   // the added ones; the original four are reported above and left as they are
+                expectLessThan (std::abs (diffDb), 2.0, juce::String (pr.name) + ": level matched within 2 dB on the fixture");
+        }
+
+        beginTest ("A session remembers the starting point in use");
+        {
+            SongsmithCompressorAudioProcessor a;
+            a.applyPreset (6);
+            const auto state = a.createState();
+            SongsmithCompressorAudioProcessor b;
+            b.restoreFromValueTree (state);
+            expectEquals (b.presets.currentName, juce::String ("Vocal Finishing"));
+        }
+
+        const auto folder = juce::File::createTempFile ("songsmith-compressor-presets");
+        folder.createDirectory();
+        Songsmith::UserPresets::setDefaultFolderRootForTesting (folder);
+        {
+            SongsmithCompressorAudioProcessor p;
+            std::unique_ptr<SongsmithCompressorAudioProcessorEditor> ed (dynamic_cast<SongsmithCompressorAudioProcessorEditor*> (p.createEditor()));
+            Songsmith::PresetMenuTests::checkLayout (*this, ed->getPresetBox(), (int) Comp::getPresets().size(),
+                                                     [] (int i) { return juce::String (Comp::getPresets()[(size_t) i].name); }, "Compressor");
+            expect (Songsmith::UI::PresetMenu::coversEveryFactoryPresetOnce (Comp::menuGroups(), (int) Comp::getPresets().size()), "every starting point in one group");
+
+            beginTest ("Choosing a starting point from its submenu loads it");
+            ed->getPresetBox().setSelectedId (5 + 1, juce::sendNotificationSync);   // Firm Vocal Control
+            expectWithinAbsoluteError (getParam (p, Comp::ratioId), 3.5f, 1.0e-3f);
+            expectEquals (ed->getPresetBox().getTextWhenNothingSelected(), juce::String ("Firm Vocal Control"), "its name is shown");
+
+            Songsmith::PresetMenuTests::checkUserPresets (*this, p.presets, ed->getPresetBox(), ed->getPresetMenu(),
+                                                          *p.apvts.getParameter (Comp::ratioId), 2.5f, 6.0f, "Lead Vocal Control", "Compressor");
+        }
+        {
+            beginTest ("Up and Down step through the starting points in menu order");
+            SongsmithCompressorAudioProcessor p;
+            std::unique_ptr<SongsmithCompressorAudioProcessorEditor> ed (dynamic_cast<SongsmithCompressorAudioProcessorEditor*> (p.createEditor()));
+            Songsmith::PresetMenuTests::checkArrowKeys (*this, ed->getPresetBox(), ed->getPresetMenu(), p.presets, (int) Comp::getPresets().size(),
+                                                        [] (int i) { return juce::String (Comp::getPresets()[(size_t) i].name); }, "Compressor");
+        }
+        Songsmith::UserPresets::setDefaultFolderRootForTesting ({});
+        folder.deleteRecursively();
+    }
+};
+
 static CompressorPluginTests compressorPluginTests;
+static CompressorStartingPointTests compressorStartingPointTests;
 static CompressorConfigRowTests compressorConfigRowTests;
 static CompressorDisplayTests compressorDisplayTests;
 static CompressorEditorTests compressorEditorTests;
@@ -1493,10 +1601,12 @@ struct ConsoleRunner final : juce::UnitTestRunner
 // CompressorTests --screenshot <file.png> [--scale 2]: renders the editor with some compression on the
 // meters to a PNG, so UI changes can be checked without a host.
 // look: 0 Clean, 1 to 4 Black, Blue, Anniversary, Lindell (songsmithstudio#23); --auto-gain switches Auto Gain on (audio-plugins#372)
+static int screenshotPreset = 0;   // --preset N (audio-plugins#402)
+
 static int renderScreenshot (const juce::File& file, float scale, int look = 0, bool autoGain = false)
 {
     SongsmithCompressorAudioProcessor p;
-    p.applyPreset (0);
+    p.applyPreset (juce::jlimit (0, (int) Comp::getPresets().size() - 1, screenshotPreset));
     if (autoGain)   // audio-plugins#372: --auto-gain, Output Trim greyed out
         setParam (p, Comp::autoGainId, 1.0f);
     if (look > 0)
@@ -1553,6 +1663,9 @@ int main (int argc, char* argv[])
             bool autoGain = false;
             for (int j = 1; j < argc; ++j)
                 autoGain = autoGain || juce::String (argv[j]) == "--auto-gain";
+            for (int j = 1; j + 1 < argc; ++j)
+                if (juce::String (argv[j]) == "--preset")
+                    screenshotPreset = juce::String (argv[j + 1]).getIntValue();
             return renderScreenshot (juce::File::getCurrentWorkingDirectory().getChildFile (argv[i + 1]), scale, look, autoGain);
         }
 

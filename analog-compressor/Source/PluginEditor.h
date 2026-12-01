@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginProcessor.h"
+#include "../../shared/Source/SongsmithPresetMenu.h"
 #include "FETLookAndFeel.h"
 #include "NeedleMeter.h"
 #include "../../shared/Source/SongsmithDropdown.h"
@@ -194,6 +195,9 @@ private:
     void refreshButtons();
     void setMeterMode (int mode);
     void rebuildPresetMenu();
+public:
+    Songsmith::UI::PresetMenu::Controller<FET::Presets>& getPresetMenu() noexcept { return *presetMenu; }   // tests (audio-plugins#402)
+private:
     void presetChosen();
     void savePresetAsync();
 
@@ -246,7 +250,8 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ditherAttachment;
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
     IgnoreBelowControl ignoreBelow;   // detector cutoff slider, directly under the Input knob (ACOMP-19)
-    juce::ComboBox presetBox;
+    Songsmith::UI::PresetMenu::PresetBox presetBox;   // audio-plugins#402: Up and Down step through the starting points
+    std::unique_ptr<Songsmith::UI::PresetMenu::Controller<FET::Presets>> presetMenu;   // audio-plugins#402: after presetBox, so it goes first
     juce::TooltipWindow tooltips { this, 600 };
 
     // Latency and the optional Processing Load readout, in the strip below the controls.
@@ -257,9 +262,6 @@ private:
 public:
     juce::Component& getTitleHint() noexcept { return titleHint; }
 private:
-    std::unique_ptr<juce::AlertWindow> saveDialog;
-    static constexpr int savePresetId = 1000, openFolderId = 1001, firstUserId = 100;
-    juce::Array<juce::File> userPresetFiles;
     juce::AudioProcessorValueTreeState::ComboBoxAttachment oversamplingAttachment;
 
     int ratioIndex = 0;

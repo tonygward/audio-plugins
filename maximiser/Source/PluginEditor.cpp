@@ -172,25 +172,21 @@ SongsmithMaximiserAudioProcessorEditor::SongsmithMaximiserAudioProcessorEditor (
             startAnalysis();
     };
 
-    // Factory starting points: loading one sets the parameters (Bypass and Link stay as they are).
-    for (size_t i = 0; i < Max::getStartingPoints().size(); ++i)
-        startingPointBox.addItem (Max::getStartingPoints()[i].name, (int) i + 1);
-    // SUI-18: the preset selector sits in the title bar after the product name, as in the other plugins.
-    startingPointBox.setTextWhenNothingSelected ("Preset");
-    startingPointBox.setTitle ("Preset");
-    startingPointBox.setTooltip ("Preset: choose a conservative starting point. Dither stays off in all of them. Loading one keeps the window size.");
-    startingPointBox.onChange = [this]
+    // Factory starting points: loading one sets the parameters (Bypass and Link stay as they are). SUI-18: the preset selector sits in
+    // the title bar after the product name. audio-plugins#402: the suite's menu (Save, Save As, Delete, Reveal preset folder; Starting
+    // Points; your presets), as in Songsmith EQ.
     {
-        const int index = startingPointBox.getSelectedItemIndex();
-        if (index < 0)
-            return;
-        proc.history.runStep ("preset load", [&] { proc.applyStartingPoint (index); });
-        startingPointBox.setTooltip (Max::getStartingPoints()[(size_t) index].hint);
-        startingPointBox.setSelectedId (0, juce::dontSendNotification);
-        startingPointBox.setTextWhenNothingSelected (Max::getStartingPoints()[(size_t) index].name);
-        syncFromParameters();
-        refreshHistoryButtons();
-    };
+        Songsmith::UI::PresetMenu::Hooks h;
+        h.numFactory = [] { return (int) Max::getStartingPoints().size(); };
+        h.factoryName = [] (int i) { return juce::String (Max::getStartingPoints()[(size_t) i].name); };
+        h.loadFactory = [this] (int i) { proc.applyStartingPoint (i); };
+        h.groups = [] { return Max::menuGroups(); };
+        h.isFactoryName = [] (const juce::String& n) { return Max::isStartingPointName (n); };
+        h.undoStep = [this] (const juce::String& name, std::function<void()> f) { proc.history.runStep (name, f); };
+        h.afterChange = [this] { syncFromParameters(); refreshHistoryButtons(); };
+        h.tooltip = "Preset: choose a conservative starting point, or one of your own. Dither stays off in all of them. Loading one keeps the window size.";
+        presetMenu = std::make_unique<Songsmith::UI::PresetMenu::Controller<Songsmith::UserPresets>> (startingPointBox, proc.presets, *this, std::move (h));
+    }
     content.addAndMakeVisible (startingPointBox);
 
     setWantsKeyboardFocus (true);

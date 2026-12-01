@@ -136,24 +136,20 @@ SongsmithCompressorAudioProcessorEditor::SongsmithCompressorAudioProcessorEditor
     bypassAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (proc.apvts, Comp::bypassId, bypassButton);
     content.addAndMakeVisible (bypassButton);
 
-    // The preset selector sits in the title bar after the product name, as in the other plugins.
-    for (size_t i = 0; i < Comp::getPresets().size(); ++i)
-        presetBox.addItem (Comp::getPresets()[i].name, (int) i + 1);
-    presetBox.setTextWhenNothingSelected ("Preset");
-    presetBox.setTitle ("Preset");
-    presetBox.setTooltip ("Preset: choose a starting point for a kind of sound, then adjust Threshold by ear. Loading one keeps the window size.");
-    presetBox.onChange = [this]
+    // The preset selector sits in the title bar after the product name, as in the other plugins. audio-plugins#402: the suite's menu
+    // (Save, Save As, Delete, Reveal preset folder; Starting Points by use; your presets), as in Songsmith EQ.
     {
-        const int index = presetBox.getSelectedItemIndex();
-        if (index < 0)
-            return;
-        proc.history.runStep ("preset load", [&] { proc.applyPreset (index); });
-        presetBox.setTooltip (Comp::getPresets()[(size_t) index].hint);
-        presetBox.setSelectedId (0, juce::dontSendNotification);
-        presetBox.setTextWhenNothingSelected (Comp::getPresets()[(size_t) index].name);
-        syncFromParameters();
-        refreshHistoryButtons();
-    };
+        Songsmith::UI::PresetMenu::Hooks h;
+        h.numFactory = [] { return (int) Comp::getPresets().size(); };
+        h.factoryName = [] (int i) { return juce::String (Comp::getPresets()[(size_t) i].name); };
+        h.loadFactory = [this] (int i) { proc.applyPreset (i); };
+        h.groups = [] { return Comp::menuGroups(); };
+        h.isFactoryName = [] (const juce::String& n) { return Comp::isFactoryName (n); };
+        h.undoStep = [this] (const juce::String& name, std::function<void()> f) { proc.history.runStep (name, f); };
+        h.afterChange = [this] { syncFromParameters(); refreshHistoryButtons(); };
+        h.tooltip = "Preset: choose a starting point for a kind of sound, then adjust Threshold by ear, or one of your own. Loading one keeps the window size.";
+        presetMenu = std::make_unique<Songsmith::UI::PresetMenu::Controller<Songsmith::UserPresets>> (presetBox, proc.presets, *this, std::move (h));
+    }
     content.addAndMakeVisible (presetBox);
 
     setWantsKeyboardFocus (true);

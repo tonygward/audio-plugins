@@ -45,9 +45,9 @@ struct PresetTests final : juce::UnitTest
 
     void runTest() override
     {
-        beginTest ("four conservative starting points");
+        beginTest ("conservative starting points: the original four in their places, two appended (audio-plugins#402)");
         const auto& f = Presets::factory();
-        expectEquals ((int) f.size(), 4);
+        expectEquals ((int) f.size(), 6);
         juce::StringArray names;
         for (const auto& p : f)
         {
@@ -55,7 +55,7 @@ struct PresetTests final : juce::UnitTest
             expect (juce::String (p.hint).isNotEmpty(), juce::String (p.name) + " has a listening cue");
             expect (! p.allButtons, "starting points stay out of All Buttons");
         }
-        expectEquals (names.joinIntoString (", "), juce::String ("Lead Vocal Control, Acoustic Guitar, Bass Guitar, Drum Room"));
+        expectEquals (names.joinIntoString (", "), juce::String ("Lead Vocal Control, Acoustic Guitar, Bass Guitar, Drum Room, Vocal Peaks Before Levelling, Kick Drum Ring Control"));
         for (const auto& n : names)
         {
             const auto words = juce::StringArray::fromTokens (n, " ", "");
@@ -79,7 +79,7 @@ struct PresetTests final : juce::UnitTest
         beginTest ("host program list is the starting points");
         {
             SongsmithAnalogCompressorProcessor p;
-            expectEquals (p.getNumPrograms(), 4);
+            expectEquals (p.getNumPrograms(), 6);   // audio-plugins#402: two appended
             expectEquals (p.getProgramName (3), juce::String ("Drum Room"));
             p.setCurrentProgram (2);
             expectEquals (p.getCurrentProgram(), 2);

@@ -75,3 +75,9 @@ The starting points are grouped by what they are used for, under headings that c
 - [ ] Listen to each starting point with the plugin switched in and out at the same listening level, and write short listening notes here. There is no output level control, so every boost makes the sound louder: match the level first.
 - [ ] Review Joe Gilder's tone-shaping tutorials and record any change to a starting point here, with the source.
 - [ ] Decide whether a modelled valve or transformer colour is wanted. It is not modelled now.
+
+## Starting points and the preset menu (audio-plugins#402)
+
+Added: **Electric Guitar Bus Warmth** (Mid Shaper, +2 dB at 300 Hz). The group "Guitar" is now "Guitars", as in Songsmith EQ, and the groups are submenus. Every earlier starting point keeps its name, settings and place, so saved sessions, host program numbers and your own preset files are unaffected. The sources (video, timestamp, settings and how they were interpreted) are in [starting-points-402.md](../../shared/docs/starting-points-402.md).
+
+- [ ] Not yet verified by ear: listen to each new starting point on real material, level-matched, in a DAW.

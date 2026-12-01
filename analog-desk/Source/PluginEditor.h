@@ -3,6 +3,7 @@
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <deque>
 #include "PluginProcessor.h"
+#include "../../shared/Source/SongsmithPresetMenu.h"
 #include "DeskLookAndFeel.h"
 #include "../../shared/Source/SongsmithGuidance.h"
 #include "../../shared/Source/SongsmithMeterColumn.h"
@@ -90,6 +91,9 @@ private:
     void timerCallback() override { advanceMeter (1.0f / 30.0f); refreshHistoryButtons(); }
     void refreshHistoryButtons();
     void rebuildPresetMenu();
+public:
+    Songsmith::UI::PresetMenu::Controller<Desk::Presets>& getPresetMenu() noexcept { return *presetMenu; }   // tests (audio-plugins#402)
+private:
     void presetChosen();
     void savePresetAsync();
 
@@ -130,7 +134,8 @@ private:
     juce::String lastAutoGainText;
 
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
-    juce::ComboBox presetBox;
+    Songsmith::UI::PresetMenu::PresetBox presetBox;   // audio-plugins#402: Up and Down step through the starting points
+    std::unique_ptr<Songsmith::UI::PresetMenu::Controller<Desk::Presets>> presetMenu;   // audio-plugins#402: after presetBox, so it goes first
     Songsmith::ConfigRow::Controls configRow;   // audio-plugins#401
     juce::TooltipWindow tooltips { this, 600 };
 
@@ -140,9 +145,6 @@ private:
     // A transparent hit target over the painted title; hovering it shows what the plugin does.
     Songsmith::Guidance::TitleHint titleHint { JucePlugin_Name };
 
-    std::unique_ptr<juce::AlertWindow> saveDialog;
-    static constexpr int savePresetId = 1000, openFolderId = 1001, firstUserId = 100;
-    juce::Array<juce::File> userPresetFiles;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SongsmithAnalogDeskEditor)
 };

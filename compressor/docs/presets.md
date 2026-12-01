@@ -17,3 +17,9 @@ All four use Auto Makeup and Mix at 100%, and loading any preset switches Analog
 - **Preset research** for further presets continues under ACOMP-13 (#233).
 
 Tests: `Factory presets` in `Tests/CompressorTests.cpp` check the names are unique and plain, the values are in range, Acoustic Guitar has the published ratio and timing, and loading a preset is one Undo step and leaves Bypass alone.
+
+## Starting points and the preset menu (audio-plugins#402)
+
+Added: **Bass Guitar**, **Firm Vocal Control**, **Vocal Finishing**, **Backing Vocal Smoothing** and **Electric Guitar Bus Smoothing**, each level-checked within 2 dB by `CompressorStartingPointTests`. The Compressor also gained your own presets (Save, Save As, Delete). Every earlier starting point keeps its name, settings and place, so saved sessions, host program numbers and your own preset files are unaffected. The sources (video, timestamp, settings and how they were interpreted) are in [starting-points-402.md](../../shared/docs/starting-points-402.md).
+
+- [ ] Not yet verified by ear: listen to each new starting point on real material, level-matched, in a DAW.

@@ -65,8 +65,36 @@ namespace Desk
             { "Warm Saturation",
               "Adds a soft, warm edge by gently rounding off the peaks. Compare with Bypass at the same listening level, and turn Drive down if it sounds fuzzy.",
               { { driveId, 0.45f }, { lowPassId, 16000.0f }, { lfFreqId, 100.0f }, { lfGainId, 1.5f } } },
+            // audio-plugins#402: appended, so the eight above keep their places. Sources and interpretation: docs/presets.md.
+            { "Backing Vocals Smooth and Airy",
+              "Takes the low end and some boxiness out of a group of backing vocals, lifts the top so they sit behind the lead, and levels them very gently. "
+              "The Gain Reduction meter should move a little most of the time. If they sound thin, turn Low Gain up.",
+              { { highPassId, 90.0f }, { lfFreqId, 200.0f }, { lfGainId, -4.0f }, { lmfFreqId, 500.0f }, { lmfGainId, -3.0f }, { lmfQId, 0.8f },
+                { hfFreqId, 8000.0f }, { hfGainId, 2.5f },
+                { compThresholdId, -34.0f }, { compRatioId, 1.3f }, { compReleaseId, 0.1f }, { compMakeupId, 2.0f } } },
+            { "Electric Guitar Clarity",
+              "Clears the rumble under an electric guitar, takes a little mud out around 200 Hz and softens a too-bright upper middle. "
+              "Listen for the guitar sounding warmer and less harsh. If it loses its bite, turn High-Mid Gain back up.",
+              { { highPassId, 80.0f }, { lmfFreqId, 200.0f }, { lmfGainId, -2.5f }, { lmfQId, 1.2f }, { hmfFreqId, 2500.0f }, { hmfGainId, -2.0f }, { hmfQId, 0.9f } } },
+            { "Bass Guitar Grit and Presence",
+              "A little grit and a lift in the upper middle so the bass can be heard on small speakers, with the boxy middle taken down and the notes kept even. "
+              "Compare with Bypass at the same level. If it sounds fuzzy, turn Drive down.",
+              { { highPassId, 30.0f }, { driveId, 0.35f }, { lmfFreqId, 250.0f }, { lmfGainId, -2.0f }, { lmfQId, 1.2f },
+                { hmfFreqId, 1500.0f }, { hmfGainId, 2.5f }, { hmfQId, 1.0f },
+                { compThresholdId, -20.0f }, { compRatioId, 4.0f }, { compReleaseId, 0.1f }, { compMakeupId, 3.0f } } },
         };
         return presets;
+    }
+
+
+    std::vector<Songsmith::UI::PresetMenu::Group> Presets::menuGroups()
+    {
+        return { { "Drums", { 1, 2, 5 } },
+                 { "Bass", { 3, 10 } },
+                 { "Guitars", { 4, 9 } },
+                 { "Vocals", { 0, 8 } },
+                 { "Mix Bus and Mastering", { 6 } },
+                 { "Effects", { 7 } } };
     }
 
     juce::File Presets::getDefaultUserFolder()
