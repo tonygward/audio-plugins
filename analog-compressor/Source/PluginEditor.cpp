@@ -177,7 +177,7 @@ IgnoreBelowControl::IgnoreBelowControl (juce::AudioProcessorValueTreeState& stat
 {
     slider.setDoubleClickReturnValue (true, 0.0);   // double-click: Off
     slider.setTitle ("Ignore peaks below");
-    slider.setDescription ("Detector cutoff in Hz, Off or 20 to 500. Bass below it is not counted when deciding how much to compress.");
+    slider.setDescription ("Detector cutoff in Hz, Off or 20 to 500. Bass below it is not counted when deciding how much to compress. The shaded names are typical ranges for reference.");
     slider.setColour (juce::Slider::trackColourId, Colours::accent);
     slider.setWantsKeyboardFocus (true);
     slider.onValueChange = [this] { refreshReadout(); };
@@ -223,7 +223,19 @@ void IgnoreBelowControl::resized()
     labelBounds = top.removeFromLeft (juce::roundToInt ((float) r.getWidth() * 0.58f));
     readout.setBounds (top);
     slider.setBounds (r.removeFromTop (16));
-    auto ends = r;
+
+    // audio-plugins#405: two lanes of frequency guidance directly under the track, placed with the slider's own mapping so
+    // each region lines up with the frequencies it names. Then the end labels.
+    const int laneHeight = 12;
+    const auto lanes = r.removeFromTop (laneHeight * 2);
+    for (size_t i = 0; i < guidanceBounds.size(); ++i)
+    {
+        const auto& region = FET::guidanceRegions[i];
+        const int x0 = slider.getX() + juce::roundToInt (slider.getPositionOfValue ((double) region.lowHz));
+        const int x1 = slider.getX() + juce::roundToInt (slider.getPositionOfValue ((double) region.highHz));
+        guidanceBounds[i] = { x0, lanes.getY() + region.lane * laneHeight, juce::jmax (1, x1 - x0), laneHeight };
+    }
+    auto ends = r.removeFromTop (14);
     minBounds = ends.removeFromLeft (ends.getWidth() / 2);
     maxBounds = ends;
 }
@@ -233,6 +245,17 @@ void IgnoreBelowControl::paint (juce::Graphics& g)
     g.setColour (Colours::text);
     g.setFont (font (Type::heading, Weight::SemiBold));
     g.drawText ("Ignore peaks below", labelBounds.toFloat(), juce::Justification::centredLeft);
+
+    // audio-plugins#405: subtle frequency guidance. Low contrast shading with a plain name; the ranges overlap on purpose.
+    g.setFont (font (Type::caption, Weight::Regular));
+    for (size_t i = 0; i < guidanceBounds.size(); ++i)
+    {
+        const auto bar = guidanceBounds[i].toFloat().reduced (0.5f, 1.0f);
+        g.setColour (Colours::textDim.withAlpha (0.14f));
+        g.fillRoundedRectangle (bar, 2.0f);
+        g.setColour (Colours::textDim);
+        g.drawText (FET::guidanceRegions[i].name, bar.expanded (20.0f, 0.0f), juce::Justification::centred, false);
+    }
 
     g.setColour (Colours::textDim);
     g.setFont (numbers (Type::caption, Weight::Medium));
@@ -376,7 +399,8 @@ SongsmithAnalogCompressorEditor::SongsmithAnalogCompressorEditor (SongsmithAnalo
     oversampling.setSelectedItemIndex ((int) p.apvts.getRawParameterValue (ID::oversampling)->load(), juce::dontSendNotification);
 
     const juce::String ignoreBelowTip ("Ignore peaks below: the compressor ignores bass below this frequency when deciding how much to compress. "
-                                       "The bass you hear stays unchanged. Drag, use the arrow keys, or click the number to type a frequency "
+                                       "The bass you hear stays unchanged. The shaded names are typical ranges for reference: they overlap and vary by recording, "
+                                       "so choosing a frequency never removes an instrument completely. Drag, use the arrow keys, or click the number to type a frequency "
                                        "from 20 to 500 Hz. Double-click for Off.");
     ignoreBelow.setTooltip (ignoreBelowTip);   // covers the name and the end labels; the slider and readout inherit it
     ignoreBelow.slider.setTooltip (ignoreBelowTip);
@@ -875,7 +899,7 @@ void SongsmithAnalogCompressorEditor::layoutLevelsPanel()
 {
     const auto entry = juce::Rectangle<int> (setLevelsX, setLevelsY, setLevelsWidth, setLevelsHeight);
     juce::Rectangle<int> panel (0, 0, levelsPanelWidth, levelsPanelHeight);
-    panel.setPosition (entry.getRight() - levelsPanelWidth, entry.getY() - levelsPanelGap - levelsPanelHeight);
+    panel.setPosition (entry.getX(), entry.getY() - levelsPanelGap - levelsPanelHeight);
     const int top = FET::plateTop + 2;
     panel = panel.constrainedWithin (juce::Rectangle<int> (6, top, designWidth - 12, contentHeight - top - 4));
     levelsPanel.setBounds (panel);

@@ -27,7 +27,8 @@ namespace
     const juce::Rectangle<int> meterModes         { 254, 232 + fs, 252, 28 };
     const juce::Rectangle<int> modeArea           { 254, 296 + fs, 252, 36 };
     const juce::Rectangle<int> peakReductionArea  { 526, 86 + fs, 210, 240 };
-    constexpr int setLevelsX = 576, setLevelsY = 334 + fs, setLevelsWidth = 110, setLevelsHeight = 24;   // under Peak Reduction, the knob it sets
+    constexpr int setLevelsWidth = 110, setLevelsHeight = 24;
+    constexpr int setLevelsX = 24 + (210 - setLevelsWidth) / 2, setLevelsY = 334 + fs;   // audio-plugins#405: centred under Gain, below its value readout (was under Peak Reduction)
 
     // songsmithstudio#22: the configuration row directly under the title bar, outside the faceplate, sized and spaced as the
     // Analog Compressor's: "Model" and the three model buttons at the left, Oversampling right-aligned with the Output panel.

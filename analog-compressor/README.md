@@ -42,6 +42,17 @@ A feedback FET compressor inspired by the Rev D blackface 1176LN, by Songsmith S
 - **Dither** sits directly to the left of Oversampling, at the right of the Model row. Dither and Oversampling sit together at the right of the row under the title bar, outside the panel: Oversampling directly under Bypass, Dither directly to its left. Both are **Off** by default, so your projects sound exactly as before. **Dither** (Off, 16-bit, 24-bit) adds a very quiet noise before the output is rounded to 16 or 24 bits; turn it on only when this plugin is the last thing before an export at that bit depth. **Oversampling** (Off, 2×, 4×) runs the processing at two or four times the sample rate; it uses more processing power and adds a little delay, which the plugin tells your recording program about. Starting points and presets never change either.
 - **Set Levels** is now under **Ignore peaks below**, at the bottom of the two rows under Input and Output. Nothing else on the faceplate moves.
 
+## Frequency guidance and a smaller Set Levels (audio-plugins#405)
+
+| Before (0.5.99) | After |
+|---|---|
+| ![Songsmith Analog Compressor, before](docs/images/acomp-401/after.png) | ![Songsmith Analog Compressor, after](docs/images/acomp-405-after.png) |
+
+*Real screenshots at 100 %, rendered by the test executable; the "before" is the faceplate from the previous change (it has the same layout as 0.5.99).*
+
+- **Ignore peaks below** now has faint labels under the track: **Rumble** (20 to 40 Hz), **Bass** (40 to 100 Hz), **Kick** (50 to 120 Hz), **Snare body** (150 to 250 Hz) and **Low mids** (250 to 500 Hz). Each is placed with the slider's own scale, so it lines up with the frequencies it names. The ranges overlap and vary by recording (Kick sits on its own line because it overlaps Bass), so they are a guide, not boundaries. Choosing a frequency only reduces how much bass the compressor *listens to*; it never removes an instrument from what you hear. Off, the frequency shown, typing a number and every other behaviour are unchanged, and so are the parameter and saved sessions. Test: "Ignore peaks below shows frequency guidance that lines up with the slider".
+- **Set Levels** is now a compact button (120 by 26) at the left, with the small ear from the Set Levels panel on it. It opens and works exactly as before; the panel still opens above it and is as wide as the Input and Output knobs. The same button is used in the Optical Leveller, Bus Compressor and Maximiser. Not yet verified in a DAW.
+
 ## Install
 
 Install it with the **Songsmith Plugins** suite installer from the [releases page](https://github.com/tonygward/audio-plugins/releases/latest) (`Songsmith-Plugins-<version>-win64-setup.exe` or `Songsmith-Plugins-<version>-macOS.pkg`), with Songsmith Analog Compressor ticked. Each release has only those two files. They aren't code-signed; the SmartScreen and Gatekeeper steps are in the [technical guide](../TECHNICAL.md#install-every-plugin-at-once).

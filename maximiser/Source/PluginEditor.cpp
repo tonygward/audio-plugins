@@ -352,7 +352,7 @@ void SongsmithMaximiserAudioProcessorEditor::layoutContent()
     integratedValue.setBounds (centred (120, integratedCaption.getBottom() + 4, 32).withWidth (76));
     integratedUnit.setBounds (integratedValue.getRight() + 2, integratedValue.getY() + 8, 42, 20);
     loudnessResetButton.setBounds (centred (84, integratedValue.getBottom() + 8, 26));
-    setLevelButton.setBounds (centred (120, loudnessResetButton.getBottom() + 22, 28));
+    setLevelButton.setBounds (centred (120, loudnessResetButton.getBottom() + 22, 26));   // audio-plugins#405: compact
 
     ceilingLabel.setBounds (centreX + centreW + 2, top, 100, labelH);
     ceilingSlider.setBounds (ceilingLabel.getX() + 10, meterTop, 80, faderBottom - meterTop);

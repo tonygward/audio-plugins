@@ -37,13 +37,22 @@ Click the number under **Gain** or **Peak Reduction** to type an exact value, th
 
 ![The Songsmith Optical Leveller](../docs/screenshots/opt-19-leveller-after.png)
 
-**Set Levels** (under Peak Reduction) finds a Peak Reduction setting for you. Press it, play a typical part of your song for 3 to 12 seconds, and press **Finish Listening**. The plugin replays what it heard through its own levelling and suggests the Peak Reduction that gives your **Target Gain Reduction**, shown in dB: **-3.0 dB** means 3 dB of reduction. Type another target and the suggestion updates from the same listening. The target is an average over the sound you played, so loud parts are turned down more and quiet parts less. It is not a change of volume: Gain is separate. A small ear lights up while the plugin is listening to your sound (it listens to the audio passing through, not a microphone). **Apply** sets Peak Reduction and closes the panel at once, and **Undo** puts the old setting back. **Cancel** and Escape change nothing.
+**Set Levels** (under Gain) finds a Peak Reduction setting for you. Press it, play a typical part of your song for 3 to 12 seconds, and press **Finish Listening**. The plugin replays what it heard through its own levelling and suggests the Peak Reduction that gives your **Target Gain Reduction**, shown in dB: **-3.0 dB** means 3 dB of reduction. Type another target and the suggestion updates from the same listening. The target is an average over the sound you played, so loud parts are turned down more and quiet parts less. It is not a change of volume: Gain is separate. A small ear lights up while the plugin is listening to your sound (it listens to the audio passing through, not a microphone). **Apply** sets Peak Reduction and closes the panel at once, and **Undo** puts the old setting back. **Cancel** and Escape change nothing.
 
 ![Set Levels with a suggestion](../docs/screenshots/opt-19-set-levels-proposal-after.png)
 
 **Oversampling** (at the right of the Model row under the title bar since songsmithstudio#22) can be **Off**, **2×** or **4×**. It runs the leveller at a higher sample rate inside the plugin so fast level changes are followed more precisely, at the cost of more processing power and a little delay, which the plugin reports to your recording program. **Off** is how every earlier session sounded, and it is the default.
 
 At the far right, as in every Songsmith plugin, one box headed **Output** holds the **Gain Reduction** bar, the **Output** meter (left and right channels, clip warning, held peak), a small **Output Trim** knob and an **Auto Gain** button (songsmithstudio#16). Output is the sample peak after the leveller, Auto Gain, Output Trim and Bypass, not true peak. The needle meter shows **Gain Reduction** (how much the level is being turned down) or **Output** (the level coming out, with 0 on the scale at -18 dBFS). Everything else is the same as the other Songsmith plugins: **Bypass** at the top right, **Undo** and **Redo**, a **Preset** menu, and **Processing Load** at the bottom left.
+
+
+## Set Levels under Gain (audio-plugins#405)
+
+![Songsmith Optical Leveller, Set Levels under Gain](docs/images/opt-405-after.png)
+
+*Real screenshot at 100 %, rendered by the test executable. Earlier screenshots in this folder show Set Levels under Peak Reduction.*
+
+**Set Levels** is now a compact button with a small ear, centred under **Gain** and its value (it was under Peak Reduction). It opens and works exactly as before: it still suggests a Peak Reduction setting. Test: "Set Levels sits under Gain, compact, with the ear". Not yet verified in a DAW.
 
 ## What makes it "optical"
 

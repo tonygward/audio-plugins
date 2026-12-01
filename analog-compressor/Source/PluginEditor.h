@@ -1,5 +1,6 @@
 #pragma once
 
+#include <array>
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginProcessor.h"
 #include "../../shared/Source/SongsmithPresetMenu.h"
@@ -61,6 +62,9 @@ public:
     juce::Rectangle<int> getLabelBounds() const noexcept { return labelBounds; }
     juce::Rectangle<int> getMinLabelBounds() const noexcept { return minBounds; }
     juce::Rectangle<int> getMaxLabelBounds() const noexcept { return maxBounds; }
+    // audio-plugins#405: where each frequency-guidance region is drawn (same order as FET::guidanceRegions).
+    juce::Rectangle<int> getGuidanceBounds (int index) const noexcept { return guidanceBounds[(size_t) index]; }
+    static juce::String getGuidanceText() { return "Typical bass ranges, for reference. They overlap and vary by recording."; }
     static juce::String getMinLabelText() { return "20 Hz"; }
     static juce::String getMaxLabelText() { return "500 Hz"; }
 
@@ -68,6 +72,7 @@ private:
     void refreshReadout();
     juce::RangedAudioParameter& param;
     juce::Rectangle<int> labelBounds, minBounds, maxBounds;
+    std::array<juce::Rectangle<int>, std::size (FET::guidanceRegions)> guidanceBounds;
     juce::AudioProcessorValueTreeState::SliderAttachment attachment;
 };
 
@@ -184,7 +189,7 @@ private:
     LevelsScrim levelsScrim;
     Songsmith::UI::ListeningEar levelsEar;   // songsmithstudio#19: the suite's listening ear, the same component as the Optical Leveller
     LevelsPanel levelsPanel;
-    juce::TextButton setLevelsButton { "Set Levels" }, setLevelsAction { "Finish Listening" }, setLevelsCancel { "Cancel" };
+    Songsmith::UI::SetLevelsButton setLevelsButton { "Set Levels" }, setLevelsAction { "Finish Listening" }, setLevelsCancel { "Cancel" };
     juce::Label setLevelsMessage;
     int levelsNoticeTicks = 0;   // counts down (in timer ticks) while a result is shown with the stage idle
     FET::Calibration::Result levelsResult;

@@ -136,7 +136,7 @@ private:
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ditherAttachment, oversamplingAttachment;
 
     // audio-plugins#393: Set Levels under the needle meter, with its editable target beside it (2 dB of reduction by default).
-    juce::TextButton setLevelsButton { "Set Levels" };
+    Songsmith::UI::SetLevelsButton setLevelsButton { "Set Levels" };
     juce::Label targetCaption, targetField;
     Songsmith::UI::SetLevelsDialog levelsDialog;
     BusComp::Calibration::Settings levelsSettings;   // what the proposal was measured with
