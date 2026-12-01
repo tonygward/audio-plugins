@@ -5,7 +5,7 @@ How the hardware-inspired plugins are checked against the real units (audio-plug
 | File | What it is |
 |---|---|
 | [audit-0.5.92.html](audit-0.5.92.html) | The hardware audit of 0.5.92 (29 November 2026): each plugin against the published specifications of its hardware, and its test coverage. A snapshot; what changed because of it is below. |
-| [sources.md](sources.md) | Every source used, what it gives and how well it could be read |
+| [sources.md](sources.md) | Every source used, what it gives and how well it could be read, including the circuit sources for simulating the units and whether they are enough ([HW-01](https://github.com/tonygward/audio-plugins/issues/404)) |
 | [capturing.md](capturing.md) | How to measure a real unit and add the result |
 | [`shared/reference-measurements/`](../../shared/reference-measurements) | The measurements the tests compare against, one file per plugin |
 
