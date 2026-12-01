@@ -37,6 +37,14 @@ namespace BusComp
         return presets;
     }
 
+
+    std::vector<Songsmith::UI::PresetMenu::Group> Presets::menuGroups()
+    {
+        return { { "Drums", { 2, 3 } },
+                 { "Vocals", { 4 } },
+                 { "Mix Bus and Mastering", { 0, 1 } } };
+    }
+
     juce::File Presets::getDefaultUserFolder()
     {
         const auto base = folderRootOverride() != juce::File()

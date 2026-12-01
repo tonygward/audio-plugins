@@ -295,6 +295,8 @@ juce::ValueTree SongsmithCompressorAudioProcessor::createState()
     ui.setProperty ("panelX", panelX.load(), nullptr);
     ui.setProperty ("panelY", panelY.load(), nullptr);
     ui.setProperty ("warmthClassic", classicWarmth.load(), nullptr);
+    ui.setProperty ("preset", presets.currentName, nullptr);   // audio-plugins#402
+    ui.setProperty ("presetHint", presets.currentHint, nullptr);
     state.appendChild (ui, nullptr);
     return state;
 }
@@ -349,6 +351,8 @@ void SongsmithCompressorAudioProcessor::restoreFromValueTree (const juce::ValueT
         return std::isfinite (v) ? juce::jlimit (0.0f, 1.0f, v) : fallback;
     };
     panelX.store (fraction ("panelX", 0.03f));
+    presets.currentName = ui.isValid() ? ui.getProperty ("preset", juce::String()).toString() : juce::String();   // audio-plugins#402
+    presets.currentHint = ui.isValid() ? ui.getProperty ("presetHint", juce::String()).toString() : juce::String();
     panelY.store (fraction ("panelY", 1.0f));
 
     // A session saved before the models existed has no model in it: its Analog Warmth keeps the original sound until the musician chooses a model.
@@ -415,6 +419,8 @@ void SongsmithCompressorAudioProcessor::applyPreset (int index)
     set (Comp::autoMakeupId, preset.autoMakeup ? 1.0f : 0.0f);
     set (Comp::mixId, preset.mixPercent);
     set (Comp::warmthId, 0.0f);   // every preset is the clean compressor; Analog Warmth is the musician's choice
+    this->presets.currentName = preset.name;   // audio-plugins#402: shown in the preset menu and saved with the session
+    this->presets.currentHint = preset.hint;
 }
 
 //==============================================================================

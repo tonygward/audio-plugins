@@ -212,6 +212,10 @@ The Neutron 3 Equalizer on the Toms bus has the same shape in four songs. Each v
 
 **Compared with Tony's later Pro-Q 4 tom presets** (*Drums - Floor Tom*, *Drums - Mid Tom*, Jan 2025): not done. The `.ffp` files are OneDrive cloud-only placeholders that couldn't be opened here, and they aren't decoded in the catalogue.
 
+## Vocal de-essing (new, index 27; audio-plugins#402)
+
+Listed as **Vocals - De-essing**. One dynamic bell at 7 kHz, Q 3, with a range of -6 dB and a threshold of -30 dB; its static gain is 0 dB, so it only turns down while the hissing sounds are louder than the threshold. The source places sibilance at "probably six to eight K" and sets a de-esser by lowering it until the singer almost lisps, then backing off by ear. The threshold starts high enough that pink noise changes the level by only 0.04 dB, and the hint says to lower it. Source, timestamps and interpretation: [starting-points-402.md](../../shared/docs/starting-points-402.md).
+
 ## The Starting Points menu (EQ-40)
 
 The preset menu has one **Starting Points** section, with a submenu for each instrument group, then **User Presets**. There is no separate Factory section. The preset bar shows the full label, such as **Drums - Kick**.

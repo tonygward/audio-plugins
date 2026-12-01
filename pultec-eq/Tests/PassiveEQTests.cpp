@@ -6,6 +6,7 @@
 #include <set>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "../../shared/Tests/SongsmithPresetMenuTests.h"
 #include "../../shared/Tests/SongsmithControlSheet.h"
 #include "../../shared/Tests/SongsmithUITests.h"
 #include "../../shared/Tests/SongsmithOutputPanelTests.h"
@@ -438,9 +439,9 @@ public:
         beginTest ("The starting points set every sound parameter, leave Bypass alone, and are the host's programs");
         {
             const auto& list = Peq::Presets::factory();
-            expectEquals ((int) list.size(), 19, "ten from earlier, and nine more use-case starting points (PEQ-05)");
+            expectEquals ((int) list.size(), 20, "ten from earlier, nine more (PEQ-05), and one appended (audio-plugins#402)");
             SongsmithPassiveEQProcessor p;
-            expectEquals (p.getNumPrograms(), 19);
+            expectEquals (p.getNumPrograms(), 20);   // audio-plugins#402: one appended
             setParam (p, Peq::bypassId, 1.0f);
             for (int i = 0; i < p.getNumPrograms(); ++i)
             {
@@ -957,7 +958,7 @@ public:
             box.setSelectedId (1, juce::sendNotificationSync);
             expectWithinAbsoluteError (getParam (p, Peq::lowBoostId), Peq::Presets::factory()[0].lowBoost, 1.0e-3f);
             expect (ed->getUndoButton().isEnabled(), "Undo is available after loading");
-            expectEquals (box.getText(), juce::String (Peq::Presets::factory()[0].name));
+            expectEquals (box.getTextWhenNothingSelected(), juce::String (Peq::Presets::factory()[0].name));   // shown, not selected (audio-plugins#402)
             expect (box.getTooltip().contains (Peq::Presets::factory()[0].hint), "the listening cue is on hover");
             expect (ed->getLowSwitch().getButton (Peq::Presets::factory()[0].lowFrequency).getToggleState(), "the switch follows the preset");
             p.history.undo();
@@ -971,7 +972,7 @@ public:
             const auto& factory = Peq::Presets::factory();
             const auto& groups = Peq::Presets::categories();
 
-            const juce::StringArray expectedGroups { "Drums", "Bass", "Guitar", "Vocals", "Mix Bus and Mastering", "Utility" };
+            const juce::StringArray expectedGroups { "Drums", "Bass", "Guitars", "Vocals", "Mix Bus and Mastering", "Utility" };   // "Guitars", as Songsmith EQ (audio-plugins#402)
             expectEquals ((int) groups.size(), expectedGroups.size());
             for (int g = 0; g < (int) groups.size(); ++g)
             {
@@ -979,7 +980,7 @@ public:
                 expect (! groups[(size_t) g].presets.empty(), juce::String (groups[(size_t) g].name) + " is not empty");
             }
 
-            // Each of the 19 starting points appears once, so none is lost and none is listed twice under two names.
+            // Each starting point appears once, so none is lost and none is listed twice under two names.
             std::vector<int> seen (factory.size(), 0);
             for (auto& group : groups)
                 for (int index : group.presets)
@@ -995,7 +996,7 @@ public:
             const std::pair<const char*, const char*> expectedPlacement[] = {
                 { "Punchy Kick", "Drums" }, { "Kick Drum Weight", "Drums" },
                 { "Deep, Tight Bass", "Bass" }, { "Bass Definition", "Bass" }, { "Bass Weight", "Bass" },
-                { "Tighter Rhythm Guitar", "Guitar" }, { "Acoustic Guitar Brightness", "Guitar" },
+                { "Tighter Rhythm Guitar", "Guitars" }, { "Acoustic Guitar Brightness", "Guitars" }, { "Electric Guitar Bus Warmth", "Guitars" },
                 { "Clear Lead Vocal", "Vocals" }, { "Telephone Voice or Guitar", "Vocals" }, { "Lead Vocal Air", "Vocals" }, { "Lead Vocal Presence", "Vocals" },
                 { "Mix Bus Air", "Mix Bus and Mastering" }, { "Mix Bus Polish", "Mix Bus and Mastering" },
                 { "Rumble Cleanup", "Utility" }, { "More Attack on a Soft-Sounding Part", "Utility" } };
@@ -1031,7 +1032,7 @@ public:
             expectEquals ((int) Peq::Presets::withoutEmptyCategories ({}).size(), 0);
         }
 
-        beginTest ("PEQ-06: the preset menu shows the groups as headings you cannot choose, then your presets, Save and the folder");
+        beginTest ("PEQ-06, audio-plugins#402: the starting points sit in one submenu per group, in order, with your presets under User Presets");
         {
             const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getNonexistentChildFile ("songsmith-peq06", "", false);
             root.createDirectory();
@@ -1039,62 +1040,32 @@ public:
             {
                 SongsmithPassiveEQProcessor p;
                 auto ed = make (p, Peq::EditorLayout::defaultWidth);
-                auto& box = ed->getPresetBox();
                 const auto& factory = Peq::Presets::factory();
-                const auto& groups = Peq::Presets::categories();
+                const auto groups = Peq::Presets::withoutEmptyCategories (Peq::Presets::categories());
 
-                struct Entry { bool heading, separator; juce::String text; int id; bool enabled; };
-                auto readMenu = [&] (juce::ComboBox& source)
+                // Each group is a submenu under Starting Points, in the order the groups are written; its items keep index plus one.
+                auto seen = Songsmith::PresetMenuTests::read (ed->getPresetBox());
+                expectEquals ((int) seen.groups.size(), (int) groups.size(), "one submenu per group with starting points");
+                for (size_t g = 0; g < groups.size() && g < seen.groups.size(); ++g)
                 {
-                    std::vector<Entry> entries;
-                    juce::PopupMenu::MenuItemIterator it (*source.getRootMenu());
-                    while (it.next())
-                        entries.push_back ({ it.getItem().isSectionHeader, it.getItem().isSeparator, it.getItem().text, it.getItem().itemID, it.getItem().isEnabled });
-                    return entries;
-                };
-
-                // The menu, in order: each group's heading, then its starting points; with no presets of your own, nothing follows but Save and the folder.
-                auto menu = readMenu (box);
-                size_t at = 0;
-                for (auto& group : groups)
-                {
-                    expect (at < menu.size() && menu[at].heading, juce::String (group.name) + " starts with a heading");
-                    if (at >= menu.size()) break;
-                    expectEquals (menu[at].text, juce::String (group.name));
-                    expectEquals (menu[at].id, 0, "a heading has no item number, so it cannot be chosen");
-                    ++at;
-                    for (int index : group.presets)
-                    {
-                        expect (at < menu.size() && ! menu[at].heading, juce::String (factory[(size_t) index].name) + " is a choice");
-                        if (at >= menu.size()) break;
-                        expectEquals (menu[at].text, juce::String (factory[(size_t) index].name));
-                        expectEquals (menu[at].id, index + 1, "its item number is its index plus one, as before the groups");
-                        expect (menu[at].enabled, "and it can be chosen");
-                        ++at;
-                    }
+                    expectEquals (seen.groups[g], juce::String (groups[g].name));
+                    for (int index : groups[g].presets)
+                        expectEquals (seen.factoryItems[index + 1], juce::String (factory[(size_t) index].name),
+                                      "its item number is its index plus one, as before the groups");
                 }
-                expect (at < menu.size() && menu[at].separator, "a line, then Save and the folder");
-                expectEquals (menu[at + 1].text, juce::String ("Save preset..."));
-                expectEquals (menu.back().text, juce::String ("Open presets folder"));
-                int headings = 0;
-                for (auto& e : menu) headings += e.heading ? 1 : 0;
-                expectEquals (headings, (int) groups.size(), "only the groups are headings when you have no presets of your own");
+                expectEquals ((int) seen.factoryItems.size(), (int) factory.size(), "every starting point is in the menu once");
+                expect (seen.topLevel.contains ("(none yet: use Save As)"), "with no presets of your own, the menu says how to make one");
 
-                // Your own presets: a heading of their own after the starting points, never mixed into a group.
+                // Your own presets: listed under User Presets after the starting points, never mixed into a group.
                 juce::String error;
                 setParam (p, Peq::lowBoostId, 3.0f);
                 expect (p.presets.saveAs ("My Own Sound", error), error);
                 auto reopened = make (p, Peq::EditorLayout::defaultWidth);   // a new editor builds the menu again
-                menu = readMenu (reopened->getPresetBox());
-                int yourHeading = -1, myItem = -1, lastGroupItem = -1;
-                for (int i = 0; i < (int) menu.size(); ++i)
-                {
-                    if (menu[(size_t) i].heading && menu[(size_t) i].text == "Your presets") yourHeading = i;
-                    if (menu[(size_t) i].text == "My Own Sound") myItem = i;
-                    if (menu[(size_t) i].id >= 1 && menu[(size_t) i].id <= (int) factory.size()) lastGroupItem = i;
-                }
-                expect (yourHeading > lastGroupItem && myItem == yourHeading + 1, "your presets come after every group, under their own heading");
-                expect (menu[(size_t) myItem].id >= 100, "and keep their own item numbers");
+                seen = Songsmith::PresetMenuTests::read (reopened->getPresetBox());
+                const int userHeading = seen.topLevel.indexOf ("# User Presets"), mine = seen.topLevel.indexOf ("My Own Sound");
+                expect (userHeading > seen.topLevel.indexOf ("# Starting Points") && mine > userHeading, "your presets come after every group, under their own heading");
+                for (auto& item : seen.factoryItems)
+                    expect (item.second != "My Own Sound", "and are never in a group");
             }
             Peq::Presets::setDefaultFolderRootForTesting ({});
             root.deleteRecursively();
@@ -1124,8 +1095,8 @@ public:
                 expectWithinAbsoluteError (getParam (p, Peq::midHighBoostId), f.midHighBoost, 1.0e-3f, names[expectedMode]);
                 expectEquals (getParam (p, Peq::highPassFrequencyId), (float) f.highPass, names[expectedMode]);
                 expectEquals (getParam (p, Peq::lowPassFrequencyId), (float) f.lowPass, names[expectedMode]);
-                expectEquals (box.getText(), juce::String (f.name), "the box shows the choice");
-                expectEquals (box.getSelectedId(), index + 1, "and the same item stays chosen");
+                expectEquals (box.getTextWhenNothingSelected(), juce::String (f.name), "the box shows the choice");
+                expectEquals (box.getSelectedId(), 0, "nothing stays selected, so choosing it again reloads it (audio-plugins#402)");
             }
             p.history.undo();   // back from the Frequency Filter
             expectEquals (getParam (p, Peq::modeId), 1.0f, "one Undo undoes only the last choice, including its mode");
@@ -1162,8 +1133,7 @@ public:
             expectWithinAbsoluteError (getParam (q, Peq::midLowBoostId), factory[(size_t) index].midLowBoost, 1.0e-3f);
             expectEquals (q.presets.currentName, juce::String ("Bass Definition"));
             auto ed = make (q, Peq::EditorLayout::defaultWidth);
-            expectEquals (ed->getPresetBox().getText(), juce::String ("Bass Definition"), "the box shows it");
-            expectEquals (ed->getPresetBox().getSelectedId(), index + 1, "under its own item number");
+            expectEquals (ed->getPresetBox().getTextWhenNothingSelected(), juce::String ("Bass Definition"), "the box shows it");
         }
 
         beginTest ("PEQ-06: the arrow keys step through the starting points in menu order and skip the headings");
@@ -1182,12 +1152,12 @@ public:
             for (size_t i = 1; i < ids.size(); ++i)
             {
                 expect (box.keyPressed (juce::KeyPress (juce::KeyPress::downKey)), "Down is handled");
-                expectEquals (box.getSelectedId(), ids[i], "Down goes to the next starting point, over any heading, not onto it");
+                expectEquals (p.presets.currentName, juce::String (Peq::Presets::factory()[(size_t) ids[i] - 1].name), "Down goes to the next starting point, over any heading, not onto it");
             }
             for (size_t i = ids.size() - 1; i-- > 0;)
             {
                 expect (box.keyPressed (juce::KeyPress (juce::KeyPress::upKey)), "Up is handled");
-                expectEquals (box.getSelectedId(), ids[i], "Up goes back the same way");
+                expectEquals (p.presets.currentName, juce::String (Peq::Presets::factory()[(size_t) ids[i] - 1].name), "Up goes back the same way");
             }
         }
 
@@ -1395,6 +1365,22 @@ public:
     }
 };
 static PassiveEQConfigRowTests passiveEQConfigRowTests;
+
+//==============================================================================
+// audio-plugins#402: the suite's preset menu (laid out as Songsmith EQ's) and your own presets, checked the same way in every plugin.
+class PassiveEQPresetMenu402Tests final : public juce::UnitTest
+{
+public:
+    PassiveEQPresetMenu402Tests() : juce::UnitTest ("Preset menu and your presets (audio-plugins#402)", "PassiveEQ") {}
+
+    void runTest() override
+    {
+        Songsmith::PresetMenuTests::checkPlugin<SongsmithPassiveEQProcessor, SongsmithPassiveEQEditor, Peq::Presets> (
+            *this, JucePlugin_Name, (int) Peq::Presets::factory().size(), [] (int i) { return juce::String (Peq::Presets::factory()[(size_t) i].name); },
+            [] (SongsmithPassiveEQEditor& e) -> juce::ComboBox& { return e.getPresetBox(); }, Peq::lowBoostId, 2.0f, 6.0f, "Bass Weight");
+    }
+};
+static PassiveEQPresetMenu402Tests passiveEQPresetMenu402Tests;
 
 #include "ModePluginTests.h"   // PEQ-04: the EQ Mode (parameters, sessions, presets, editor)
 

@@ -364,6 +364,8 @@ juce::ValueTree SongsmithMaximiserAudioProcessor::createState()
     ui.setProperty ("link", linkThresholdCeiling.load(), nullptr);
     ui.setProperty ("editorWidth", editorWidth.load(), nullptr);
     ui.setProperty ("setLevelTarget", setLevelTargetLufs.load(), nullptr);
+    ui.setProperty ("preset", presets.currentName, nullptr);   // audio-plugins#402
+    ui.setProperty ("presetHint", presets.currentHint, nullptr);
     state.appendChild (ui, nullptr);
     return state;
 }
@@ -421,6 +423,8 @@ void SongsmithMaximiserAudioProcessor::restoreFromValueTree (const juce::ValueTr
     // UI state (version 3 on). Older sessions: link off, default size.
     const auto ui = saved.getChildWithName (uiId);
     linkThresholdCeiling.store (ui.isValid() && (bool) ui.getProperty ("link", false));
+    presets.currentName = ui.isValid() ? ui.getProperty ("preset", juce::String()).toString() : juce::String();   // audio-plugins#402
+    presets.currentHint = ui.isValid() ? ui.getProperty ("presetHint", juce::String()).toString() : juce::String();
     editorWidth.store (Max::EditorLayout::constrainWidth (ui.isValid() ? (int) ui.getProperty ("editorWidth", Max::EditorLayout::defaultWidth)
                                                                        : Max::EditorLayout::defaultWidth));
     // Version 5 on: the Set Level target. Older sessions, and anything outside the range, start at -14 LUFS.
@@ -450,6 +454,8 @@ void SongsmithMaximiserAudioProcessor::applyStartingPoint (int index)
     set (Max::peakModeId, (float) sp.peakMode);
     set (Max::autoReleaseId, sp.autoRelease ? 1.0f : 0.0f);
     set (Max::ditherId, (float) sp.dither);
+    presets.currentName = sp.name;   // audio-plugins#402: shown in the preset menu and saved with the session
+    presets.currentHint = sp.hint;
 }
 
 //==============================================================================

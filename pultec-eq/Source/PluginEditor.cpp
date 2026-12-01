@@ -435,7 +435,7 @@ SongsmithPassiveEQEditor::SongsmithPassiveEQEditor (SongsmithPassiveEQProcessor&
     bypassButton.setExplicitFocusOrder (4);
 
     presetBox.setTitle ("Preset");
-    presetBox.onChange = [this] { presetChosen(); };
+    // audio-plugins#402: the shared controller (made in rebuildPresetMenu) handles a choice.
     content.addAndMakeVisible (presetBox);
     rebuildPresetMenu();
 
@@ -692,119 +692,30 @@ void SongsmithPassiveEQEditor::paintContent (juce::Graphics& g)
 //==============================================================================
 void SongsmithPassiveEQEditor::rebuildPresetMenu()
 {
-    presetBox.clear (juce::dontSendNotification);
-    // PEQ-06: the starting points under group headings (Drums, Bass, Guitar, Vocals, Mix Bus and Mastering, Utility). A heading
-    // cannot be chosen and the arrow keys skip it. A starting point's menu item number is still its index plus one, as before.
-    const auto& factory = Presets::factory();
-    for (auto& group : Presets::withoutEmptyCategories (Presets::categories()))
+    // audio-plugins#402: the suite's preset menu (shared/Source/SongsmithPresetMenu.h), laid out as Songsmith EQ's: Save, Save As,
+    // Delete and Reveal preset folder; Starting Points in one submenu per use; User Presets.
+    if (presetMenu == nullptr)
     {
-        presetBox.addSectionHeading (group.name);
-        for (int index : group.presets)
-            presetBox.addItem (factory[(size_t) index].name, index + 1);
+        Songsmith::UI::PresetMenu::Hooks h;
+        h.numFactory = [] { return (int) Peq::Presets::factory().size(); };
+        h.factoryName = [] (int i) { return juce::String (Peq::Presets::factory()[(size_t) i].name); };
+        h.loadFactory = [this] (int i) { proc.presets.loadFactory (i); };
+        h.groups = [] { return Peq::Presets::menuGroups(); };
+        h.isFactoryName = [] (const juce::String& n) { return Peq::Presets::isFactoryName (n); };
+        h.undoStep = [this] (const juce::String& name, std::function<void()> f) { proc.history.runStep (name, f); };
+        h.afterChange = [this] { refreshHistoryButtons(); refreshCurve(); content.repaint(); };
+        presetMenu = std::make_unique<Songsmith::UI::PresetMenu::Controller<Peq::Presets>> (presetBox, proc.presets, *this, std::move (h));
+        return;
     }
-
-    userPresetFiles = proc.presets.getUserPresetFiles();
-    if (! userPresetFiles.isEmpty())
-    {
-        presetBox.addSectionHeading ("Your presets");
-        for (int i = 0; i < userPresetFiles.size(); ++i)
-            presetBox.addItem (userPresetFiles[i].getFileNameWithoutExtension(), firstUserId + i);
-    }
-    presetBox.addSeparator();
-    presetBox.addItem ("Save preset...", savePresetId);
-    presetBox.addItem ("Open presets folder", openFolderId);
-
-    presetBox.setText (proc.presets.currentName.isNotEmpty() ? proc.presets.currentName : juce::String ("Preset"),
-                       juce::dontSendNotification);
-
-    // The loaded starting point's listening cue is available on hover instead of as permanent text.
-    juce::String tip ("Preset: choose a starting point or one of your own, or save the current settings. Loading a preset keeps the window size.");
-    if (proc.presets.currentHint.isNotEmpty())
-        tip << " " << proc.presets.currentHint;
-    presetBox.setTooltip (tip);
+    presetMenu->rebuild();
 }
 
 void SongsmithPassiveEQEditor::presetChosen()
 {
-    const int id = presetBox.getSelectedId();
-    if (id == 0)
-        return;
-
-    if (id == savePresetId)
-    {
-        savePresetAsync();
-    }
-    else if (id == openFolderId)
-    {
-        const auto folder = proc.presets.getUserFolder();
-        folder.createDirectory();
-        folder.startAsProcess();
-    }
-    else if (id >= firstUserId && id - firstUserId < userPresetFiles.size())
-    {
-        juce::String error;
-        bool loaded = false;
-        proc.history.runStep ("preset load", [&] { loaded = proc.presets.loadFile (userPresetFiles[id - firstUserId], error); });
-        if (! loaded)
-            juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Preset", error);
-    }
-    else if (id >= 1 && id <= (int) Presets::factory().size())
-    {
-        proc.history.runStep ("preset load", [&] { proc.presets.loadFactory (id - 1); });
-    }
-
-    refreshHistoryButtons();
-    rebuildPresetMenu();
-    refreshCurve();
-    content.repaint();
+    presetMenu->chosen();
 }
 
 void SongsmithPassiveEQEditor::savePresetAsync()
 {
-    saveDialog = std::make_unique<juce::AlertWindow> ("Save preset", "Name for the preset:", juce::MessageBoxIconType::NoIcon, this);
-    // Starting points are read-only, so don't suggest saving over one's name.
-    const auto suggested = Presets::isFactoryName (proc.presets.currentName) ? juce::String() : proc.presets.currentName;
-    saveDialog->addTextEditor ("name", suggested, {});
-    saveDialog->addButton ("Save", 1, juce::KeyPress (juce::KeyPress::returnKey));
-    saveDialog->addButton ("Cancel", 0, juce::KeyPress (juce::KeyPress::escapeKey));
-    saveDialog->enterModalState (true, juce::ModalCallbackFunction::create ([safe = juce::Component::SafePointer<SongsmithPassiveEQEditor> (this)] (int result)
-    {
-        if (safe == nullptr)
-            return;
-
-        const auto name = safe->saveDialog != nullptr ? safe->saveDialog->getTextEditorContents ("name") : juce::String();
-        safe->saveDialog.reset();
-
-        if (result == 1)
-        {
-            if (safe->proc.presets.userPresetExists (name))
-            {
-                // Overwriting is allowed, but only on purpose.
-                juce::AlertWindow::showAsync (juce::MessageBoxOptions()
-                                                  .withIconType (juce::MessageBoxIconType::QuestionIcon)
-                                                  .withTitle ("Replace preset")
-                                                  .withMessage ("A preset called \"" + name.trim() + "\" already exists. Replace it with the current settings?")
-                                                  .withButton ("Replace", 1)
-                                                  .withButton ("Cancel", 0)
-                                                  .withAssociatedComponent (safe.getComponent()),
-                                              [safe, name] (int choice)
-                                              {
-                                                  if (safe == nullptr || choice != 1)
-                                                      return;
-                                                  juce::String error;
-                                                  if (! safe->proc.presets.saveAs (name, error))
-                                                      juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Preset", error);
-                                                  safe->rebuildPresetMenu();
-                                                  safe->content.repaint();
-                                              });
-                return;
-            }
-
-            juce::String error;
-            if (! safe->proc.presets.saveAs (name, error))
-                juce::AlertWindow::showMessageBoxAsync (juce::MessageBoxIconType::WarningIcon, "Preset", error);
-        }
-        safe->rebuildPresetMenu();
-        safe->content.repaint();
-    }), false);
+    presetMenu->saveAs();
 }

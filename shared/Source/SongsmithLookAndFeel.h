@@ -176,6 +176,22 @@ namespace Songsmith::UI
         }
 
         //==============================================================================
+        // audio-plugins#402: the preset box shows the preset in use without selecting a menu item (so choosing it again reloads it).
+        // That name is a fact, not a hint, so it is drawn at full strength; only the "Preset" placeholder is dimmed.
+        static constexpr const char* showsCurrentPresetProperty = "songsmithShowsCurrentPreset";
+
+        void drawComboBoxTextWhenNothingSelected (juce::Graphics& g, juce::ComboBox& box, juce::Label& label) override
+        {
+            const auto text = box.getTextWhenNothingSelected();
+            const bool current = (bool) box.getProperties().getWithDefault (showsCurrentPresetProperty, false) && text != "Preset";
+            g.setColour (box.findColour (juce::ComboBox::textColourId).withMultipliedAlpha (current ? 1.0f : 0.5f));
+            const auto f = getLabelFont (label);
+            g.setFont (f);
+            const auto area = getLabelBorderSize (label).subtractedFrom (label.getLocalBounds());
+            g.drawFittedText (text, area, label.getJustificationType(), juce::jmax (1, (int) ((float) area.getHeight() / f.getHeight())),
+                              label.getMinimumHorizontalScale());
+        }
+
         // Combo boxes: a recessed well with a chevron.
         void drawComboBox (juce::Graphics& g, int width, int height, bool, int, int, int, int, juce::ComboBox& box) override
         {

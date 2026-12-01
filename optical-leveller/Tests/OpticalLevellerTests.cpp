@@ -7,6 +7,7 @@
 #include <set>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "../../shared/Tests/SongsmithPresetMenuTests.h"
 #include "../../shared/Tests/SongsmithControlSheet.h"
 #include "../../shared/Tests/SongsmithUITests.h"
 #include "../../shared/Tests/SongsmithHeaderTests.h"
@@ -532,9 +533,9 @@ public:
         beginTest ("The starting points set every sound parameter, leave Bypass alone, and are the host's programs");
         {
             const auto& list = Opt::Presets::factory();
-            expectEquals ((int) list.size(), 4);
+            expectEquals ((int) list.size(), 6);   // audio-plugins#402: two appended
             SongsmithOpticalLevellerProcessor p;
-            expectEquals (p.getNumPrograms(), 4);
+            expectEquals (p.getNumPrograms(), 6);
             setParam (p, Opt::bypassId, 1.0f);
             for (int i = 0; i < p.getNumPrograms(); ++i)
             {
@@ -1233,13 +1234,13 @@ public:
             auto& box = ed->getPresetBox();
             int starting = 0;
             for (int i = 0; i < box.getNumItems(); ++i)
-                if (box.getItemId (i) >= 1 && box.getItemId (i) <= 4)
+                if (box.getItemId (i) >= 1 && box.getItemId (i) <= (int) Opt::Presets::factory().size())
                     ++starting;
-            expectEquals (starting, 4, "four starting points");
+            expectEquals (starting, (int) Opt::Presets::factory().size(), "every starting point");
             box.setSelectedId (1, juce::sendNotificationSync);
             expectWithinAbsoluteError (getParam (p, Opt::peakReductionId), Opt::Presets::factory()[0].peakReduction, 1.0e-3f);
             expect (ed->getUndoButton().isEnabled(), "Undo is available after loading");
-            expectEquals (box.getText(), juce::String (Opt::Presets::factory()[0].name));
+            expectEquals (box.getTextWhenNothingSelected(), juce::String (Opt::Presets::factory()[0].name));   // shown, not selected (audio-plugins#402)
             expect (box.getTooltip().contains (Opt::Presets::factory()[0].hint), "the listening cue is on hover");
             p.history.undo();
             expectWithinAbsoluteError (getParam (p, Opt::peakReductionId), Opt::defaultPeakReduction, 1.0e-3f, "one Undo restores everything the preset changed");
@@ -1259,6 +1260,23 @@ static SongsmithGuidanceTests sharedGuidanceTests { "OpticalLeveller" };
 static SongsmithUpdateTests sharedUpdateTests { "OpticalLeveller" };
 static SongsmithBeforeAfterTests<SongsmithOpticalLevellerProcessor, SongsmithOpticalLevellerEditor> sharedBeforeAfterTests { "OpticalLeveller" };
 
+
+//==============================================================================
+// audio-plugins#402: the suite's preset menu (laid out as Songsmith EQ's) and your own presets, checked the same way in every plugin.
+class OpticalLevellerPresetMenu402Tests final : public juce::UnitTest
+{
+public:
+    OpticalLevellerPresetMenu402Tests() : juce::UnitTest ("Preset menu and your presets (audio-plugins#402)", "OpticalLeveller") {}
+
+    void runTest() override
+    {
+        Songsmith::PresetMenuTests::checkPlugin<SongsmithOpticalLevellerProcessor, SongsmithOpticalLevellerEditor, Opt::Presets> (
+            *this, JucePlugin_Name, (int) Opt::Presets::factory().size(), [] (int i) { return juce::String (Opt::Presets::factory()[(size_t) i].name); },
+            [] (SongsmithOpticalLevellerEditor& e) -> juce::ComboBox& { return e.getPresetBox(); }, Opt::peakReductionId, 20.0f, 70.0f, "Lead Vocal Levelling");
+    }
+};
+static OpticalLevellerPresetMenu402Tests opticalLevellerPresetMenu402Tests;
+
 struct ConsoleRunner final : juce::UnitTestRunner
 {
     void logMessage (const juce::String& m) override { std::printf ("%s\n", m.toRawUTF8()); std::fflush (stdout); }
@@ -1266,10 +1284,12 @@ struct ConsoleRunner final : juce::UnitTestRunner
 
 // OpticalLevellerTests --screenshot <file.png> [--scale 2] [--model 0..2]: renders the editor with some levelling on the meter
 // to a PNG, so UI changes can be checked without a host.
+static int screenshotPreset = -1;   // --preset N (audio-plugins#402)
+
 static int renderScreenshot (const juce::File& file, float scale, bool limit, int setLevelsStage, int model)
 {
     SongsmithOpticalLevellerProcessor p;
-    p.setCurrentProgram (limit ? 3 : 0);
+    p.setCurrentProgram (screenshotPreset >= 0 ? screenshotPreset : (limit ? 3 : 0));
     setParam (p, Opt::modelId, (float) juce::jlimit (0, SongsmithOptical::numModels - 1, model));   // audio-plugins#386: --model, for the PR screenshots
     prepare (p, 48000.0, 512);
     std::unique_ptr<SongsmithOpticalLevellerEditor> editor (dynamic_cast<SongsmithOpticalLevellerEditor*> (p.createEditor()));
@@ -1322,6 +1342,8 @@ int main (int argc, char* argv[])
                     model = juce::String (argv[j + 1]).getIntValue();
                 if (juce::String (argv[j]) == "--limit")
                     limit = true;
+                if (juce::String (argv[j]) == "--preset" && j + 1 < argc)
+                    screenshotPreset = juce::String (argv[j + 1]).getIntValue();
             }
             return renderScreenshot (juce::File::getCurrentWorkingDirectory().getChildFile (argv[i + 1]), scale, limit, setLevelsStage, model);
         }

@@ -6,6 +6,7 @@
 #include <random>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "../../shared/Tests/SongsmithPresetMenuTests.h"
 #include "../../shared/Tests/SongsmithControlSheet.h"
 #include "../../shared/Tests/SongsmithUITests.h"
 #include "../../shared/Tests/SongsmithHeaderTests.h"
@@ -1094,7 +1095,7 @@ public:
             expectWithinAbsoluteError (getParam (p, BusComp::thresholdId), BusComp::Presets::factory()[2].threshold, 1.0e-3f);
             expectEquals (getParam (p, BusComp::attackId), (float) BusComp::Presets::factory()[2].attack);
             expect (ed->getUndoButton().isEnabled(), "Undo is available after loading");
-            expectEquals (box.getText(), juce::String (BusComp::Presets::factory()[2].name));
+            expectEquals (box.getTextWhenNothingSelected(), juce::String (BusComp::Presets::factory()[2].name));   // shown, not selected (audio-plugins#402)
             expect (box.getTooltip().contains (BusComp::Presets::factory()[2].hint), "the listening cue is on hover");
             p.history.undo();
             expectWithinAbsoluteError (getParam (p, BusComp::thresholdId), BusComp::defaultThreshold, 1.0e-3f, "one Undo restores everything the preset changed");
@@ -1115,6 +1116,23 @@ static SongsmithMeterColumnTests<SongsmithBusCompressorProcessor, SongsmithBusCo
 static SongsmithGuidanceTests sharedGuidanceTests { "BusCompressor" };
 static SongsmithUpdateTests sharedUpdateTests { "BusCompressor" };
 static SongsmithBeforeAfterTests<SongsmithBusCompressorProcessor, SongsmithBusCompressorEditor> sharedBeforeAfterTests { "BusCompressor" };
+
+
+//==============================================================================
+// audio-plugins#402: the suite's preset menu (laid out as Songsmith EQ's) and your own presets, checked the same way in every plugin.
+class BusCompressorPresetMenu402Tests final : public juce::UnitTest
+{
+public:
+    BusCompressorPresetMenu402Tests() : juce::UnitTest ("Preset menu and your presets (audio-plugins#402)", "BusCompressor") {}
+
+    void runTest() override
+    {
+        Songsmith::PresetMenuTests::checkPlugin<SongsmithBusCompressorProcessor, SongsmithBusCompressorEditor, BusComp::Presets> (
+            *this, JucePlugin_Name, (int) BusComp::Presets::factory().size(), [] (int i) { return juce::String (BusComp::Presets::factory()[(size_t) i].name); },
+            [] (SongsmithBusCompressorEditor& e) -> juce::ComboBox& { return e.getPresetBox(); }, BusComp::thresholdId, 2.0f, -6.0f, "Mix Bus Glue");
+    }
+};
+static BusCompressorPresetMenu402Tests busCompressorPresetMenu402Tests;
 
 struct ConsoleRunner final : juce::UnitTestRunner
 {

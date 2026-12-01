@@ -16,6 +16,7 @@
 #include "../../shared/Source/SongsmithHeader.h"
 #include "../../shared/Source/SongsmithOutputMeter.h"
 #include "../../shared/Source/SongsmithLevelCapture.h"
+#include "../../shared/Source/SongsmithUserPresets.h"
 
 class SongsmithMaximiserAudioProcessor : public juce::AudioProcessor
 {
@@ -82,6 +83,11 @@ public:
     // SUI-18: Undo and Redo for what the musician changes in the window (never host automation).
     // Message thread only; nothing here is touched by processBlock.
     Songsmith::UI::Header::ParameterHistory history { *this };
+
+    // audio-plugins#402: your own presets (Save, Save As, Delete), as in the other plugins. A preset holds the limiter's settings, never
+    // Bypass, Dither, Oversampling or the window size. currentName is the preset in use (a starting point or yours), saved with the session.
+    Songsmith::UserPresets presets { apvts, { Max::thresholdId, Max::ceilingId, Max::releaseId, Max::peakModeId, Max::autoReleaseId },
+                                     "SongsmithMaximiserPreset", [] (const juce::String& n) { return Max::isStartingPointName (n); } };
 
     // UI state, saved with the session (not automatable).
     std::atomic<bool> linkThresholdCeiling { false };

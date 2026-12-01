@@ -201,6 +201,13 @@ namespace EQ
                 list.push_back (mid);
                 list.push_back (high);
             }
+
+            // ---- audio-plugins#402; append only ----
+            // Index 27. Vocal de-essing: one dynamic cut in the sibilance range, "probably six to eight K" (Joe Gilder, Vocal Compression
+            // Mistakes, 2023-05-17, 8:59), pushed until the singer almost lisps and then backed off by ear (9:30-10:00). Static gain 0 dB:
+            // it only turns down while an S is louder than the threshold. Sources and the tests: shared/docs/starting-points-402.md.
+            list.push_back ({ "Vocal de-essing", { dynamic ({ FilterType::Bell, 7000.0f, 0.0f, 3.0f }, -30.0f, -6.0f) },
+                              0.0f, "Tames harsh hissing only while it is loud. Lower Threshold until the singer lisps, then raise it.", true });
             return list;
             }();
             return presets;
@@ -322,6 +329,7 @@ namespace EQ
                 { 9,  "Vocals",  "Vocals - Backing Vocals" },
                 { 10, "Vocals",  "Vocals - Spoken Word" },
                 { 1,  "Vocals",  "Vocals - Quick Clean-up" },               // was "Vocal clean-up"
+                { 27, "Vocals",  "Vocals - De-essing" },                    // audio-plugins#402
 
                 { 17, "Effects", "Effects - Reverb Return" },
                 { 21, "Effects", "Effects - Reverb Send Clean-up" },        // was "Abbey Road reverb"

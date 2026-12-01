@@ -2,6 +2,7 @@
 
 #include <juce_audio_processors/juce_audio_processors.h>
 #include "PluginProcessor.h"
+#include "../../shared/Source/SongsmithPresetMenu.h"
 #include "OptLookAndFeel.h"
 #include "OptMeter.h"
 #include "../../shared/Source/SongsmithDropdown.h"
@@ -114,6 +115,9 @@ private:
     void refreshButtons();
     void setMeterMode (int mode);
     void rebuildPresetMenu();
+public:
+    Songsmith::UI::PresetMenu::Controller<Opt::Presets>& getPresetMenu() noexcept { return *presetMenu; }   // tests (audio-plugins#402)
+private:
     void presetChosen();
     void savePresetAsync();
 
@@ -160,7 +164,8 @@ private:
     juce::String lastAutoGainText;
 
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
-    juce::ComboBox presetBox;
+    Songsmith::UI::PresetMenu::PresetBox presetBox;   // audio-plugins#402: Up and Down step through the starting points
+    std::unique_ptr<Songsmith::UI::PresetMenu::Controller<Opt::Presets>> presetMenu;   // audio-plugins#402: after presetBox, so it goes first
     juce::TextButton setLevelsButton { "Set Levels" };
     Songsmith::UI::SetLevelsDialog levelsDialog;
     Opt::Calibration::Result levelsResult;
@@ -181,9 +186,6 @@ private:
     // A transparent hit target over the painted title; hovering it shows what the plugin does.
     Songsmith::Guidance::TitleHint titleHint { JucePlugin_Name };
 
-    std::unique_ptr<juce::AlertWindow> saveDialog;
-    static constexpr int savePresetId = 1000, openFolderId = 1001, firstUserId = 100;
-    juce::Array<juce::File> userPresetFiles;
 
     JUCE_DECLARE_NON_COPYABLE_WITH_LEAK_DETECTOR (SongsmithOpticalLevellerEditor)
 };

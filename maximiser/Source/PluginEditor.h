@@ -106,7 +106,12 @@ private:
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
     juce::Rectangle<int> titleBounds;   // the product name, painted
     void refreshHistoryButtons();
-    juce::ComboBox peakModeBox, ditherBox, oversamplingBox, startingPointBox;
+    juce::ComboBox peakModeBox, ditherBox, oversamplingBox;
+    Songsmith::UI::PresetMenu::PresetBox startingPointBox;   // audio-plugins#402: Up and Down step through the starting points
+    std::unique_ptr<Songsmith::UI::PresetMenu::Controller<Songsmith::UserPresets>> presetMenu;   // audio-plugins#402: after the box, so it goes first
+public:
+    Songsmith::UI::PresetMenu::Controller<Songsmith::UserPresets>& getPresetMenu() noexcept { return *presetMenu; }   // tests
+private:
 
     // songsmithstudio#18: Set Level. The button sits under the Integrated LUFS readout, the reading it sets; the shared
     // dialog floats over the editor while it is open. The measuring runs on its own thread so the window never stalls.

@@ -30,7 +30,11 @@ The sound goes through the strip from left to right and top to bottom:
 - **Dynamics.** A **Gate** (with **Expander**, which is gentler) and a **Compressor** (Threshold, Ratio up to **Limiter**, Release, Make-up Gain and **Soft Knee**). Each has **Fast Attack**: on, it acts in 1 ms; off, it chooses its own attack from the music, quicker for sudden hits, as the console does. **Dynamics On** switches both off together. **After Equaliser** puts the dynamics after the equaliser instead of before it.
 - **Output Trim**, and at the far right, as in every Songsmith plugin, a tall **Gain Reduction** bar (the compressor) and the **Output** meter. **Bypass** is at the top right.
 
-The preset menu has starting points named for what they are used for (for example Lead Vocal Presence and Control, Kick Drum Punch, Mix Bus Gentle Glue), and you can save your own. Loading one is a single Undo step. The strip has no delay, so there is nothing to compensate for.
+The preset menu has starting points named for what they are used for (for example Lead Vocal Presence and Control, Kick Drum Punch, Mix Bus Gentle Glue, and since audio-plugins#402 Backing Vocals Smooth and Airy, Electric Guitar Clarity and Bass Guitar Grit and Presence), and you can save your own. The **Preset** menu is laid out as in Songsmith EQ: **Save**, **Save As...**, **Delete** and **Reveal preset folder** first, then the **Starting Points** in one submenu per use (Drums, Bass, Guitars, Vocals and so on), then **User Presets**. The name of the preset in use is shown in the box; choosing it again reloads it, and Up and Down step through the starting points. Where the new starting points come from: [starting-points-402.md](../shared/docs/starting-points-402.md). Loading one is a single Undo step. The strip has no delay, so there is nothing to compensate for.
+
+![Songsmith Analog Desk with the Backing Vocals Smooth and Airy starting point](docs/images/editor-backing-vocals-smooth-airy.png)
+
+*A real screenshot, rendered by the test executable (`AnalogDeskTests --screenshot <file> --preset 8`). The name of the starting point in use is shown in the preset box.*
 
 ## The console's ranges (audio-plugins#397)
 

@@ -72,6 +72,10 @@ Tests: the audio-plugins#393 checks in `BusCompressorTests` (Dither and Oversamp
 - **Threshold** goes from -15 to +15 (it stopped at +10).
 - Settings are unchanged, but projects sound a little different. [docs/engine.md](docs/engine.md) has the details, and a test compares the engine with every published figure.
 
+## The preset menu (audio-plugins#402)
+
+The **Preset** menu is laid out as in Songsmith EQ: **Save**, **Save As...**, **Delete** and **Reveal preset folder** first, then the five starting points in submenus by use (**Drums**: Drum Bus Punch and Drum Bus Heavy Control; **Vocals**: Vocal Group Glue; **Mix Bus and Mastering**: Mix Bus Glue and Finished Mix Gentle Glue), then **User Presets**. The name of the preset in use is shown in the box; choosing it again reloads it, and Up and Down step through the starting points. No starting point was added or changed: see [starting-points-402.md](../shared/docs/starting-points-402.md).
+
 ## Where the numbers come from
 
 The steps of Ratio, Attack and Release, the Threshold's -15 to +15, the Make-up Gain's 0 to 15 dB and the feedback design follow the published hardware (audio-plugins#397), and a test compares the engine with each (`Tests/ReferenceTests.cpp`). The Threshold dial's scale, the knee widths, the detector and how Auto release works are Songsmith design choices. [docs/engine.md](docs/engine.md) lists which is which, with the test for each, and says which published figures could not be confirmed. [docs/presets.md](docs/presets.md) records where the starting points come from.

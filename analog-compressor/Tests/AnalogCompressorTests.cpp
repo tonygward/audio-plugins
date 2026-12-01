@@ -7,6 +7,7 @@
 #include "PluginProcessor.h"
 #include <random>
 #include "PluginEditor.h"
+#include "../../shared/Tests/SongsmithPresetMenuTests.h"
 #include "../../shared/Tests/SongsmithControlSheet.h"
 #include "../../shared/Tests/SongsmithUITests.h"
 #include "../../shared/Tests/SongsmithHeaderTests.h"
@@ -1289,6 +1290,24 @@ public:
 };
 static ConfigRowTests configRowTests;
 
+//==============================================================================
+// audio-plugins#402: the suite's preset menu (laid out as Songsmith EQ's) and your own presets, checked the same way in every plugin.
+static juce::File testAppData;   // set by main: no test touches the real presets folder
+
+class AnalogCompressorPresetMenu402Tests final : public juce::UnitTest
+{
+public:
+    AnalogCompressorPresetMenu402Tests() : juce::UnitTest ("Preset menu and your presets (audio-plugins#402)", "FET") {}
+
+    void runTest() override
+    {
+        Songsmith::PresetMenuTests::checkPlugin<SongsmithAnalogCompressorProcessor, SongsmithAnalogCompressorEditor, FET::Presets> (
+            *this, JucePlugin_Name, (int) FET::Presets::factory().size(), [] (int i) { return juce::String (FET::Presets::factory()[(size_t) i].name); },
+            [] (SongsmithAnalogCompressorEditor& e) -> juce::ComboBox& { return e.getPresetBox(); }, FET::ID::input, 2.0f, 10.0f, "Lead Vocal Control", testAppData);
+    }
+};
+static AnalogCompressorPresetMenu402Tests analogCompressorPresetMenu402Tests;
+
 // AnalogCompressorTests --timing: measured attack and release (definitions in docs/engine.md).
 static int runTimingReport()
 {
@@ -1484,6 +1503,7 @@ int main (int argc, char* argv[])
     const auto appData = juce::File::getSpecialLocation (juce::File::tempDirectory)
                              .getNonexistentChildFile ("fet-tests-appdata", {}, false);
     FET::Presets::setDefaultFolderRootForTesting (appData);
+    testAppData = appData;
     struct Cleanup { juce::File dir; ~Cleanup() { dir.deleteRecursively(); } } cleanup { appData };
 
     for (int i = 1; i < argc; ++i)

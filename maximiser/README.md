@@ -145,8 +145,15 @@ Hover over **Songsmith Maximiser** at the top left for a short explanation of wh
   | Mix Bus | −1.5 dB | −1.0 dB | +0.5 dB | 10 ms | Sample | On |
   | Demo Loudness | −6.0 dB | −1.0 dB | +5 dB | 3 ms | True | On |
   | Final Export | −3.0 dB | −1.0 dB | +2 dB | 5 ms (the manual's 3–7 ms) | True | Off |
+  | Dynamic Song Mastering (audio-plugins#402) | −4.0 dB | −1.0 dB | +3 dB | 100 ms | True | Off |
+
+  The **Preset** menu is laid out as in Songsmith EQ: **Save**, **Save As...**, **Delete** and **Reveal preset folder** first, then the **Starting Points** in one submenu per use (Drums, Bass, Guitars, Vocals and so on), then **User Presets**. The name of the preset in use is shown in the box; choosing it again reloads it, and Up and Down step through the starting points. Since audio-plugins#402 you can also save your own presets (**Save As...**), kept as `.sspreset` files in `Songsmith Studio/Songsmith Maximiser/Presets`; a preset holds Threshold, Output Ceiling, Release, Peak and Auto Release, never Bypass, Link, Dither, Oversampling or the window size. Where the new starting points come from: [starting-points-402.md](../shared/docs/starting-points-402.md).
 
   Tested in "Starting points": each holds its ceiling on loud material, with true peak within 0.1 dB.
+
+  ![Songsmith Maximiser with the Dynamic Song Mastering starting point](docs/images/editor-dynamic-song-mastering.png)
+
+  *A real screenshot, rendered by the test executable (`MaximiserTests --screenshot <file> --preset 3`). The name of the starting point in use is shown in the preset box.*
 - **Stress tests** ("Limiter stress"): 120 randomised cases covering:
   - every rate from 44.1 to 192 kHz, mono and stereo;
   - block sizes from 1 to 4096 samples, and all modes, including dither;

@@ -9,6 +9,7 @@
 #include <random>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "../../shared/Tests/SongsmithPresetMenuTests.h"
 #include "../../shared/Tests/SongsmithControlSheet.h"
 #include "../../shared/Tests/SongsmithUITests.h"
 #include "../../shared/Tests/SongsmithHeaderTests.h"
@@ -1539,10 +1540,13 @@ public:
 
         beginTest ("Three conservative starting points, dither off");
         {
-            expectEquals ((int) points.size(), 3);
+            expectEquals ((int) points.size(), 4);   // audio-plugins#402: one appended
             expectEquals (juce::String (points[0].name), juce::String ("Mix Bus"));
             expectEquals (juce::String (points[1].name), juce::String ("Demo Loudness"));
             expectEquals (juce::String (points[2].name), juce::String ("Final Export"));
+            expectEquals (juce::String (points[3].name), juce::String ("Dynamic Song Mastering"));
+            expectEquals (points[3].peakMode, 1, "dynamic song mastering limits true peak");
+            expect (points[3].releaseMs >= 50.0f, "dynamic song mastering has the longer release");
             for (auto& sp : points)
             {
                 for (auto& w : juce::StringArray::fromTokens (sp.name, " ", ""))
@@ -1594,7 +1598,7 @@ public:
             // From the editor's menu.
             SongsmithMaximiserAudioProcessor q;
             SongsmithMaximiserAudioProcessorEditor ed (q);
-            ed.getStartingPointBox().setSelectedItemIndex (1, juce::sendNotificationSync);
+            ed.getStartingPointBox().setSelectedId (2, juce::sendNotificationSync);   // a starting point's item number is its index plus one
             expectWithinAbsoluteError (q.getThresholdDb(), points[1].thresholdDb, 1.0e-3f, "menu loads it");
             expectWithinAbsoluteError ((float) ed.getThresholdSlider().getValue(), points[1].thresholdDb, 1.0e-3f, "fader shows it");
         }
@@ -2767,6 +2771,23 @@ static SongsmithGuidanceTests sharedGuidanceTests { "Maximiser" };
 static SongsmithUpdateTests sharedUpdateTests { "Maximiser" };
 static SongsmithBeforeAfterTests<SongsmithMaximiserAudioProcessor, SongsmithMaximiserAudioProcessorEditor> sharedBeforeAfterTests { "Maximiser" };
 
+
+//==============================================================================
+// audio-plugins#402: the suite's preset menu (laid out as Songsmith EQ's) and your own presets, checked the same way in every plugin.
+class MaximiserPresetMenu402Tests final : public juce::UnitTest
+{
+public:
+    MaximiserPresetMenu402Tests() : juce::UnitTest ("Preset menu and your presets (audio-plugins#402)", "Maximiser") {}
+
+    void runTest() override
+    {
+        Songsmith::PresetMenuTests::checkPlugin<SongsmithMaximiserAudioProcessor, SongsmithMaximiserAudioProcessorEditor, Songsmith::UserPresets> (
+            *this, JucePlugin_Name, (int) Max::getStartingPoints().size(), [] (int i) { return juce::String (Max::getStartingPoints()[(size_t) i].name); },
+            [] (SongsmithMaximiserAudioProcessorEditor& e) -> juce::ComboBox& { return e.getStartingPointBox(); }, Max::thresholdId, -2.0f, -6.0f, "Mix Bus");
+    }
+};
+static MaximiserPresetMenu402Tests maximiserPresetMenu402Tests;
+
 struct ConsoleRunner final : juce::UnitTestRunner
 {
     void logMessage (const juce::String& m) override { std::printf ("%s\n", m.toRawUTF8()); std::fflush (stdout); }
@@ -2774,6 +2795,8 @@ struct ConsoleRunner final : juce::UnitTestRunner
 
 // MaximiserTests --screenshot <file.png> [--scale 2]: renders the editor (with some gain reduction on
 // the meters) to a PNG, so UI changes can be checked without a host.
+static int screenshotPreset = -1;   // --preset N: a starting point (audio-plugins#402)
+
 static int renderScreenshot (const juce::File& file, float scale)
 {
     SongsmithMaximiserAudioProcessor p;
@@ -2781,6 +2804,8 @@ static int renderScreenshot (const juce::File& file, float scale)
     setParam (p, Max::ceilingId, -1.0f);
     setParam (p, Max::releaseId, 3.0f);
     setParam (p, Max::peakModeId, 1.0f);
+    if (screenshotPreset >= 0)
+        p.applyStartingPoint (screenshotPreset);
     p.linkThresholdCeiling = true;
     prepare (p, 48000.0, 512);
     std::unique_ptr<SongsmithMaximiserAudioProcessorEditor> editor (dynamic_cast<SongsmithMaximiserAudioProcessorEditor*> (p.createEditor()));
@@ -2827,8 +2852,12 @@ int main (int argc, char* argv[])
         {
             float scale = 1.0f;
             for (int j = 1; j + 1 < argc; ++j)
+            {
                 if (juce::String (argv[j]) == "--scale")
                     scale = juce::jlimit (1.0f, 4.0f, juce::String (argv[j + 1]).getFloatValue());
+                if (juce::String (argv[j]) == "--preset")
+                    screenshotPreset = juce::String (argv[j + 1]).getIntValue();
+            }
             return renderScreenshot (juce::File::getCurrentWorkingDirectory().getChildFile (argv[i + 1]), scale);
         }
 

@@ -56,10 +56,26 @@ namespace FET
               "8:1 with a moderate release so low notes don't distort. Each note should come out even; if it growls, slow the Release.", 0 },
             { "Drum Room", 6.0f, 1.4f, 2.0f, 7.0f, 1, false,
               "8:1, slow attack, fastest release: hits punch through and the room swells between them. For more, try All Buttons.", 0 },
+            // audio-plugins#402: appended, so the four above keep their places. Sources and interpretation: docs/presets.md.
+            // The first of two compressors on a vocal: 12:1, fast attack and release, shaving only the loudest 2-3 dB.
+            { "Vocal Peaks Before Levelling", 0.0f, 2.0f, 6.0f, 6.0f, 2, false,
+              "12:1 with a fast attack and release, catching only the loudest words, about 2-3 dB. Follow it with a slower leveller, such as the Optical Leveller's Second-Stage Vocal Levelling.", 0 },
+            // A kick drum: the slowest attack this compressor has lets the hit through; a slow release turns down the ring after it.
+            { "Kick Drum Ring Control", 4.0f, 3.1f, 1.0f, 2.0f, 0, false,
+              "4:1, slowest attack so the beater comes through, slow release to turn down the boom that rings on after each hit. Shorten Release if the next hit sounds held back.", 0 },
             // Acoustic Guitar Smoothing (Lindell-inspired, model 3) is PENDING: the tutorial settings could not be verified.
             // See docs/models.md "Acoustic Guitar Smoothing". Do not add it until they are.
         };
         return presets;
+    }
+
+
+    std::vector<Songsmith::UI::PresetMenu::Group> Presets::menuGroups()
+    {
+        return { { "Drums", { 3, 5 } },
+                 { "Bass", { 2 } },
+                 { "Guitars", { 1 } },
+                 { "Vocals", { 0, 4 } } };
     }
 
     juce::File Presets::getDefaultUserFolder()

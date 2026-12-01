@@ -6,6 +6,7 @@
 #include <set>
 #include "PluginProcessor.h"
 #include "PluginEditor.h"
+#include "../../shared/Tests/SongsmithPresetMenuTests.h"
 #include "../../shared/Tests/SongsmithControlSheet.h"
 #include "../../shared/Tests/SongsmithUITests.h"
 #include "../../shared/Tests/SongsmithHeaderTests.h"
@@ -826,7 +827,7 @@ public:
             box.setSelectedId (2, juce::sendNotificationSync);
             expectWithinAbsoluteError (getParam (p, "hmf_gain"), 3.0f, 1.0e-3f);
             expect (ed->getUndoButton().isEnabled(), "Undo is available after loading");
-            expectEquals (box.getText(), juce::String (Desk::Presets::factory()[1].name));
+            expectEquals (box.getTextWhenNothingSelected(), juce::String (Desk::Presets::factory()[1].name));   // shown, not selected (audio-plugins#402)
             expect (box.getTooltip().contains (Desk::Presets::factory()[1].hint), "the listening cue is on hover");
             p.history.undo();
             expectWithinAbsoluteError (getParam (p, "hmf_gain"), 0.0f, 1.0e-4f, "one Undo restores everything the preset changed");
@@ -894,6 +895,22 @@ public:
 
 static AnalogDeskPluginTests analogDeskPluginTests;
 static AnalogDeskConfigRowTests analogDeskConfigRowTests;
+
+//==============================================================================
+// audio-plugins#402: the suite's preset menu (laid out as Songsmith EQ's) and your own presets, checked the same way in every plugin.
+class AnalogDeskPresetMenu402Tests final : public juce::UnitTest
+{
+public:
+    AnalogDeskPresetMenu402Tests() : juce::UnitTest ("Preset menu and your presets (audio-plugins#402)", "AnalogDeskPlugin") {}
+
+    void runTest() override
+    {
+        Songsmith::PresetMenuTests::checkPlugin<SongsmithAnalogDeskProcessor, SongsmithAnalogDeskEditor, Desk::Presets> (
+            *this, JucePlugin_Name, (int) Desk::Presets::factory().size(), [] (int i) { return juce::String (Desk::Presets::factory()[(size_t) i].name); },
+            [] (SongsmithAnalogDeskEditor& e) -> juce::ComboBox& { return e.getPresetBox(); }, Desk::inputTrimId, 2.0f, 6.0f, "Kick Drum Punch");
+    }
+};
+static AnalogDeskPresetMenu402Tests analogDeskPresetMenu402Tests;
 static AnalogDeskOutputStageTests analogDeskOutputStageTests;
 static AnalogDeskEditorTests analogDeskEditorTests;
 

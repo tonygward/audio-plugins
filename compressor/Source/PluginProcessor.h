@@ -13,6 +13,7 @@
 #include "../../shared/Source/SongsmithDither.h"
 #include "../../shared/Source/SongsmithOversamplingPath.h"
 #include "../../shared/Source/SongsmithConfigRow.h"
+#include "../../shared/Source/SongsmithUserPresets.h"
 
 class SongsmithCompressorAudioProcessor : public juce::AudioProcessor,
                                           private juce::Timer
@@ -67,6 +68,13 @@ public:
 
     // Undo and Redo for what the musician changes in the window (never host automation).
     Songsmith::UI::Header::ParameterHistory history { *this };
+
+    // audio-plugins#402: your own presets (Save, Save As, Delete), as in the other plugins. A preset holds the sound settings, never
+    // Bypass, Dither, Oversampling or the window size. currentName is the preset in use (a starting point or yours), saved with the session.
+    Songsmith::UserPresets presets { apvts,
+                                     { Comp::thresholdId, Comp::ratioId, Comp::attackId, Comp::releaseId, Comp::kneeId, Comp::makeupId,
+                                       Comp::autoMakeupId, Comp::mixId, Comp::warmthId, Comp::warmthModelId, Comp::outputTrimId, Comp::autoGainId },
+                                     "SongsmithCompressorPreset", [] (const juce::String& n) { return Comp::isFactoryName (n); } };
 
     // UI state, saved with the session (not automatable).
     std::atomic<int> editorWidth { Comp::EditorLayout::defaultWidth };
