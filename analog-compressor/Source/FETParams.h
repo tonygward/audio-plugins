@@ -59,6 +59,17 @@ namespace FET
     // Off is its own explicit state, not a 0 Hz cutoff: the host-normalised range keeps a short "Off" zone at the very
     // start, then runs logarithmically from 20 to 500 Hz. Precedence is "last change wins" (docs/detector-low-cut.md).
     inline constexpr float ignoreBelowMinHz = 20.0f, ignoreBelowMaxHz = 500.0f, ignoreBelowDefaultHz = 0.0f;
+
+    // audio-plugins#405: frequency guidance drawn under the Ignore peaks below track. Illustrative ranges that overlap and
+    // vary by recording, not boundaries. Kick overlaps Bass, so it sits in the second lane; the rest share the first.
+    struct GuidanceRegion { const char* name; float lowHz, highHz; int lane; };
+    inline constexpr GuidanceRegion guidanceRegions[] = {
+        { "Rumble",     20.0f,  40.0f, 0 },
+        { "Bass",       40.0f, 100.0f, 0 },
+        { "Kick",       50.0f, 120.0f, 1 },
+        { "Snare body", 150.0f, 250.0f, 0 },
+        { "Low mids",   250.0f, 500.0f, 0 },
+    };
     inline constexpr float ignoreBelowOffZone = 0.04f;   // share of the normalised range that means Off
 
     inline float ignoreBelowSnap (float hz) noexcept
@@ -206,9 +217,9 @@ namespace FET
     // audio-plugins#370: under the Input and Output knobs, two rows as wide as both knobs. audio-plugins#401 swapped them: the
     // Ignore peaks below slider (the detector low cut, ACOMP-07/12/16) first, then Set Levels directly beneath it, at the bottom.
     // Set Levels' steps (listening, proposal, Apply, Cancel) are in a temporary panel above the button, so nothing on the faceplate moves.
-    inline constexpr int ignoreBelowX = 24, ignoreBelowY = 290 + faceShift, ignoreBelowWidth = 346, ignoreBelowHeight = 50;
-    inline constexpr int setLevelsX = ignoreBelowX, setLevelsY = ignoreBelowY + ignoreBelowHeight + 6, setLevelsWidth = ignoreBelowWidth, setLevelsHeight = 28;
-    inline constexpr int levelsPanelWidth = setLevelsWidth, levelsPanelHeight = 160, levelsPanelGap = 6;   // audio-plugins#370: as wide as its button
+    inline constexpr int ignoreBelowX = 24, ignoreBelowY = 290 + faceShift, ignoreBelowWidth = 346, ignoreBelowHeight = 72;   // audio-plugins#405: 22 more, for the frequency guidance under the track
+    inline constexpr int setLevelsX = ignoreBelowX, setLevelsY = ignoreBelowY + ignoreBelowHeight + 4, setLevelsWidth = 120, setLevelsHeight = 26;   // audio-plugins#405: compact, left-aligned under the slider
+    inline constexpr int levelsPanelWidth = ignoreBelowWidth, levelsPanelHeight = 160, levelsPanelGap = 6;   // audio-plugins#370: as wide as its button
 
     // ACOMP-21 (replaces ACOMP-19's lower-right place): Oversampling is on the right of the secondary row.
     // songsmithstudio#15: the width follows the text (see Songsmith::UI::Dropdown::widthFor), right-aligned with the meter column.

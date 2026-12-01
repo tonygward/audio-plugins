@@ -25,7 +25,8 @@ struct CalibrationEditorTests final : juce::UnitTest
             expect (button.getTooltip().isNotEmpty() && button.getTitle().isNotEmpty(), "tooltip and accessible name");
             const auto in = e.getKnob (ID::input).getBounds();
             const auto out = e.getKnob (ID::output).getBounds();
-            expect (button.getX() == in.getX() && button.getRight() == out.getRight(), "a row under both the Input and Output knobs (audio-plugins#370)");
+            expect (button.getX() == in.getX() && button.getRight() <= out.getRight(), "left-aligned under the Input and Output knobs, compact (audio-plugins#405)");
+            expect (button.getWidth() <= 140 && button.getWidth() >= Songsmith::UI::SetLevelsButton::widthToFit ("Set Levels"), "compact but wide enough for the ear and the words (audio-plugins#405)");
             expect (button.getY() >= in.getBottom() - 1 && button.getY() >= out.getBottom() - 1, "below the knobs, not on them");
             expect (button.getY() >= e.getIgnoreBelow().getBottom(), "below Ignore peaks below, at the bottom (audio-plugins#401)");
             expect (! button.getBounds().intersects (e.getIgnoreBelow().getBounds()), "clear of Ignore peaks below");

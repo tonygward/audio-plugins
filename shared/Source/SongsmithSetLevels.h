@@ -144,6 +144,53 @@ namespace Songsmith::UI
         bool reducedMotion = prefersReducedMotion();
     };
 
+    // audio-plugins#405: the compact Set Levels button, the same in every plugin: the listening ear (the dialog's own
+    // outline) followed by the name, centred together. It is a plain TextButton, so its text, title, tooltip, click
+    // handler and bounds behave exactly as before; only the painting adds the ear.
+    class SetLevelsButton : public juce::TextButton
+    {
+    public:
+        static constexpr int earSize = 16;   // the ear is drawn in a square this big (the dialog's own ear is 22)
+        static constexpr int earGap = 6;     // between the ear and the name
+
+        explicit SetLevelsButton (const juce::String& name = "Set Levels") : juce::TextButton (name) {}
+
+        static float stringWidth (const juce::String& text, const juce::Font& f)
+        {
+            juce::GlyphArrangement glyphs;
+            glyphs.addLineOfText (f, text, 0.0f, 0.0f);
+            return glyphs.getBoundingBox (0, -1, false).getWidth();
+        }
+
+        // The width that fits the ear, the gap and the name with room either side.
+        static int widthToFit (const juce::String& text)
+        {
+            return 10 + earSize + earGap + juce::roundToInt (stringWidth (text, juce::Font (font (Type::control, Weight::Medium)))) + 10;
+        }
+
+        void paintButton (juce::Graphics& g, bool over, bool down) override
+        {
+            getLookAndFeel().drawButtonBackground (g, *this, findColour (getToggleState() ? buttonOnColourId : buttonColourId), over, down);
+
+            const auto f = juce::Font (font (Type::control, Weight::Medium));
+            const float textWidth = stringWidth (getButtonText(), f);
+            const float total = (float) earSize + (float) earGap + textWidth;
+            const auto area = getLocalBounds().toFloat();
+            const float left = area.getCentreX() - total * 0.5f;
+            const auto icon = juce::Rectangle<float> (left, area.getCentreY() - (float) earSize * 0.5f, (float) earSize, (float) earSize);
+
+            g.setColour (findColour (getToggleState() ? textColourOnId : textColourOffId).withMultipliedAlpha (isEnabled() ? 1.0f : 0.5f));
+            juce::Path ear = ListeningEar::earPath();
+            ear.applyTransform (juce::AffineTransform::scale (icon.getWidth() * 0.82f, icon.getHeight() * 0.82f)
+                                    .translated (icon.getX() + icon.getWidth() * 0.09f, icon.getY() + icon.getHeight() * 0.09f));
+            g.strokePath (ear, juce::PathStrokeType (1.4f, juce::PathStrokeType::curved, juce::PathStrokeType::rounded));
+
+            g.setFont (f);
+            g.drawText (getButtonText(), juce::Rectangle<float> (icon.getRight() + (float) earGap, area.getY(), textWidth + 2.0f, area.getHeight()),
+                        juce::Justification::centredLeft, false);
+        }
+    };
+
     class SetLevelsDialog : public juce::Component
     {
     public:

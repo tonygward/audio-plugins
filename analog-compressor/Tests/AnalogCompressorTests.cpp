@@ -787,6 +787,40 @@ struct EditorRefinementTests final : juce::UnitTest
             }
         }
 
+        beginTest ("Ignore peaks below shows frequency guidance that lines up with the slider (audio-plugins#405)");
+        {
+            auto& ib = ed->getIgnoreBelow();
+            const int count = (int) std::size (FET::guidanceRegions);
+            expectEquals (count, 5, "Rumble, Bass, Kick, Snare body, Low mids");
+            const juce::StringArray expected { "Rumble", "Bass", "Kick", "Snare body", "Low mids" };
+            for (int i = 0; i < count; ++i)
+            {
+                const auto& region = FET::guidanceRegions[i];
+                expectEquals (juce::String (region.name), expected[i]);
+                const auto b = ib.getGuidanceBounds (i);
+                expect (ib.getLocalBounds().contains (b), juce::String (region.name) + " is inside the control");
+                expect (b.getY() >= ib.slider.getBottom(), juce::String (region.name) + " is under the track");
+                expect (b.getBottom() <= ib.getMinLabelBounds().getY() + 1, juce::String (region.name) + " is above the end labels");
+                expectGreaterOrEqual (b.getHeight(), 11, "room for 11 px text");
+                const int x0 = ib.slider.getX() + juce::roundToInt (ib.slider.getPositionOfValue ((double) region.lowHz));
+                const int x1 = ib.slider.getX() + juce::roundToInt (ib.slider.getPositionOfValue ((double) region.highHz));
+                expectEquals (b.getX(), x0, juce::String (region.name) + " starts at its low frequency on the slider's own scale");
+                expect (std::abs (b.getRight() - x1) <= 1, juce::String (region.name) + " ends at its high frequency");
+            }
+            // Regions in the same lane never overlap, so the names stay readable; Kick overlaps Bass, so it is in the second lane.
+            for (int i = 0; i < count; ++i)
+                for (int j = i + 1; j < count; ++j)
+                    if (FET::guidanceRegions[i].lane == FET::guidanceRegions[j].lane)
+                        expect (! ib.getGuidanceBounds (i).intersects (ib.getGuidanceBounds (j)), "same-lane guidance does not overlap");
+            expect (ib.getGuidanceBounds (2).getY() > ib.getGuidanceBounds (1).getY(), "Kick sits below Bass");
+
+            // The behaviour is unchanged and the words never say an instrument is removed.
+            expectEquals (ib.getValueText(), juce::String ("Off"), "still starts Off");
+            const auto tip = ib.getTooltip();
+            expect (tip.contains ("typical ranges") && tip.contains ("overlap and vary by recording") && tip.contains ("never removes an instrument"), tip);
+            expect (Songsmith::UI::Wording::findBanned (tip).isEmpty(), "plain words");
+        }
+
         beginTest ("Ignore peaks below is a horizontal slider in its own row directly above Set Levels (ACOMP-16, moved by audio-plugins#370 and #401)");
         {
             auto& ib = ed->getIgnoreBelow();
@@ -800,7 +834,7 @@ struct EditorRefinementTests final : juce::UnitTest
             expectEquals (ib.getX(), inputKnob.getX(), "left-aligned with Input");
             expectEquals (ib.getRight(), outputKnob.getRight(), "as wide as Input and Output together");
             expect (setLevels.getY() >= ib.getBottom() && setLevels.getY() - ib.getBottom() <= 8, "directly above Set Levels, in a row of its own (audio-plugins#401)");
-            expect (ib.getX() == setLevels.getX() && ib.getRight() == setLevels.getRight(), "aligned with Set Levels");
+            expect (ib.getX() == setLevels.getX() && setLevels.getRight() <= ib.getRight(), "left-aligned with Set Levels, which is compact (audio-plugins#405)");
             expect (! ib.getBounds().intersects (inputKnob.getBounds()) && ! ib.getBounds().intersects (outputKnob.getBounds()), "not overlapping the knobs");
             expect (! ib.getBounds().intersects (ed->getMeterColumn().getBounds()), "nor the meter column");
             expect (ib.getBottom() <= FET::contentHeight - 12, "clear of the faceplate's lower edge");

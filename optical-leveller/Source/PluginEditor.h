@@ -166,7 +166,7 @@ private:
     juce::TextButton undoButton { "Undo" }, redoButton { "Redo" };
     Songsmith::UI::PresetMenu::PresetBox presetBox;   // audio-plugins#402: Up and Down step through the starting points
     std::unique_ptr<Songsmith::UI::PresetMenu::Controller<Opt::Presets>> presetMenu;   // audio-plugins#402: after presetBox, so it goes first
-    juce::TextButton setLevelsButton { "Set Levels" };
+    Songsmith::UI::SetLevelsButton setLevelsButton { "Set Levels" };
     Songsmith::UI::SetLevelsDialog levelsDialog;
     Opt::Calibration::Result levelsResult;
     Opt::Calibration::Settings levelsSettings;   // what the proposal was measured with

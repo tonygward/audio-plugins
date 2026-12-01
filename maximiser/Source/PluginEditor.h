@@ -115,7 +115,7 @@ private:
 
     // songsmithstudio#18: Set Level. The button sits under the Integrated LUFS readout, the reading it sets; the shared
     // dialog floats over the editor while it is open. The measuring runs on its own thread so the window never stalls.
-    juce::TextButton setLevelButton { "Set Levels" };
+    Songsmith::UI::SetLevelsButton setLevelButton { "Set Levels" };
     Songsmith::UI::SetLevelsDialog levelsDialog;
     Max::SetLevel::Result levelsResult;
     Max::SetLevel::Settings levelsSettings;      // what the proposal was measured with

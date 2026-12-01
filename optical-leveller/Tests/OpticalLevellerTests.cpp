@@ -1067,6 +1067,22 @@ public:
             expectEquals (Opt::Calibration::targetText (0.0), juce::String ("0.0 dB"));
         }
 
+        beginTest ("Set Levels sits under Gain, compact, with the ear (audio-plugins#405)");
+        {
+            SongsmithOpticalLevellerProcessor p;
+            prepare (p, 48000.0, 512);
+            auto ed = make (p, Opt::EditorLayout::defaultWidth);
+            const auto button = ed->getSetLevelsButton().getBounds();
+            const auto gain = ed->getGainKnob().getBounds();
+            expect (dynamic_cast<Songsmith::UI::SetLevelsButton*> (&ed->getSetLevelsButton()) != nullptr, "it is the shared ear button");
+            expectEquals (button.getCentreX(), gain.getCentreX(), "centred under Gain");
+            expect (button.getY() >= gain.getBottom(), "below Gain and its value readout");
+            expect (! button.intersects (ed->getPeakReductionKnob().getBounds()), "no longer under Peak Reduction");
+            expect (button.getWidth() >= Songsmith::UI::SetLevelsButton::widthToFit ("Set Levels") && button.getWidth() <= 140, "compact but wide enough for the ear and the words");
+            expectGreaterOrEqual (button.getHeight(), 24, "easy to click");
+            expect (juce::Rectangle<int> (0, 0, ed->getWidth(), ed->getHeight()).contains (button), "inside the editor");
+        }
+
         beginTest ("Set Levels: listening, the ear, Apply, Cancel and Undo");
         {
             using Stage = Songsmith::UI::SetLevelsDialog::Stage;
