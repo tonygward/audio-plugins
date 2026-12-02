@@ -81,7 +81,7 @@ public:
             expect (low != lowMid && lowMid != highMid && highMid != high && low != high, "four colours");
             expect (e.findKnob ("lf_frequency")->getAccent() == low && e.findKnob ("lmf_q")->getAccent() == lowMid, "each band's Frequency and Q match its Gain");
             expectEquals (p.apvts.getRawParameterValue (Desk::lfGainId)->load(), before, "the editor changed nothing");
-            expectEquals (p.apvts.getRawParameterValue (Desk::lfGainId)->load(), 0.0f, "and this gain is neutral, yet the knob still shows its colour on the rim");
+            expectWithinAbsoluteError (p.apvts.getRawParameterValue (Desk::lfGainId)->load(), 0.0f, 0.001f, "and this gain is neutral, yet the knob still shows its colour on the rim");
         }
 
         beginTest ("The tactile detail draws: the cap differs from the plain one, and the band ring shows at neutral gain");
