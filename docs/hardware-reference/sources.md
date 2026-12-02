@@ -137,10 +137,12 @@ Schematics, drawings and papers are cited by link only. Nothing is copied into t
 
 | Source | Status | What it gives |
 |---|---|---|
-| [Gyraf 1176 Rev F schematic](https://www.gyraf.dk/gy_pd/1176/1176sch.gif) (via [Mason Audio](https://www.masonaudio.org/diy/comp1176)) | Located | Rev F only. Mason Audio gives no component values. |
+| [Gyraf 1176 Rev F schematic](https://www.gyraf.dk/gy_pd/1176/1176sch.gif) (via [Mason Audio](https://www.masonaudio.org/diy/comp1176)) | Read (audio-plugins#417; a clean 3440 by 1592 scan of United Recording Electronics Industries drawing R119147, 1176LN, 3-15-73, revisions to N) | The GR control amp (Q12 to Q15), the attack and release network (R76 470 Ω with C22 .022 µF, R77 "Attack" 25 kΩ, R78 "Release" 5 MΩ, R79 270 kΩ, C19 6.8 µF, C20 6.8 µF, C21 100 µF, R74 and R75 47 kΩ), the ratio buttons (R42 470 Ω, R43 560 Ω, R44 1.5 kΩ, R46 10 MΩ, R87 150 Ω) and the meter driver. Component values were read by Claude, not a person. It marks the pots "25K 1/2W" and "5M 1/2W" and gives no taper. |
 | [UA 1176LN user guide](https://media.uaudio.com/assetlibrary/1/1/1176ln_manual.pdf) | Located (scanned) | The schematic pages could not be read here. |
 
-No Rev A, 1176AE or Lindell schematic was found in this search.
+No Rev A, 1176AE or Lindell schematic was found in this search. A second search (audio-plugins#417) found only builders asking for a readable Rev A drawing and a One Electron archive of Blue Line and 1176LN scans; the 1176AE and Lindell are modern products whose circuits are not published.
+
+**What #417 could and could not do:** the Rev F drawing is legible, but it is the 1176LN, not a Rev A, 1176AE or Lindell, so it cannot confirm their offsets. It shows the pots' values but not their tapers, so the knob tapers stay a Songsmith choice (as `analog-compressor/docs/engine.md` says). Deriving the attack and release times from it needs the control amplifier and the timing capacitor identified first; that has not been done, so no `circuit` figure was added.
 
 ## Is it enough? (HW-01 steps 2 to 5)
 
@@ -150,7 +152,7 @@ No Rev A, 1176AE or Lindell schematic was found in this search.
 | **3. Optical Leveller** | **Partly, and the feed point is now settled** (OPT-20: the 1966 schematic, read by Claude, not yet checked by a person). | The feed point: today the engine is feed-forward, and `optical-leveller/docs/engine.md` calls that "a simplification", while the manual says "feed-back style". The side chain's pre-emphasis response, from the schematic's values. A programme-dependent cell model from the DAFx 2023 method. | The T4 itself: no datasheet exists, only the VTL5C stand-ins and the manual's "40-80 milliseconds ... to approximately half". The 12BH7 and 6AQ5 have no free Koren parameters. Transformer saturation must be fitted. The Grey model's timing stays a Songsmith choice. |
 | **4. Bus Compressor** | **Yes, if 82E27 is legible.** The Auto release network and the time-constant card are published. | Auto release: two RC constants (91 kΩ with 6.8 µF and 750 kΩ with 0.47 µF), replacing `autoFastSeconds`/`autoSlowSeconds`/`autoFullDb` in `BusEngine.h`. The detector's 0.6 V diode threshold sets the knee. | Which resistor goes with which capacitor (the GroupDIY question). The dbx 202's own colour: the THAT 2180 figures are a substitute. A real unit can be compared only through the Solid State Bus-Comp data set, if its licence allows. |
 | **5. Analog Desk** | **Probably.** The 82E10 dynamics and 82E242/82E02 EQ drawings are indexed. | The automatic attack, replacing "3–30 ms" (`autoAttackFastestMs`/`autoAttackSlowestMs` in `DeskEngine.h`). Each EQ band's width against its gain, from the 82E242 ECO's "Boost/Cut, Freq and Q info". | Everything, until a person confirms the PDFs are legible scans with values. Console colour from the circuit would also need the VCA and op-amp models. |
-| **Analog Compressor (optional)** | **Not yet.** | — | Only Rev F was found. The Rev A, 1176AE and Lindell offsets stay as they are. |
+| **Analog Compressor (optional)** | **Not for the offsets or tapers (#417).** | The 1176LN Rev F drawing is legible and its values are listed above, so a future attack and release derivation can start from them. | The Rev A, 1176AE and Lindell offsets (no schematic), and every knob taper (the drawing gives none). |
 
 ### What step 1 could not do
 
