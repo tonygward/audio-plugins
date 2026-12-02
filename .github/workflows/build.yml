@@ -134,7 +134,7 @@ jobs:
         with:
           node-version: '22'
       - name: Every plugin has the far-right meters (SUI-23)
-        run: node --test test/suite-meters.test.mjs test/eqp1a-circuit.test.mjs
+        run: node --test test/suite-meters.test.mjs test/eqp1a-circuit.test.mjs test/la2a-circuit.test.mjs
 
   eq:
     name: EQ - ${{ matrix.name }}

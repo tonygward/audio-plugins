@@ -631,6 +631,7 @@ void SongsmithOpticalLevellerEditor::beginListening()
     levelsSettings.limit = juce::roundToInt (proc.apvts.getRawParameterValue (modeId)->load()) == 1;
     levelsSettings.peakReduction = proc.apvts.getRawParameterValue (peakReductionId)->load();
     levelsSettings.gainDb = proc.apvts.getRawParameterValue (gainId)->load();
+    levelsSettings.circuit = proc.circuitSideChain.load();   // audio-plugins#409: propose with the sound the plugin makes
     levelsResult = {};
     proc.levelCapture.start();
     levelsDialog.beginListening ("Waiting for audio. Start playing your song, then press Finish Listening.");

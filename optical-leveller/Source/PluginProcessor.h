@@ -21,7 +21,7 @@ public:
     // Saved-state format. 1 = Peak Reduction, Gain, Compress or Limit, Bypass, and the editor's width, meter and preset name.
     // 2 = adds Oversampling (a session saved as 1 loads with Off, as it always sounded).
     // Bump it when the meaning of saved data changes, and migrate in restoreFromValueTree().
-    static constexpr int stateVersion = 5;   // 5: Dither (audio-plugins#386); a session saved before opens with Dither off, as it sounded; 4: the model (songsmithstudio#22); a session saved before opens as Silver, as it sounded; 3: Output Trim and Auto Gain (songsmithstudio#16); a session saved before them opens at 0 dB with Auto Gain off, as it sounded
+    static constexpr int stateVersion = 6;   // 6: the LA-2A side chain (audio-plugins#409), stored as the "sideChainVoicing" property; a session saved before keeps the feed-forward side chain, as it sounded; 5: Dither (audio-plugins#386); a session saved before opens with Dither off, as it sounded; 4: the model (songsmithstudio#22); a session saved before opens as Silver, as it sounded; 3: Output Trim and Auto Gain (songsmithstudio#16); a session saved before them opens at 0 dB with Auto Gain off, as it sounded
 
     SongsmithOpticalLevellerProcessor();
     ~SongsmithOpticalLevellerProcessor() override;
@@ -102,6 +102,12 @@ public:
     bool isAutoGainOn() const noexcept { return autoGainRaw->load (std::memory_order_relaxed) > 0.5f; }
 
     static inline const juce::Identifier versionId { "stateVersion" }, uiId { "UI" };
+
+    // audio-plugins#409: true runs the Silver and Grey models with the LA-2A's own side chain (see docs/engine.md). New
+    // instances use it; a session saved before version 6 loads with it off and sounds exactly as it did. Saved as the
+    // state property "sideChainVoicing" ("circuit" or "classic"). Not an automatable parameter, and no control on screen.
+    std::atomic<bool> circuitSideChain { true };
+    static inline const juce::Identifier voicingId { "sideChainVoicing" };
 
 private:
     juce::AudioParameterBool* bypassParam = nullptr;

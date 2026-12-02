@@ -30,6 +30,7 @@ namespace SongsmithOptical
         float gainDb        = 0.0f;    // 0 to 40: the make-up Gain after the cell
         bool  limit         = false;   // false = Compress (gentle), true = Limit (firm)
         Model model         = Model::silver;
+        bool  circuit       = false;   // audio-plugins#409: the LA-2A's own side chain (see sideChainDropDb). Off for sessions saved before; ignored by Solid State
     };
 
     inline constexpr float minPeakReduction = 0.0f, maxPeakReduction = 100.0f;
@@ -82,6 +83,34 @@ namespace SongsmithOptical
         }
     }
 
+    // --- The LA-2A's side chain, from its schematic (audio-plugins#409) --------------------------------------------------
+    // The 1966 Teletronix schematic (S-1014-1J) and manual put the side chain's tap at the junction of R6 (68 kOhm) and R7
+    // (2.7 kOhm), inside the optical attenuator: input transformer -> R6 -> tap -> R7 -> [cell in parallel with the 100 kOhm
+    // Gain control R1] -> the first valve. So the side chain hears the input, but the cell's own attenuation pulls the tap down.
+    // That is a partial feedback loop. The tap's share of the input is (A + k (1 - A)) / a0, where A is the audio path's gain,
+    // k = R7 / (R6 + R7) is the floor the tap never falls below, and a0 is the share with the cell dark. Values are read from
+    // the scan; see docs/hardware-reference/circuits/la2a/README.md.
+    inline constexpr double sideChainSeriesOhms = 68000.0, sideChainTapOhms = 2700.0, sideChainLoadOhms = 100000.0;
+    inline constexpr double sideChainDarkGain = sideChainLoadOhms / (sideChainSeriesOhms + sideChainTapOhms + sideChainLoadOhms);   // the audio path's gain with the cell dark
+    inline constexpr double sideChainFloor = sideChainTapOhms / (sideChainSeriesOhms + sideChainTapOhms);
+    inline constexpr double sideChainDarkShare = sideChainDarkGain + sideChainFloor * (1.0 - sideChainDarkGain);
+
+    // How many dB (zero or negative) the side chain's drive falls when the cell is holding back 'reductionDb' dB of gain.
+    inline float sideChainDropDb (float reductionDb) noexcept
+    {
+        const double a = sideChainDarkGain * std::pow (10.0, -(double) juce::jmax (0.0f, reductionDb) * 0.05);
+        return (float) (20.0 * std::log10 ((a + sideChainFloor * (1.0 - a)) / sideChainDarkShare));
+    }
+
+    // With the loop closed, the gain computer's own curve is steeper, so the unit as a whole still follows the published
+    // static curve (about 3 to 1 in Compress, about infinity to 1 in Limit). The loop's effect is on timing: it acts sooner
+    // when the reduction is light and the loop is strong, and more slowly when it is deep and the tap has hit its floor.
+    // The two scales below stretch the cell's intrinsic times so the measured attack and release stay at the published
+    // figures at the reference conditions of the tests (docs/engine.md).
+    inline constexpr float circuitAttackScale = 2.19f, circuitQuickReleaseScale = 1.02f;
+
+    inline bool usesLoop (const Params& p) noexcept { return p.circuit && p.model != Model::solidState; }
+
     // The signal level (RMS dBFS) at which Peak Reduction starts to reduce the gain. Lower numbers start sooner.
     inline float thresholdDb (float peakReduction) noexcept
     {
@@ -113,7 +142,7 @@ namespace SongsmithOptical
         {
             sampleRate = newSampleRate > 0.0 ? newSampleRate : 44100.0;
             voiceCoefficients();
-            quickCoef = coefficient (quickReleaseSeconds);
+            voiceCoefficients();
             controlStep = juce::jmax (1, juce::roundToInt (sampleRate / 3000.0));   // the slow quantities update about 3000 times a second
             gain.reset (sampleRate, 0.02);
             reset();
@@ -132,12 +161,16 @@ namespace SongsmithOptical
 
         void setParams (const Params& p) noexcept
         {
-            const bool newModel = p.model != params.model;
+            const bool newVoice = p.model != params.model || usesLoop (p) != usesLoop (params);
+            const auto before = params;
             params = p;
-            if (newModel)
-                voiceCoefficients();   // only a few exp() calls: no allocation, safe on the audio thread
             params.peakReduction = juce::jlimit (minPeakReduction, maxPeakReduction, p.peakReduction);
             params.gainDb = juce::jlimit (minGainDb, maxGainDb, p.gainDb);
+            if (newVoice)
+                voiceCoefficients();   // only a few exp() calls: no allocation, safe on the audio thread
+            if (usesLoop (params) && (! loopBuilt || params.peakReduction != before.peakReduction || params.limit != before.limit
+                                      || params.model != before.model || ! usesLoop (before)))
+                buildLoopCurve();      // a fixed-size table: no allocation, safe on the audio thread
             gain.setTargetValue (juce::Decibels::decibelsToGain (params.gainDb));
         }
 
@@ -146,6 +179,7 @@ namespace SongsmithOptical
         void process (float* const* channels, int numChannels, int numSamples) noexcept
         {
             numChannels = juce::jlimit (0, maxChannels, numChannels);
+            const bool loop = usesLoop (params) && loopBuilt;
             for (int i = 0; i < numSamples; ++i)
             {
                 float loudest = 0.0f;
@@ -166,7 +200,8 @@ namespace SongsmithOptical
 
                 // Both parts of the cell darken at the same quick rate, and let go each at their own.
                 const float level = power > 0.0f ? 10.0f * std::log10 (power) : -120.0f;
-                const float target = staticReductionDb (level, params.peakReduction, params.limit, params.model);
+                const float target = loop ? loopTarget (level + sideChainDropDb (quick + slow))
+                                          : staticReductionDb (level, params.peakReduction, params.limit, params.model);
                 quick += (target * fastShare - quick) * (target * fastShare > quick ? attackCoef : quickCoef);
                 slow  += (target * (1.0f - fastShare) - slow) * (target * (1.0f - fastShare) > slow ? attackCoef : slowCoef);
                 if (quick < 1.0e-9f) quick = 0.0f;
@@ -200,7 +235,45 @@ namespace SongsmithOptical
         {
             const auto v = voicingFor (params.model);
             detectorCoef = coefficient (v.detectorSeconds);
-            attackCoef = coefficient (v.cellAttackSeconds);
+            const bool loop = usesLoop (params);
+            attackCoef = coefficient (v.cellAttackSeconds * (loop ? circuitAttackScale : 1.0f));
+            quickCoef = coefficient (quickReleaseSeconds * (loop ? circuitQuickReleaseScale : 1.0f));
+        }
+
+        // The gain computer for the closed loop: the reduction this tap level should lead to, so that at rest the unit follows
+        // staticReductionDb exactly. Built from that curve: for each input level L the unit settles at F(L) with the tap at
+        // L + drop (F(L)), so the computer maps the tap level to F. Monotonic, so it is a table with a binary search.
+        void buildLoopCurve() noexcept
+        {
+            for (int i = 0; i < loopPoints; ++i)
+            {
+                const float level = loopLowDb + (float) i * loopStepDb;
+                const float reduction = staticReductionDb (level, params.peakReduction, params.limit, params.model);
+                loopTap[(size_t) i] = level + sideChainDropDb (reduction);
+                loopReduction[(size_t) i] = reduction;
+            }
+            loopBuilt = true;
+        }
+
+        float loopTarget (float tapDb) const noexcept
+        {
+            if (tapDb <= loopTap[0])
+                return loopReduction[0];
+            const int last = loopPoints - 1;
+            if (tapDb >= loopTap[(size_t) last])
+            {
+                const float slope = (loopReduction[(size_t) last] - loopReduction[(size_t) last - 1]) / juce::jmax (1.0e-6f, loopTap[(size_t) last] - loopTap[(size_t) last - 1]);
+                return loopReduction[(size_t) last] + (tapDb - loopTap[(size_t) last]) * slope;
+            }
+            int lo = 0, hi = last;
+            while (hi - lo > 1)
+            {
+                const int mid = (lo + hi) / 2;
+                (loopTap[(size_t) mid] <= tapDb ? lo : hi) = mid;
+            }
+            const float span = loopTap[(size_t) hi] - loopTap[(size_t) lo];
+            const float t = span > 1.0e-9f ? (tapDb - loopTap[(size_t) lo]) / span : 0.0f;
+            return loopReduction[(size_t) lo] + t * (loopReduction[(size_t) hi] - loopReduction[(size_t) lo]);
         }
 
         float coefficient (float seconds) const noexcept
@@ -224,6 +297,11 @@ namespace SongsmithOptical
             const float slowSeconds = quickestSlowReleaseSeconds + (slowestReleaseSeconds - quickestSlowReleaseSeconds) * full;
             slowCoef = 1.0f - std::exp (-1.0f / (float) (sampleRate * (double) slowSeconds));
         }
+
+        static constexpr int loopPoints = 1153;                       // -120 to +24 dB in 0.125 dB steps
+        static constexpr float loopLowDb = -120.0f, loopStepDb = 0.125f;
+        std::array<float, loopPoints> loopTap {}, loopReduction {};
+        bool loopBuilt = false;
 
         Params params;
         double sampleRate = 44100.0;

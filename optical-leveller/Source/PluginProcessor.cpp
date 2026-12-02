@@ -78,6 +78,7 @@ SongsmithOptical::Params SongsmithOpticalLevellerProcessor::getEngineParams() co
     p.limit         = modeRaw->load (std::memory_order_relaxed) >= 0.5f;
     p.model         = (SongsmithOptical::Model) juce::jlimit (0, SongsmithOptical::numModels - 1,
                                                               juce::roundToInt (modelRaw->load (std::memory_order_relaxed)));
+    p.circuit       = circuitSideChain.load (std::memory_order_relaxed);   // audio-plugins#409
     return p;
 }
 
@@ -312,6 +313,7 @@ juce::ValueTree SongsmithOpticalLevellerProcessor::createState()
 {
     auto state = apvts.copyState();
     state.setProperty (versionId, stateVersion, nullptr);
+    state.setProperty (voicingId, circuitSideChain.load() ? "circuit" : "classic", nullptr);   // audio-plugins#409
 
     juce::ValueTree ui (uiId);
     ui.setProperty ("editorWidth", editorWidth.load(), nullptr);
@@ -358,6 +360,10 @@ void SongsmithOpticalLevellerProcessor::restoreFromValueTree (const juce::ValueT
         }
         fresh.appendChild (juce::ValueTree ("PARAM", { { "id", rp->paramID }, { "value", value } }), nullptr);
     }
+
+    // audio-plugins#409: a session saved before version 6 keeps the feed-forward side chain it was made with.
+    const int savedVersion = (int) saved.getProperty (versionId, 0);
+    circuitSideChain.store (savedVersion >= 6 ? saved.getProperty (voicingId, "circuit").toString() != "classic" : false);
 
     apvts.replaceState (fresh);
     history.clear();   // a loaded session starts with a clean Undo history

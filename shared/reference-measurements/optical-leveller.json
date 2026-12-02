@@ -88,6 +88,86 @@
       "statement": "Attack time: less than 250 microseconds to 0.5 milliseconds depending on program material",
       "min": 0.2,
       "max": 0.55
+    },
+    {
+      "unit": "Teletronix LA-2A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/la2a/figures.mjs",
+      "source": "LA-2A attenuator and side chain tap simulated from the Teletronix schematic S-1014-1J (3-18-66)",
+      "url": "https://www.steampoweredradio.com/pdf/teletronix/Teletronix%20LA-2A%20Leveling%20Amplifier%20Circa%201966.pdf",
+      "id": "side-chain-drop-10db",
+      "quantity": "side_chain_drop_db",
+      "conditions": {
+        "reductionDb": 10
+      },
+      "units": "dB",
+      "statement": "With the cell holding back 10 dB of gain, the side chain's tap (between R6 and R7) falls 8.9 dB",
+      "min": -9.88,
+      "max": -7.88
+    },
+    {
+      "unit": "Teletronix LA-2A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/la2a/figures.mjs",
+      "source": "LA-2A attenuator and side chain tap simulated from the Teletronix schematic S-1014-1J (3-18-66)",
+      "url": "https://www.steampoweredradio.com/pdf/teletronix/Teletronix%20LA-2A%20Leveling%20Amplifier%20Circa%201966.pdf",
+      "id": "side-chain-drop-20db",
+      "quantity": "side_chain_drop_db",
+      "conditions": {
+        "reductionDb": 20
+      },
+      "units": "dB",
+      "statement": "With the cell holding back 20 dB of gain, the side chain's tap (between R6 and R7) falls 16.1 dB",
+      "min": -17.07,
+      "max": -15.07
+    },
+    {
+      "unit": "Teletronix LA-2A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/la2a/figures.mjs",
+      "source": "LA-2A attenuator and side chain tap simulated from the Teletronix schematic S-1014-1J (3-18-66)",
+      "url": "https://www.steampoweredradio.com/pdf/teletronix/Teletronix%20LA-2A%20Leveling%20Amplifier%20Circa%201966.pdf",
+      "id": "side-chain-drop-30db",
+      "quantity": "side_chain_drop_db",
+      "conditions": {
+        "reductionDb": 30
+      },
+      "units": "dB",
+      "statement": "With the cell holding back 30 dB of gain, the side chain's tap (between R6 and R7) falls 20.6 dB",
+      "min": -21.62,
+      "max": -19.62
+    },
+    {
+      "unit": "Teletronix LA-2A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/la2a/figures.mjs",
+      "source": "LA-2A attenuator and side chain tap simulated from the Teletronix schematic S-1014-1J (3-18-66)",
+      "url": "https://www.steampoweredradio.com/pdf/teletronix/Teletronix%20LA-2A%20Leveling%20Amplifier%20Circa%201966.pdf",
+      "id": "side-chain-drop-40db",
+      "quantity": "side_chain_drop_db",
+      "conditions": {
+        "reductionDb": 40
+      },
+      "units": "dB",
+      "statement": "With the cell holding back 40 dB of gain, the side chain's tap (between R6 and R7) falls 22.8 dB",
+      "min": -23.75,
+      "max": -21.75
+    },
+    {
+      "unit": "Teletronix LA-2A",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/la2a/figures.mjs",
+      "source": "LA-2A attenuator and side chain tap simulated from the Teletronix schematic S-1014-1J (3-18-66)",
+      "url": "https://www.steampoweredradio.com/pdf/teletronix/Teletronix%20LA-2A%20Leveling%20Amplifier%20Circa%201966.pdf",
+      "id": "side-chain-drop-floor",
+      "quantity": "side_chain_drop_db",
+      "conditions": {
+        "reductionDb": 80
+      },
+      "units": "dB",
+      "statement": "With the cell shorted the tap falls 23.9 dB and no further, because R7 and R6 form a divider on their own",
+      "min": -24.95,
+      "max": -22.95
     }
   ]
 }
