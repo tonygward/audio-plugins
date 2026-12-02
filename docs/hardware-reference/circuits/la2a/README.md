@@ -47,9 +47,9 @@ With the cell dark the audio path's gain is R1 / (R6 + R7 + R1) = 0.586 (4.6 dB 
 
 So at first the loop is strong (about 0.9 dB of drop per dB of reduction) and it flattens when the reduction is deep. Each is a `circuit` entry in the reference file, and the engine's value is compared with it.
 
-### The Limit response control (R37 and C12), not modelled in the engine
+### The Limit response control (R37 and C12) (audio-plugins#421)
 
-R37 in parallel with C12 in series with R2 gives the side chain a rise above 159 Hz that levels off at 1.75 kHz: about 20 dB between 100 Hz and 15 kHz with R37 at its largest, and flat with R37 at zero. The manual: "if the control is set to the 'flat' position the LA-2A will provide equal gain reduction on all frequencies", and the largest setting gives "approximately 10 dB more reduction at 15 KC than at frequencies below 1 KC". With Compress at about 3 to 1, that statement lies between the 15 kHz against 1 kHz and the 15 kHz against 100 Hz differences of the network (a test checks it). The Inova manual adds that it is "usually set to a flat frequency response". The plugin therefore leaves it flat; offering it would be a new control (follow-up issue).
+R37 in parallel with C12 in series with R2 gives the side chain a rise above 159 Hz that levels off at 1.75 kHz: about 20 dB between 100 Hz and 15 kHz with R37 at its largest, and flat with R37 at zero. The manual: "if the control is set to the 'flat' position the LA-2A will provide equal gain reduction on all frequencies", and the largest setting gives "approximately 10 dB more reduction at 15 KC than at frequencies below 1 KC". With Compress at about 3 to 1, that statement lies between the 15 kHz against 1 kHz and the 15 kHz against 100 Hz differences of the network (a test checks it). The Inova manual adds that it is "usually set to a flat frequency response". The plugin offers it as **Limit Response**, flat by default (audio-plugins#421); the engine's filter is compared with these figures by three `circuit` entries (`limit-response-*`).
 
 ## What is not derived
 

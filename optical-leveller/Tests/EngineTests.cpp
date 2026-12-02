@@ -3,6 +3,7 @@
 #include <juce_core/juce_core.h>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <algorithm>
+#include <functional>
 #include <cmath>
 #include <limits>
 #include <random>
@@ -669,3 +670,196 @@ public:
 };
 
 static OpticalSideChainTests opticalSideChainTests;
+
+// audio-plugins#421: the LA-2A's Limit response control. Written in docs/engine.md "The Limit response control".
+class OpticalLimitResponseTests final : public juce::UnitTest
+{
+public:
+    OpticalLimitResponseTests() : juce::UnitTest ("Optical Leveller: the Limit response control (audio-plugins#421)", "OpticalLeveller") {}
+
+    static Params withAmount (float amount, bool circuit = true, Model model = Model::silver, float peakReduction = 50.0f)
+    {
+        auto p = base (peakReduction, false);
+        p.model = model;
+        p.circuit = circuit;
+        p.limitResponse = amount;
+        return p;
+    }
+
+    // A steady sine at a level (RMS dBFS), returning the settled gain reduction.
+    static float reductionForTone (const Params& p, double hz, float rmsDb, double fs)
+    {
+        Engine e;
+        e.prepare (fs);
+        e.setParams (p);
+        const float peak = amp (rmsDb) * std::sqrt (2.0f);
+        const int n = (int) (fs * 12.0);
+        for (int i = 0; i < n; ++i)
+        {
+            float x = peak * (float) std::sin (2.0 * juce::MathConstants<double>::pi * hz * (double) i / fs);
+            float* ch[] = { &x };
+            e.process (ch, 1, 1);
+        }
+        return e.getGainReductionDb();
+    }
+
+    void runTest() override
+    {
+        constexpr double fs = 48000.0;
+
+        beginTest ("The filter follows the circuit's response at several settings, at every sample rate");
+        for (double rate : { 44100.0, 48000.0, 96000.0 })
+            for (float amount : { 0.1f, 0.25f, 0.5f, 0.75f, 1.0f })
+                for (double hz : { 100.0, 1000.0, 5000.0, 15000.0 })
+                {
+                    Engine e;
+                    e.prepare (rate);
+                    e.setParams (withAmount (amount));
+                    const double wanted = limitResponseDb (hz, amount), got = e.limitResponseGainDb (hz);
+                    expectWithinAbsoluteError (got, wanted, 0.5, "amount " + juce::String (amount) + " at " + juce::String (hz) + " Hz, " + juce::String (rate) + " Hz rate: "
+                                                                   + juce::String (got, 2) + " dB against the circuit's " + juce::String (wanted, 2));
+                    if (rate == 48000.0 && amount == 1.0f)
+                        logMessage ("MEASURED limit response at 1 MOhm, " + juce::String (hz) + " Hz: engine " + juce::String (got, 2) + " dB, circuit " + juce::String (wanted, 2) + " dB");
+                }
+
+        beginTest ("The circuit formula gives the corner frequencies and the 20 dB span the schematic shows");
+        {
+            expectWithinAbsoluteError (limitResponseDb (1000.0, 0.0), 0.0, 1.0e-12, "flat at zero");
+            expectWithinAbsoluteError (limitResponseDb (15000.0, 1.0) - limitResponseDb (100.0, 1.0), 19.3, 0.5, "about 20 dB between 100 Hz and 15 kHz");
+            expect (limitResponseDb (100.0, 0.5) > limitResponseDb (100.0, 1.0), "less of the control, less of the cut");
+        }
+
+        beginTest ("Flat is bit-identical, whether the setting was never touched or was moved and put back");
+        {
+            std::mt19937 rng (3);
+            std::uniform_real_distribution<float> dist (-0.7f, 0.7f);
+            std::vector<float> in (48000);
+            for (auto& s : in) s = dist (rng);
+            auto render = [&] (const std::function<void (Engine&)>& setup)
+            {
+                Engine e;
+                e.prepare (fs);
+                setup (e);
+                auto out = in;
+                float* ch[] = { out.data() };
+                e.process (ch, 1, (int) out.size());
+                return out;
+            };
+            for (bool circuit : { false, true })
+            {
+                const auto untouched = render ([&] (Engine& e) { auto p = base (60.0f, false); p.circuit = circuit; e.setParams (p); });
+                const auto moved = render ([&] (Engine& e) { e.setParams (withAmount (0.8f, circuit, Model::silver, 60.0f)); e.setParams (withAmount (0.0f, circuit, Model::silver, 60.0f)); });
+                expect (untouched == moved, juce::String (circuit ? "circuit" : "classic") + " side chain: flat after moving the control equals never moving it");
+            }
+        }
+
+        beginTest ("At its largest the unit turns the highs down more than the lows, and flat treats them alike");
+        for (bool circuit : { false, true })
+        {
+            const float flatLow = reductionForTone (withAmount (0.0f, circuit), 100.0, -10.0f, fs);
+            const float flatHigh = reductionForTone (withAmount (0.0f, circuit), 15000.0, -10.0f, fs);
+            const float lifted = reductionForTone (withAmount (1.0f, circuit), 100.0, -10.0f, fs);
+            const float liftedHigh = reductionForTone (withAmount (1.0f, circuit), 15000.0, -10.0f, fs);
+            logMessage ("MEASURED reduction at -10 dBFS (" + juce::String (circuit ? "circuit" : "classic") + "): flat 100 Hz " + juce::String (flatLow, 2) + ", 15 kHz " + juce::String (flatHigh, 2)
+                        + "; lifted 100 Hz " + juce::String (lifted, 2) + ", 15 kHz " + juce::String (liftedHigh, 2) + " dB");
+            expectWithinAbsoluteError (flatLow, flatHigh, 1.0f, "flat: nearly the same reduction at 100 Hz and 15 kHz (the detector ripples a little on a low tone)");
+            expect (liftedHigh > lifted + 6.0f, "lifted: much more reduction at 15 kHz than at 100 Hz");
+            expect (lifted < flatLow - 3.0f, "and less reduction at 100 Hz than flat");
+            expectWithinAbsoluteError (liftedHigh, flatHigh, 1.0f, "while 15 kHz is left almost as it was");
+        }
+
+        beginTest ("Solid State ignores the control, bit for bit");
+        {
+            std::mt19937 rng (5);
+            std::uniform_real_distribution<float> dist (-0.7f, 0.7f);
+            std::vector<float> in (48000);
+            for (auto& s : in) s = dist (rng);
+            auto render = [&] (float amount)
+            {
+                Engine e;
+                e.prepare (fs);
+                e.setParams (withAmount (amount, true, Model::solidState, 60.0f));
+                auto out = in;
+                float* ch[] = { out.data() };
+                e.process (ch, 1, (int) out.size());
+                return out;
+            };
+            expect (render (0.0f) == render (1.0f), "Solid State with and without the control is identical");
+        }
+
+        beginTest ("Block-size independence, one gain for both channels, silence, and damaged input, with the control up");
+        for (bool circuit : { false, true })
+        {
+            std::mt19937 rng (11);
+            std::uniform_real_distribution<float> dist (-0.6f, 0.6f);
+            std::vector<float> in (48000 * 2);
+            for (auto& s : in) s = dist (rng);
+            Engine whole;
+            whole.prepare (fs);
+            whole.setParams (withAmount (0.7f, circuit, Model::silver, 65.0f));
+            auto reference = in;
+            float* wholeCh[] = { reference.data() };
+            whole.process (wholeCh, 1, (int) reference.size());
+            for (int block : { 1, 7, 64, 480, 1000 })
+            {
+                Engine e;
+                e.prepare (fs);
+                e.setParams (withAmount (0.7f, circuit, Model::silver, 65.0f));
+                auto out = in;
+                for (size_t pos = 0; pos < out.size(); pos += (size_t) block)
+                {
+                    float* ch[] = { out.data() + pos };
+                    e.process (ch, 1, (int) std::min<size_t> ((size_t) block, out.size() - pos));
+                }
+                expect (out == reference, "bit-identical at a block size of " + juce::String (block));
+            }
+
+            Engine st;
+            st.prepare (fs);
+            st.setParams (withAmount (1.0f, circuit, Model::silver, 70.0f));
+            std::vector<float> left (4800), right (4800);
+            for (size_t i = 0; i < left.size(); ++i) { left[i] = 0.8f * ((i & 1) ? -1.0f : 1.0f); right[i] = 0.1f * ((i & 1) ? -1.0f : 1.0f); }
+            float* both[] = { left.data(), right.data() };
+            st.process (both, 2, (int) left.size());
+            expectWithinAbsoluteError (std::abs (left.back()) / 0.8f, std::abs (right.back()) / 0.1f, 1.0e-5f, "the same gain on both channels");
+
+            Engine quiet;
+            quiet.prepare (fs);
+            quiet.setParams (withAmount (1.0f, circuit));
+            std::vector<float> silence (48000, 0.0f);
+            float* sc[] = { silence.data() };
+            quiet.process (sc, 1, (int) silence.size());
+            expect (std::all_of (silence.begin(), silence.end(), [] (float s) { return s == 0.0f; }), "silence stays silent");
+            expectEquals (quiet.getGainReductionDb(), 0.0f, "and takes off no gain");
+
+            Engine bad;
+            bad.prepare (fs);
+            bad.setParams (withAmount (1.0f, circuit, Model::silver, 90.0f));
+            std::vector<float> junk (2000, 0.0f);
+            junk[10] = std::numeric_limits<float>::infinity();
+            junk[20] = std::numeric_limits<float>::quiet_NaN();
+            junk[30] = 1.0e6f;
+            float* jc[] = { junk.data() };
+            bad.process (jc, 1, (int) junk.size());
+            expect (std::isfinite (bad.getGainReductionDb()), "finite reduction after damaged input");
+            std::vector<float> after (2000, 0.2f);
+            float* ac[] = { after.data() };
+            bad.process (ac, 1, (int) after.size());
+            expect (std::isfinite (bad.getGainReductionDb()), "and it recovers");
+        }
+
+        beginTest ("A damaged setting is taken as flat, and the setting is limited to 0 to 1");
+        {
+            Engine e;
+            e.prepare (fs);
+            e.setParams (withAmount (std::numeric_limits<float>::quiet_NaN()));
+            expectEquals (e.getParams().limitResponse, 0.0f, "not a number: flat");
+            e.setParams (withAmount (7.0f));
+            expectEquals (e.getParams().limitResponse, 1.0f, "too high: the largest");
+            e.setParams (withAmount (-2.0f));
+            expectEquals (e.getParams().limitResponse, 0.0f, "negative: flat");
+        }
+    }
+};
+
+static OpticalLimitResponseTests opticalLimitResponseTests;

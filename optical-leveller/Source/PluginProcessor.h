@@ -21,7 +21,7 @@ public:
     // Saved-state format. 1 = Peak Reduction, Gain, Compress or Limit, Bypass, and the editor's width, meter and preset name.
     // 2 = adds Oversampling (a session saved as 1 loads with Off, as it always sounded).
     // Bump it when the meaning of saved data changes, and migrate in restoreFromValueTree().
-    static constexpr int stateVersion = 6;   // 6: the LA-2A side chain (audio-plugins#409), stored as the "sideChainVoicing" property; a session saved before keeps the feed-forward side chain, as it sounded; 5: Dither (audio-plugins#386); a session saved before opens with Dither off, as it sounded; 4: the model (songsmithstudio#22); a session saved before opens as Silver, as it sounded; 3: Output Trim and Auto Gain (songsmithstudio#16); a session saved before them opens at 0 dB with Auto Gain off, as it sounded
+    static constexpr int stateVersion = 7;   // 7: Limit Response (audio-plugins#421); a session saved before opens flat, as it sounded; 6: the LA-2A side chain (audio-plugins#409), stored as the "sideChainVoicing" property; a session saved before keeps the feed-forward side chain, as it sounded; 5: Dither (audio-plugins#386); a session saved before opens with Dither off, as it sounded; 4: the model (songsmithstudio#22); a session saved before opens as Silver, as it sounded; 3: Output Trim and Auto Gain (songsmithstudio#16); a session saved before them opens at 0 dB with Auto Gain off, as it sounded
 
     SongsmithOpticalLevellerProcessor();
     ~SongsmithOpticalLevellerProcessor() override;
@@ -99,6 +99,7 @@ public:
     static constexpr double bypassFadeSeconds = 0.02;
     // For the editor: the correction Auto Gain is applying right now, in dB (0 when off).
     float getAutoGainAppliedDb() const noexcept { return outputStage.getAutoGainAppliedDb(); }
+    float getLimitResponse() const noexcept { return limitResponseRaw->load (std::memory_order_relaxed) * 0.01f; }   // audio-plugins#421: 0 (flat) to 1
     bool isAutoGainOn() const noexcept { return autoGainRaw->load (std::memory_order_relaxed) > 0.5f; }
 
     static inline const juce::Identifier versionId { "stateVersion" }, uiId { "UI" };
@@ -119,6 +120,7 @@ private:
     std::atomic<float>* outputTrimRaw = nullptr;
     std::atomic<float>* autoGainRaw = nullptr;
     std::atomic<float>* ditherRaw = nullptr;
+    std::atomic<float>* limitResponseRaw = nullptr;   // audio-plugins#421
     Songsmith::Dither dither;   // audio-plugins#386: the suite's final-stage dither, after Output Trim and before Bypass
     Songsmith::OutputStage outputStage;   // Auto Gain, then Output Trim, after the leveller and before Bypass (songsmithstudio#16)
 

@@ -27,6 +27,9 @@ namespace
     const juce::Rectangle<int> meterModes         { 254, 232 + fs, 252, 28 };
     const juce::Rectangle<int> modeArea           { 254, 296 + fs, 252, 36 };
     const juce::Rectangle<int> peakReductionArea  { 526, 86 + fs, 210, 240 };
+    // audio-plugins#421: Limit Response in one row under Peak Reduction, as Set Levels is under Gain: the name, then a bar that shows the setting.
+    constexpr int limitResponseLabelWidth = 100, limitResponseGap = 4, limitResponseHeight = 24;
+    constexpr int limitResponseY = 334 + fs;
     constexpr int setLevelsWidth = 110, setLevelsHeight = 24;
     constexpr int setLevelsX = 24 + (210 - setLevelsWidth) / 2, setLevelsY = 334 + fs;   // audio-plugins#405: centred under Gain, below its value readout (was under Peak Reduction)
 
@@ -288,6 +291,19 @@ SongsmithOpticalLevellerEditor::SongsmithOpticalLevellerEditor (SongsmithOptical
     ditherLabel.setInterceptsMouseClicks (false, false);
     content.addAndMakeVisible (ditherLabel);
 
+    limitResponseLabel.setText ("Limit Response", juce::dontSendNotification);
+    limitResponseLabel.setFont (juce::Font (font (Type::heading, Weight::Medium)));
+    limitResponseLabel.setJustificationType (juce::Justification::centredRight);
+    limitResponseLabel.setInterceptsMouseClicks (false, false);
+    content.addAndMakeVisible (limitResponseLabel);
+    limitResponseSlider.setTitle ("Limit Response");
+    limitResponseSlider.setTooltip ("Limit Response: how much the unit listens to the highs when it decides how much to turn down. Flat, the unit listens to every frequency alike, "
+                                    "as the original is usually set. Turn it up and brighter sound, such as cymbals and sibilance, is turned down more than bass, "
+                                    "and bass is turned down less. Leave it flat unless you want that. It changes how much Peak Reduction you need. Double-click for flat.");
+    limitResponseSlider.setDoubleClickReturnValue (true, Opt::defaultLimitResponse);
+    limitResponseAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, Opt::limitResponseId, limitResponseSlider);
+    content.addAndMakeVisible (limitResponseSlider);
+
     setLevelsButton.setTitle ("Set Levels");
     setLevelsButton.setTooltip ("Set Levels: play a typical part of your song, choose how much gain reduction you want on average, and the plugin suggests a Peak Reduction setting. "
                                 "Nothing changes until you press Apply, and Undo restores the old setting.");
@@ -470,6 +486,9 @@ void SongsmithOpticalLevellerEditor::layoutContent()
     }
 
     setLevelsButton.setBounds (setLevelsX, setLevelsY, setLevelsWidth, setLevelsHeight);
+    limitResponseLabel.setBounds (peakReductionArea.getX(), limitResponseY, limitResponseLabelWidth, limitResponseHeight);
+    limitResponseSlider.setBounds (peakReductionArea.getX() + limitResponseLabelWidth + limitResponseGap, limitResponseY,
+                                   peakReductionArea.getWidth() - limitResponseLabelWidth - limitResponseGap, limitResponseHeight);
     levelsDialog.setBounds (0, 0, designWidth, contentHeight);
     levelsDialog.setPanelAnchor ({ setLevelsX, setLevelsY, setLevelsWidth, setLevelsHeight });
 
@@ -551,6 +570,8 @@ void SongsmithOpticalLevellerEditor::refreshModel()
     lnf.setModel (modelShown);
     const auto look = lnf.getLook();
     outputPanel.setOnPlate (look.ink, look.inkDim);
+    limitResponseLabel.setColour (juce::Label::textColourId, look.ink);   // audio-plugins#421: printed on the plate in its ink
+    limitResponseSlider.setColour (juce::Slider::textBoxTextColourId, Colours::text);   // on the dark bar
     content.repaint();
 }
 
@@ -623,7 +644,8 @@ bool SongsmithOpticalLevellerEditor::levelsSettingsUnchanged() const
 {
     const bool limit = juce::roundToInt (proc.apvts.getRawParameterValue (modeId)->load()) == 1;
     return limit == levelsSettings.limit
-           && std::abs (proc.apvts.getRawParameterValue (peakReductionId)->load() - levelsSettings.peakReduction) < 0.005f;
+           && std::abs (proc.apvts.getRawParameterValue (peakReductionId)->load() - levelsSettings.peakReduction) < 0.005f
+           && std::abs (proc.getLimitResponse() - levelsSettings.limitResponse) < 0.0005f;
 }
 
 void SongsmithOpticalLevellerEditor::beginListening()
@@ -631,6 +653,7 @@ void SongsmithOpticalLevellerEditor::beginListening()
     levelsSettings.limit = juce::roundToInt (proc.apvts.getRawParameterValue (modeId)->load()) == 1;
     levelsSettings.peakReduction = proc.apvts.getRawParameterValue (peakReductionId)->load();
     levelsSettings.gainDb = proc.apvts.getRawParameterValue (gainId)->load();
+    levelsSettings.limitResponse = proc.getLimitResponse();   // audio-plugins#421
     levelsSettings.circuit = proc.circuitSideChain.load();   // audio-plugins#409: propose with the sound the plugin makes
     levelsResult = {};
     proc.levelCapture.start();

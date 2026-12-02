@@ -26,6 +26,8 @@ SongsmithOpticalLevellerProcessor::SongsmithOpticalLevellerProcessor()
     outputTrimRaw = apvts.getRawParameterValue (Opt::outputTrimId);
     autoGainRaw   = apvts.getRawParameterValue (Opt::autoGainId);
     ditherRaw     = apvts.getRawParameterValue (Opt::ditherId);
+    limitResponseRaw = apvts.getRawParameterValue (Opt::limitResponseId);
+    jassert (limitResponseRaw != nullptr);
     jassert (outputTrimRaw && autoGainRaw && ditherRaw);
     dryBuffer.setSize (2, 512, false, true);   // resized in prepareToPlay
 }
@@ -64,6 +66,13 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithOpticalLevellerProc
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { Opt::ditherId, 5 }, "Dither", Opt::ditherNames(), Opt::defaultDither));
 
+    // Added in version 7 (audio-plugins#421). Flat by default, so every earlier session sounds exactly as it did.
+    layout.add (std::make_unique<juce::AudioParameterFloat> (
+        juce::ParameterID { Opt::limitResponseId, 7 }, "Limit Response", juce::NormalisableRange<float> (0.0f, 100.0f, 1.0f), Opt::defaultLimitResponse,
+        juce::AudioParameterFloatAttributes()
+            .withStringFromValueFunction ([] (float v, int) { return v < 0.5f ? juce::String ("Flat") : juce::String (juce::roundToInt (v)) + " %"; })
+            .withValueFromStringFunction ([] (const juce::String& t) { return t.containsIgnoreCase ("flat") ? 0.0f : t.getFloatValue(); })));
+
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { Opt::bypassId, 1 }, "Bypass", false));
 
@@ -79,6 +88,7 @@ SongsmithOptical::Params SongsmithOpticalLevellerProcessor::getEngineParams() co
     p.model         = (SongsmithOptical::Model) juce::jlimit (0, SongsmithOptical::numModels - 1,
                                                               juce::roundToInt (modelRaw->load (std::memory_order_relaxed)));
     p.circuit       = circuitSideChain.load (std::memory_order_relaxed);   // audio-plugins#409
+    p.limitResponse = limitResponseRaw->load (std::memory_order_relaxed) * 0.01f;   // audio-plugins#421
     return p;
 }
 
