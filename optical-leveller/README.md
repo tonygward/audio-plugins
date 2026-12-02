@@ -54,6 +54,16 @@ At the far right, as in every Songsmith plugin, one box headed **Output** holds 
 
 **Set Levels** is now a compact button with a small ear, centred under **Gain** and its value (it was under Peak Reduction). It opens and works exactly as before: it still suggests a Peak Reduction setting. Test: "Set Levels sits under Gain, compact, with the ear". Not yet verified in a DAW.
 
+## The LA-2A's own side chain, in new sessions (audio-plugins#409)
+
+The original's schematic (Teletronix drawing S-1014-1J, 1966) shows that the part that listens to the sound is fed from the input, but from a point inside the circuit that turns the level down, so the turning-down itself lowers what it hears (a gentle feedback). New sessions run **Silver and Grey** that way. Each is derived from the drawing, not measured on a unit.
+
+- How much it levels is unchanged: Compress is still about 3 to 1 and Limit about infinity to 1, with the same thresholds, and every starting point is still level-matched. The attack is still about 10 ms and half of the release about 60 ms at the test conditions.
+- What changes is the feel at different depths: the attack at a light setting is about 13 ms and at a hard one about 10 ms (the earlier engine: 11 and 9.5 ms).
+- A session saved before this opens with the earlier listening and sounds exactly as it did (the saved version is now 6). **Solid State** is a different circuit and is unchanged. There is no control for it and nothing on screen changes.
+- Not included: the rear "Limit response" control (a deliberate lift of the highs in what it listens to, usually left flat), the brightness of the original's light panel against pitch (no figures are published), and the light-sensitive cell itself (no datasheet exists), so its timing remains a Songsmith model matched to the published attack and release.
+- The values read from the drawing, with where each is, are in [docs/hardware-reference/circuits/la2a](../docs/hardware-reference/circuits/la2a/README.md); the details are in [docs/engine.md](docs/engine.md). Tests: "The LA-2A's side chain" in `OpticalLevellerTests`. Not yet verified in a DAW.
+
 ## What makes it "optical"
 
 The original unit turns the level down with a light-sensitive part that lights up with the sound. Its timing is not fixed:

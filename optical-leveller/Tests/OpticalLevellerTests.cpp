@@ -113,6 +113,7 @@ public:
             const auto in = noise (48000 * 6, 0.5f, 41);
 
             SongsmithOpticalLevellerProcessor base;
+            base.circuitSideChain = false;   // audio-plugins#409: an older session loads with the feed-forward side chain, so compare like with like
             expectWithinAbsoluteError (getParam (base, Opt::outputTrimId), 0.0f, 1.0e-4f, "Output Trim starts at 0 dB");
             expect (getParam (base, Opt::autoGainId) < 0.5f, "Auto Gain starts off");
             expect (base.apvts.getParameter (Opt::outputTrimId)->getVersionHint() == 3 && base.apvts.getParameter (Opt::autoGainId)->getVersionHint() == 3, "both are version 3");
@@ -165,6 +166,7 @@ public:
             const double fs = 48000.0;
             const auto in = noise (48000 * 2, 0.5f, 22);
             SongsmithOpticalLevellerProcessor base;
+            base.circuitSideChain = false;   // audio-plugins#409: an older session loads with the feed-forward side chain, so compare like with like
             auto* model = dynamic_cast<juce::AudioParameterChoice*> (base.apvts.getParameter (Opt::modelId));
             expect (model != nullptr, "the model is a choice");
             if (model == nullptr)
@@ -205,6 +207,58 @@ public:
             }
         }
 
+        beginTest ("audio-plugins#409: new sessions use the LA-2A's side chain; a session saved before version 6 keeps the feed-forward one it was made with");
+        {
+            const double fs = 48000.0;
+            const auto in = noise (96000, 0.5f, 31);
+            SongsmithOpticalLevellerProcessor fresh;
+            expect (fresh.circuitSideChain.load(), "a new instance uses the LA-2A's side chain");
+            expect (fresh.getEngineParams().circuit);
+            const auto saved = fresh.createState();
+            expectEquals ((int) saved.getProperty ("stateVersion"), 6);
+            expectEquals (saved.getProperty ("sideChainVoicing").toString(), juce::String ("circuit"));
+
+            // A version 5 session (no voicing saved): the feed-forward side chain, bit for bit as it sounded.
+            auto v5 = saved.createCopy();
+            v5.setProperty ("stateVersion", 5, nullptr);
+            v5.removeProperty ("sideChainVoicing", nullptr);
+            SongsmithOpticalLevellerProcessor old;
+            old.restoreFromValueTree (v5);
+            expect (! old.circuitSideChain.load(), "version 5 loads with the classic side chain");
+            SongsmithOpticalLevellerProcessor classic, circuit;
+            classic.circuitSideChain = false;
+            for (auto* p : { &old, &classic, &circuit })
+            {
+                setParam (*p, Opt::peakReductionId, 70.0f);
+                prepare (*p, fs, 512);
+            }
+            const auto heard = run (old, { in, in }, 512);
+            expect (heard[0] == run (classic, { in, in }, 512)[0], "bit-identical to the feed-forward engine");
+            expect (heard[0] != run (circuit, { in, in }, 512)[0], "and different from the LA-2A's side chain");
+
+            // Version 6 keeps whichever was saved, through the host's saved-state path.
+            for (const bool useCircuit : { false, true })
+            {
+                SongsmithOpticalLevellerProcessor a;
+                a.circuitSideChain = useCircuit;
+                SongsmithOpticalLevellerProcessor b;
+                b.circuitSideChain = ! useCircuit;
+                const auto block = stateOf (a);
+                b.setStateInformation (block.getData(), (int) block.getSize());
+                expect (b.circuitSideChain.load() == useCircuit, useCircuit ? "the LA-2A's side chain comes back" : "the feed-forward one comes back");
+            }
+
+            // A starting point never changes it, and Solid State sounds the same either way.
+            SongsmithOpticalLevellerProcessor c;
+            c.circuitSideChain = false;
+            for (int i = 0; i < c.getNumPrograms(); ++i)
+            {
+                c.setCurrentProgram (i);
+                expect (! c.circuitSideChain.load(), "a starting point leaves the side chain alone");
+            }
+            expect (circuit.getParameters().size() == classic.getParameters().size(), "no parameter was added: the setting is not on screen or automatable");
+        }
+
         beginTest ("audio-plugins#386: Dither is off by default, an older session opens with it off and sounds the same, it rounds to 16 or 24 bits, presets leave it alone, and the dry sound is never dithered");
         {
             const double fs = 48000.0;
@@ -217,7 +271,8 @@ public:
             expect (dither->choices == juce::StringArray { "Off", "16-bit", "24-bit" }, "Off, 16-bit and 24-bit, as in the Maximiser");
             expectEquals (dither->getIndex(), 0, "off by default");
             expectEquals (dither->getVersionHint(), 5);
-            expectEquals (SongsmithOpticalLevellerProcessor::stateVersion, 5);
+            expectEquals (SongsmithOpticalLevellerProcessor::stateVersion, 6);
+            base.circuitSideChain = false;   // audio-plugins#409: a version 4 session loads with the classic side chain, so compare like with like
             prepare (base, fs, 512);
             const auto plain = run (base, { in, in }, 512);
 

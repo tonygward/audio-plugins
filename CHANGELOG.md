@@ -3,6 +3,10 @@
 Every Songsmith plugin, installer and release shares one version number, kept in the `VERSION` file. Each version has one release on the [Releases page](https://github.com/tonygward/audio-plugins/releases), tagged `vX.Y.Z`. Releases from before one shared version keep the tags they had (`v0.2.0` to `v0.4.0`, `compressor-v0.1.0`, `maximizer-v0.1.0`, `studio-v1.0.0`), and the plugin changelogs ([Songsmith EQ](eq/CHANGELOG.md), [Songsmith Maximiser](maximiser/CHANGELOG.md)) hold their earlier entries. Versions 1.1.0 to 1.3.8 came first: the suite was then renumbered to 0.5.0, which is why the numbers below 0.5.0 are higher.
 
 
+## Unreleased
+
+- **Songsmith Optical Leveller: the Silver and Grey models now listen the way the original LA-2A does, in new sessions.** From the original's published drawing, the unit's own sound feeds back a little into what it listens to, so it reacts a touch differently the harder it is pushed. How much it levels (Compress and Limit) is unchanged, and so are the attack and release speeds you can read off it. **Projects you have already mixed keep the sound they had**: nothing to do. There is no new control. Solid State is unchanged.
+
 ## 0.5.100
 
 - **Songsmith Analog Compressor: Ignore peaks below now shows what the frequencies are.** Under the slider, faint labels mark typical ranges: Rumble, Bass, Kick, Snare body and Low mids. They are for reference only: ranges overlap and vary by recording, so choosing a frequency never removes an instrument completely. The slider, the frequency shown and your saved projects are unchanged, and there is nothing you need to do.

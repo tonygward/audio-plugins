@@ -22,6 +22,7 @@ namespace
         p.peakReduction = c["peakReduction"].isVoid() ? 50.0f : (float) c["peakReduction"];
         p.limit = (bool) c["limit"];
         p.model = modelFrom (c);
+        p.circuit = (bool) c["circuit"];   // audio-plugins#409
         return p;
     }
 
@@ -107,8 +108,9 @@ public:
             { "attack_to_63_percent_ms", attackMs },
             { "release_to_50_percent_ms", releaseHalfMs },
             { "settled_ratio", settledRatio },
+            { "side_chain_drop_db", [] (const juce::var& c) { return (double) sideChainDropDb ((float) c["reductionDb"]); } },   // audio-plugins#409
         });
-        expectGreaterThan (n, 4, "the attack, release and ratios are all checked");
+        expectGreaterThan (n, 9, "the attack, release, ratios and the side chain are all checked");
     }
 };
 

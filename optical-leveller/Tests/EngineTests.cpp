@@ -2,7 +2,9 @@
 // Each test checks a behaviour written down in optical-leveller/docs/engine.md.
 #include <juce_core/juce_core.h>
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <algorithm>
 #include <cmath>
+#include <limits>
 #include <random>
 #include <vector>
 #include "OpticalEngine.h"
@@ -414,3 +416,256 @@ public:
 };
 
 static OpticalEngineTests opticalEngineTests;
+
+// audio-plugins#409 (HW-01 step 3): the LA-2A's own side chain. Written in docs/engine.md "The LA-2A's side chain".
+class OpticalSideChainTests final : public juce::UnitTest
+{
+public:
+    OpticalSideChainTests() : juce::UnitTest ("Optical Leveller: the LA-2A's side chain (audio-plugins#409)", "OpticalLeveller") {}
+
+    static Params circuitParams (float peakReduction = 50.0f, bool limit = false, Model model = Model::silver)
+    {
+        auto p = base (peakReduction, limit);
+        p.model = model;
+        p.circuit = true;
+        return p;
+    }
+
+    void runTest() override
+    {
+        constexpr double fs = 48000.0;
+
+        beginTest ("The side chain's drive falls as the cell darkens, as the schematic's divider says");
+        {
+            // The attenuator solved directly as resistors: input -> R6 -> tap -> R7 -> (cell in parallel with R1) -> ground.
+            auto share = [] (double cell, double& reductionDb)
+            {
+                const double zc = std::isfinite (cell) ? 1.0 / (1.0 / cell + 1.0 / sideChainLoadOhms) : sideChainLoadOhms;
+                const double total = sideChainSeriesOhms + sideChainTapOhms + zc;
+                const double m = zc / total, n = (sideChainTapOhms + zc) / total;
+                reductionDb = -20.0 * std::log10 (m / sideChainDarkGain);
+                return n;
+            };
+            double dark = 0.0;
+            const double darkTap = share (std::numeric_limits<double>::infinity(), dark);
+            expectWithinAbsoluteError (dark, 0.0, 1.0e-9, "the dark cell is no reduction");
+            for (double cell : { 200.0, 1000.0, 3000.0, 10000.0, 30000.0, 300000.0 })
+            {
+                double reduction = 0.0;
+                const double tap = share (cell, reduction);
+                const double dropDb = 20.0 * std::log10 (tap / darkTap);
+                expectWithinAbsoluteError ((double) sideChainDropDb ((float) reduction), dropDb, 2.0e-3,
+                                           "the engine's drop matches the divider at " + juce::String (cell) + " ohms");
+            }
+            expectEquals (sideChainDropDb (0.0f), 0.0f, "no reduction, no drop");
+            float previous = 0.0f;
+            for (float g = 1.0f; g <= 60.0f; g += 1.0f)
+            {
+                const float d = sideChainDropDb (g);
+                expect (d < previous, "the drop keeps growing with the reduction");
+                previous = d;
+            }
+            const float floorDb = (float) (20.0 * std::log10 (sideChainFloor / sideChainDarkShare));
+            expect (previous > floorDb - 0.01f, "but never below the floor R7 and R6 set on their own");
+            logMessage ("MEASURED side chain drop: 10 dB " + juce::String (sideChainDropDb (10.0f), 2) + ", 20 dB " + juce::String (sideChainDropDb (20.0f), 2)
+                        + ", 30 dB " + juce::String (sideChainDropDb (30.0f), 2) + ", floor " + juce::String (floorDb, 2));
+        }
+
+        beginTest ("The unit as a whole still follows the published static curve, in Compress and Limit, at every Peak Reduction");
+        for (Model model : { Model::silver, Model::grey })
+            for (bool limit : { false, true })
+                for (float pr : { 20.0f, 50.0f, 80.0f })
+                    for (float overDb : { -3.0f, 0.0f, 4.0f, 10.0f, 20.0f })
+                    {
+                        const float level = thresholdDb (pr) + overDb;
+                        Engine e;
+                        e.prepare (fs);
+                        e.setParams (circuitParams (pr, limit, model));
+                        runConstant (e, level, 25.0, fs);
+                        const float expected = staticReductionDb (level, pr, limit, model);
+                        expectWithinAbsoluteError (e.getGainReductionDb(), expected, 0.25f,
+                                                   juce::String (limit ? "Limit" : "Compress") + " Peak Reduction " + juce::String (pr) + ", " + juce::String (overDb) + " dB over");
+                    }
+
+        beginTest ("The published attack and release hold with the loop closed, at every sample rate");
+        for (double rate : { 44100.0, 48000.0, 96000.0 })
+        {
+            Engine e;
+            e.prepare (rate);
+            e.setParams (circuitParams (50.0f));
+            std::vector<float> gr { 0.0f };
+            runConstant (e, -6.0f, 0.5, rate, &gr);
+            const float t63 = timeToFraction (gr, rate, 0.632f);
+            logMessage ("MEASURED circuit attack to 63 %: " + juce::String (t63, 1) + " ms at " + juce::String (rate) + " Hz");
+            expect (t63 > 6.0f && t63 < 16.0f, "attack " + juce::String (t63) + " ms at " + juce::String (rate) + " Hz");
+
+            Engine r;
+            r.prepare (rate);
+            r.setParams (circuitParams (50.0f));
+            runConstant (r, -12.0f, 0.3, rate);
+            const float start = r.getGainReductionDb();
+            std::vector<float> grr { start };
+            runConstant (r, -120.0f, 30.0, rate, &grr);
+            float half = -1.0f, most = -1.0f;
+            for (size_t i = 1; i < grr.size(); ++i)
+            {
+                if (half < 0.0f && grr[i] <= start * 0.5f) half = (float) ((double) i * 1000.0 / rate);
+                if (most < 0.0f && grr[i] <= start * 0.2f) most = (float) ((double) i * 1000.0 / rate);
+            }
+            logMessage ("MEASURED circuit release: half " + juce::String (half, 1) + " ms, 80 % " + juce::String (most, 0) + " ms at " + juce::String (rate) + " Hz");
+            expect (half > 40.0f && half < 90.0f, "half gone after " + juce::String (half) + " ms");
+            expect (most > half * 1.5f && most < 800.0f, "the last part lets go more slowly, within a second (" + juce::String (most) + " ms)");
+        }
+
+        beginTest ("Release still depends on the programme with the loop closed");
+        {
+            auto release80 = [fs] (float seconds, float level)
+            {
+                Engine e;
+                e.prepare (fs);
+                e.setParams (circuitParams (50.0f));
+                runConstant (e, level, seconds, fs);
+                const float start = e.getGainReductionDb();
+                std::vector<float> gr { start };
+                runConstant (e, -120.0f, 30.0, fs, &gr);
+                for (size_t i = 1; i < gr.size(); ++i)
+                    if (gr[i] <= start * 0.2f)
+                        return (float) ((double) i * 1000.0 / fs);
+                return -1.0f;
+            };
+            const float shortBurst = release80 (0.3f, -6.0f), longBurst = release80 (20.0f, -6.0f);
+            logMessage ("MEASURED circuit 80 % release: 0.3 s " + juce::String (shortBurst, 0) + " ms, 20 s " + juce::String (longBurst, 0) + " ms");
+            expect (shortBurst > 0.0f && shortBurst < 600.0f, "a short signal clears in " + juce::String (shortBurst) + " ms");
+            expect (longBurst > 2000.0f && longBurst < 12000.0f && longBurst > 3.0f * shortBurst, "a long, hard signal takes " + juce::String (longBurst) + " ms");
+        }
+
+        beginTest ("The attack stays near the published 10 ms at light and at deep reduction");
+        for (float level : { -20.0f, -12.0f, -6.0f, 0.0f })
+        {
+            Engine e;
+            e.prepare (fs);
+            e.setParams (circuitParams (50.0f));
+            std::vector<float> gr { 0.0f };
+            runConstant (e, level, 0.5, fs, &gr);
+            const float t63 = timeToFraction (gr, fs, 0.632f);
+            logMessage ("MEASURED circuit attack at " + juce::String (level, 0) + " dBFS: " + juce::String (t63, 1) + " ms, to " + juce::String (gr.back(), 1) + " dB");
+            expect (t63 > 6.0f && t63 < 16.0f, "attack " + juce::String (t63) + " ms at " + juce::String (level) + " dBFS");
+        }
+
+        beginTest ("Solid State is a different circuit: the setting changes nothing there, bit for bit");
+        {
+            std::mt19937 rng (5);
+            std::uniform_real_distribution<float> dist (-0.7f, 0.7f);
+            std::vector<float> in (48000);
+            for (auto& s : in) s = dist (rng);
+            auto render = [&] (bool circuit)
+            {
+                Engine e;
+                e.prepare (fs);
+                auto p = circuitParams (60.0f, false, Model::solidState);
+                p.circuit = circuit;
+                e.setParams (p);
+                auto out = in;
+                float* ch[] = { out.data() };
+                e.process (ch, 1, (int) out.size());
+                return out;
+            };
+            expect (render (true) == render (false), "Solid State with and without the setting is identical");
+        }
+
+        beginTest ("With the setting off the engine is exactly as before, and changing Peak Reduction while playing re-aims the loop");
+        {
+            Engine e;
+            e.prepare (fs);
+            e.setParams (circuitParams (30.0f));
+            runConstant (e, -14.0f, 3.0, fs);
+            e.setParams (circuitParams (75.0f));
+            runConstant (e, -14.0f, 25.0, fs);
+            expectWithinAbsoluteError (e.getGainReductionDb(), staticReductionDb (-14.0f, 75.0f, false), 0.25f, "settles at the new setting's static reduction");
+
+            Engine defaults;
+            defaults.prepare (fs);
+            defaults.setParams (base (60.0f));
+            expect (! defaults.getParams().circuit, "the setting is off unless asked for");
+        }
+
+        beginTest ("Circuit mode: block-size independence, one gain for both channels, and safe input");
+        {
+            std::mt19937 rng (11);
+            std::uniform_real_distribution<float> dist (-0.6f, 0.6f);
+            std::vector<float> in (48000 * 2);
+            for (auto& s : in) s = dist (rng);
+            Engine whole;
+            whole.prepare (fs);
+            whole.setParams (circuitParams (65.0f));
+            auto reference = in;
+            float* wholeCh[] = { reference.data() };
+            whole.process (wholeCh, 1, (int) reference.size());
+            for (int block : { 1, 7, 64, 480, 1000 })
+            {
+                Engine e;
+                e.prepare (fs);
+                e.setParams (circuitParams (65.0f));
+                auto out = in;
+                for (size_t pos = 0; pos < out.size(); pos += (size_t) block)
+                {
+                    float* ch[] = { out.data() + pos };
+                    e.process (ch, 1, (int) std::min<size_t> ((size_t) block, out.size() - pos));
+                }
+                expect (out == reference, "bit-identical at a block size of " + juce::String (block));
+            }
+
+            Engine st;
+            st.prepare (fs);
+            st.setParams (circuitParams (70.0f));
+            std::vector<float> left (4800), right (4800);
+            for (size_t i = 0; i < left.size(); ++i) { left[i] = 0.8f * ((i & 1) ? -1.0f : 1.0f); right[i] = 0.1f * ((i & 1) ? -1.0f : 1.0f); }
+            float* both[] = { left.data(), right.data() };
+            st.process (both, 2, (int) left.size());
+            expectWithinAbsoluteError (std::abs (left.back()) / 0.8f, std::abs (right.back()) / 0.1f, 1.0e-5f, "the same gain on both channels");
+
+            Engine bad;
+            bad.prepare (fs);
+            bad.setParams (circuitParams (90.0f, true));
+            std::vector<float> x (4800, 0.0f);
+            float* jc[] = { x.data() };
+            bad.process (jc, 1, (int) x.size());
+            expect (std::all_of (x.begin(), x.end(), [] (float v) { return v == 0.0f; }), "silence stays silent");
+            std::fill (x.begin(), x.end(), 1.0e6f);
+            bad.process (jc, 1, (int) x.size());
+            expect (std::isfinite (bad.getGainReductionDb()), "a huge input keeps the reduction finite");
+            x.assign (4800, 0.3f);
+            x[100] = std::numeric_limits<float>::infinity();
+            x[200] = std::numeric_limits<float>::quiet_NaN();
+            bad.process (jc, 1, (int) x.size());
+            expect (std::isfinite (bad.getGainReductionDb()), "infinity and NaN do not poison the detector");
+            x.assign (4800, 0.3f);
+            bad.process (jc, 1, (int) x.size());
+            expect (std::all_of (x.begin(), x.end(), [] (float v) { return std::isfinite (v); }), "and later sound is clean");
+            runConstant (bad, -120.0f, 80.0, fs);
+            expect (bad.getGainReductionDb() < 0.01f, "reduction falls to nothing in silence");
+        }
+
+        beginTest ("Every factory starting point is still level-matched at -18 dBFS with the loop closed");
+        for (const auto& preset : Opt::Presets::factory())
+        {
+            Engine e;
+            e.prepare (fs);
+            auto p = circuitParams (preset.peakReduction, preset.limit);
+            p.gainDb = preset.gainDb;
+            e.setParams (p);
+            const float a = amp (referenceLevelDb);
+            float last = 0.0f;
+            for (int i = 0; i < (int) (fs * 25.0); ++i)
+            {
+                float x = (i & 1) ? -a : a;
+                float* ch[] = { &x };
+                e.process (ch, 1, 1);
+                last = std::abs (x);
+            }
+            expect (std::abs (20.0f * std::log10 (last / a)) < 1.0f, juce::String (preset.name) + " stays level-matched");
+        }
+    }
+};
+
+static OpticalSideChainTests opticalSideChainTests;

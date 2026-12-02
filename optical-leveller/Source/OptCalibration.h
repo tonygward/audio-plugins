@@ -33,6 +33,7 @@ namespace Opt::Calibration
         bool limit = false;        // Compress or Limit when listening began
         float peakReduction = Opt::defaultPeakReduction;
         float gainDb = Opt::defaultGainDb;
+        bool circuit = false;      // the LA-2A side chain (audio-plugins#409), as the plugin runs it now
     };
 
     struct Result
@@ -48,7 +49,7 @@ namespace Opt::Calibration
     inline float toDb (double power) noexcept { return power > 1.0e-15 ? (float) (10.0 * std::log10 (power)) : -150.0f; }
 
     // The average gain reduction (positive dB) over the loud-enough blocks of the capture, at one Peak Reduction.
-    inline float averageReductionDb (const float* const* in, int numCh, int n, double rate, bool limit, float peakReduction)
+    inline float averageReductionDb (const float* const* in, int numCh, int n, double rate, bool limit, float peakReduction, bool circuit = false)
     {
         SongsmithOptical::Engine engine;
         engine.prepare (rate);
@@ -56,6 +57,7 @@ namespace Opt::Calibration
         p.peakReduction = peakReduction;
         p.gainDb = 0.0f;   // Gain follows the cell and never changes the reduction
         p.limit = limit;
+        p.circuit = circuit;
         engine.setParams (p);
         engine.reset();
 
@@ -104,7 +106,7 @@ namespace Opt::Calibration
         if (toDb (power / ((double) n * numCh)) < silenceRmsDb) { r.status = Status::silent; return r; }
         if ((double) n < minSeconds * rate) { r.status = Status::tooShort; return r; }
 
-        const auto at = [&] (float pr) { return averageReductionDb (in, numCh, n, rate, s.limit, pr); };
+        const auto at = [&] (float pr) { return averageReductionDb (in, numCh, n, rate, s.limit, pr, s.circuit); };
         r.currentReductionDb = at (s.peakReduction);
 
         // More Peak Reduction always means more gain reduction, so bisect.
