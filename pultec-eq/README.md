@@ -18,7 +18,7 @@ The **EQ Mode** buttons (one per mode since audio-plugins#401), in a row of thei
 |---|---|---|
 | **Tone Shaper** (the default, and what every earlier session is) | Broad, gentle low and high shaping, inspired by the Pultec EQP-1A | Low frequency, Boost and Cut; High Boost frequency, Boost and Bandwidth; High Cut frequency and Cut |
 | **Mid Shaper** | Broad midrange shaping, inspired by the Pultec MEQ-5 | Low-Mid Boost (200 Hz to 1 kHz, up to 10 dB), Mid Dip (200 Hz to 7 kHz in eleven steps, up to 10 dB) and High-Mid Boost (1.5 to 5 kHz, up to 8 dB), the MEQ-5's own positions |
-| **Frequency Filter** | A high-pass and a low-pass filter, inspired by the Pultec HLF-3C | High-Pass: Off, 50, 80, 100, 150, 250, 500, 750 Hz, 1, 1.5 or 2 kHz. Low-Pass: Off, 1.5, 2, 3, 4, 5, 6, 8, 10, 12 or 15 kHz. The HLF-3C's own positions; each is one 12 dB per octave filter |
+| **Frequency Filter** | A high-pass and a low-pass filter, inspired by the Pultec HLF-3C | High-Pass: Off, 50, 80, 100, 150, 250, 500, 750 Hz, 1, 1.5 or 2 kHz. Low-Pass: Off, 1.5, 2, 3, 4, 5, 6, 8, 10, 12 or 15 kHz. The HLF-3C's own positions; in a new session each is a steep 18 dB per octave filter (12 dB per octave in a session saved before) |
 
 Each mode keeps its own settings, so you can switch back and forth without losing anything. Changing the mode while sound plays is blended over 20 milliseconds, so it does not click. These are Songsmith designs inspired by the classic units, not measured copies, and the Mid Shaper and Frequency Filter steps are Songsmith choices (see [docs/reference.md](docs/reference.md)). **Sessions and presets saved before the modes existed open as Tone Shaper and sound exactly as they did.**
 
@@ -100,6 +100,21 @@ At 44.1 and 48 kHz the circuit is followed within half a decibel up to 5 kHz. Ab
 *Real screenshots, rendered by the test executable (`PassiveEQTests --screenshot <file> --scale 2 --preset 0`, with `--classic` for the first). The same Bass Weight settings: before, the boost and the cut nearly cancel; in the circuit, the bass lifts by about 3.5 dB with a gentle dip around 1 kHz.*
 
 Not yet verified in a DAW, and not compared with a real unit: the circuit's values were read from scanned drawings and are listed, with where each comes from, in [docs/hardware-reference/circuits/eqp1a](../docs/hardware-reference/circuits/eqp1a/README.md).
+
+## The Frequency Filter now has the HLF-3C's own shape (audio-plugins#416)
+
+In a **new** session the High-Pass and Low-Pass are as steep as the original Pultec HLF-3C's: **18 dB per octave** (a third-order Butterworth, which is what the unit's filter circuit works out to), where they were 12 dB per octave. Each position is still 3 dB down at the frequency printed on the knob, so nothing about where you set it changes; the sound just falls away faster beyond it, so rumble, hum and hiss are cut more firmly. **Sessions saved before keep the 12 dB per octave filters they were mixed with**, so nothing you have already mixed changes. There is no new control and nothing on screen changes.
+
+- The shape comes from the manufacturer's own hand-drawn schematic (listed, with where each value is, in [docs/hardware-reference/circuits/hlf3c](../docs/hardware-reference/circuits/hlf3c/README.md); the values were read by Claude from the scan and nobody has checked them yet). Every position's corner works out within 9 % of the printed frequency; the plugin keeps it at the printed frequency.
+- You do not need to do anything. If a new session's filter sounds too firm, raise the High-Pass or lower the Low-Pass by one position, or open an older session, which still has the gentler slope.
+- **The Mid Shaper is unchanged.** The only drawing of its filters is a reverse-engineered one that its author never built, and builders report the real unit differs, so its curves are still Songsmith designs.
+- Not yet verified in a DAW, and not compared with a real unit.
+
+| Before (a session saved earlier: 12 dB per octave) | After (a new session: the HLF-3C's 18 dB per octave) |
+|---|---|
+| ![Frequency Filter, a session saved before](docs/images/peq-416-before.png) | ![Frequency Filter, a new session](docs/images/peq-416-after.png) |
+
+*Real screenshots, rendered by the test executable (`PassiveEQTests --screenshot <file> --scale 2 --preset 18`, with `--classic` for the first): the same Telephone Voice or Guitar settings, a High-Pass at 500 Hz and a Low-Pass at 3 kHz.*
 
 ## Where the numbers come from
 

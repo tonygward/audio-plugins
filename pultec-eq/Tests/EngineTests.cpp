@@ -1,6 +1,7 @@
 // Pultec-style EQ engine tests (PEQ-01). Run as part of PassiveEQTests.exe (category PassiveEQ).
 #include <juce_core/juce_core.h>
 #include <juce_audio_basics/juce_audio_basics.h>
+#include <algorithm>
 #include <cmath>
 #include <limits>
 #include <vector>
@@ -277,3 +278,179 @@ static PassiveEngineTests passiveEngineTests;
 
 #include "ModeEngineTests.h"   // PEQ-04: the Mid Shaper and Frequency Filter modes
 
+
+// audio-plugins#416: the Frequency Filter's HLF-3C shape. Written in pultec-eq/docs/reference.md "Frequency Filter (PEQ-08)".
+class PassiveFilterCircuitTests final : public juce::UnitTest
+{
+public:
+    PassiveFilterCircuitTests() : juce::UnitTest ("Passive EQ: the HLF-3C's third-order Frequency Filter (audio-plugins#416)", "PassiveEQ") {}
+
+    static Params filterParams (int highPass, int lowPass, bool circuit)
+    {
+        Params p;
+        p.mode = Mode::frequencyFilter;
+        p.highPassIndex = highPass;
+        p.lowPassIndex = lowPass;
+        p.filterCircuit = circuit;
+        return p;
+    }
+
+    static float settledDb (const Params& p, double rate, double hz)
+    {
+        Engine e;
+        e.prepare (rate);
+        e.setParams (p);
+        std::vector<float> silence (4096, 0.0f);
+        for (int i = 0; i < (int) (rate / 4096.0) + 2; ++i)
+        {
+            float* ch[] = { silence.data() };
+            e.process (ch, 1, (int) silence.size());
+        }
+        return e.responseDb (hz);
+    }
+
+    void runTest() override
+    {
+        beginTest ("Each position is 3.01 dB down at its panel frequency, 18 dB per octave beyond it, and flat in the band, at every sample rate");
+        for (double rate : { 44100.0, 48000.0, 96000.0 })
+            for (int i = 1; i <= 10; ++i)
+            {
+                const double hp = highPassFrequencies[(size_t) i], lp = lowPassFrequencies[(size_t) i];
+                const auto highPass = filterParams (i, 0, true), lowPass = filterParams (0, i, true);
+                expectWithinAbsoluteError (settledDb (highPass, rate, hp), -3.0103f, 0.05f, "low cut " + juce::String (hp) + " Hz at " + juce::String (rate));
+                expectWithinAbsoluteError (settledDb (lowPass, rate, lp), -3.0103f, 0.05f, "high cut " + juce::String (lp) + " Hz at " + juce::String (rate));
+                expectWithinAbsoluteError (settledDb (highPass, rate, hp * 8.0), 0.0f, 0.1f, "low cut " + juce::String (hp) + " Hz is flat above its corner at " + juce::String (rate));
+                if (lp / 8.0 > 20.0)
+                    expectWithinAbsoluteError (settledDb (lowPass, rate, lp / 8.0), 0.0f, 0.1f, "high cut " + juce::String (lp) + " Hz is flat below its corner at " + juce::String (rate));
+            }
+
+        beginTest ("The shape is a third-order Butterworth: 18.1 dB one octave beyond the corner, 36.1 two octaves beyond; the classic filter is 12 dB per octave");
+        {
+            for (int i : { 1, 4, 7, 10 })
+            {
+                const double hp = highPassFrequencies[(size_t) i], lp = lowPassFrequencies[(size_t) i];
+                const double rate = juce::jmax (192000.0, 64.0 * lp * 4.0);   // far from the bilinear transform's bending of the top of the band
+                expectWithinAbsoluteError (settledDb (filterParams (i, 0, true), 192000.0, hp / 2.0), -18.13f, 0.15f, "low cut " + juce::String (hp) + " Hz, one octave");
+                expectWithinAbsoluteError (settledDb (filterParams (i, 0, true), 192000.0, hp / 4.0), -36.12f, 0.2f, "low cut " + juce::String (hp) + " Hz, two octaves");
+                expectWithinAbsoluteError (settledDb (filterParams (0, i, true), rate, lp * 2.0), -18.13f, 0.15f, "high cut " + juce::String (lp) + " Hz, one octave");
+                expectWithinAbsoluteError (settledDb (filterParams (0, i, true), rate, lp * 4.0), -36.12f, 0.2f, "high cut " + juce::String (lp) + " Hz, two octaves");
+                expectWithinAbsoluteError (settledDb (filterParams (i, 0, false), 192000.0, hp / 2.0), -12.30f, 0.2f, "classic low cut " + juce::String (hp) + " Hz, one octave");
+                expectWithinAbsoluteError (settledDb (filterParams (0, i, false), rate, lp * 2.0), -12.30f, 0.2f, "classic high cut " + juce::String (lp) + " Hz, one octave");
+            }
+            logMessage ("MEASURED low cut 150 Hz, one octave below: HLF-3C shape " + juce::String (settledDb (filterParams (4, 0, true), 192000.0, 75.0), 2)
+                        + " dB, classic " + juce::String (settledDb (filterParams (4, 0, false), 192000.0, 75.0), 2) + " dB");
+        }
+
+        beginTest ("The first-order sections are 3.01 dB down at their frequency and 6 dB per octave");
+        for (double rate : { 44100.0, 96000.0 })
+            for (double hz : { 100.0, 1000.0, 8000.0 })
+            {
+                const auto lowPass = makeFirstOrderLowPass (rate, hz), highPass = makeFirstOrderHighPass (rate, hz);
+                expectWithinAbsoluteError (lowPass.magnitudeDb (hz, rate), -3.0103f, 0.01f, "low-pass at " + juce::String (hz));
+                expectWithinAbsoluteError (highPass.magnitudeDb (hz, rate), -3.0103f, 0.01f, "high-pass at " + juce::String (hz));
+                expectWithinAbsoluteError (lowPass.magnitudeDb (hz / 100.0, rate), 0.0f, 0.01f, "low-pass is flat well below");
+                if (hz * 100.0 < 0.4 * rate)
+                    expectWithinAbsoluteError (highPass.magnitudeDb (hz * 100.0, rate), 0.0f, 0.05f, "high-pass is flat well above");
+            }
+
+        beginTest ("Both cuts together, Off leaves the sound alone, and moving a switch or the voicing does not click");
+        {
+            const double rate = 48000.0;
+            Engine e;
+            e.prepare (rate);
+            e.setParams (filterParams (0, 0, true));
+            std::vector<float> in (24000), copy;
+            for (size_t i = 0; i < in.size(); ++i)
+                in[i] = 0.3f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * (double) i / rate);
+            copy = in;
+            float* ch[] = { in.data() };
+            e.process (ch, 1, (int) in.size());
+            expect (in == copy, "both cuts Off: bit-identical");
+
+            for (const bool toggleVoicing : { false, true })
+            {
+                Engine f;
+                f.prepare (rate);
+                f.setParams (filterParams (5, 8, ! toggleVoicing));
+                std::vector<float> sine (48000);
+                for (size_t i = 0; i < sine.size(); ++i)
+                    sine[i] = 0.3f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 700.0 * (double) i / rate);
+                float worst = 0.0f, last = 0.0f;
+                for (size_t pos = 0; pos < sine.size(); pos += 256)
+                {
+                    if (pos == 24576)
+                        f.setParams (toggleVoicing ? filterParams (5, 8, true) : filterParams (3, 6, true));
+                    const int count = (int) std::min<size_t> (256, sine.size() - pos);
+                    float* c[] = { sine.data() + pos };
+                    f.process (c, 1, count);
+                    for (size_t i = 0; i < (size_t) count; ++i)
+                    {
+                        worst = juce::jmax (worst, std::abs (sine[pos + i] - last));
+                        last = sine[pos + i];
+                    }
+                }
+                expect (worst < 0.25f, juce::String (toggleVoicing ? "switching the voicing" : "moving a switch") + " does not click (largest step " + juce::String (worst, 3) + ")");
+            }
+        }
+
+        beginTest ("Block-size independence, both channels alike, silence and damaged input, with both cuts on");
+        {
+            const double rate = 48000.0;
+            std::vector<float> in (rate * 1.0);
+            for (size_t i = 0; i < in.size(); ++i)
+                in[i] = 0.4f * std::sin (0.013f * (float) i) + 0.2f * std::sin (0.7f * (float) i);
+            Engine whole;
+            whole.prepare (rate);
+            whole.setParams (filterParams (6, 4, true));
+            auto reference = in;
+            float* wc[] = { reference.data() };
+            whole.process (wc, 1, (int) reference.size());
+            for (int block : { 1, 7, 64, 480, 1000 })
+            {
+                Engine e;
+                e.prepare (rate);
+                e.setParams (filterParams (6, 4, true));
+                auto out = in;
+                for (size_t pos = 0; pos < out.size(); pos += (size_t) block)
+                {
+                    float* c[] = { out.data() + pos };
+                    e.process (c, 1, (int) std::min<size_t> ((size_t) block, out.size() - pos));
+                }
+                expect (out == reference, "bit-identical at a block size of " + juce::String (block));
+            }
+
+            Engine stereo;
+            stereo.prepare (rate);
+            stereo.setParams (filterParams (6, 4, true));
+            auto left = in, right = in;
+            float* both[] = { left.data(), right.data() };
+            stereo.process (both, 2, (int) left.size());
+            expect (left == right, "the same output on both channels");
+            expect (left == reference, "and the same as one channel");
+
+            Engine silent;
+            silent.prepare (rate);
+            silent.setParams (filterParams (6, 4, true));
+            std::vector<float> zeros (48000, 0.0f);
+            float* zc[] = { zeros.data() };
+            silent.process (zc, 1, (int) zeros.size());
+            expect (std::all_of (zeros.begin(), zeros.end(), [] (float s) { return s == 0.0f; }), "silence stays silent");
+
+            Engine bad;
+            bad.prepare (rate);
+            bad.setParams (filterParams (9, 2, true));
+            std::vector<float> junk (4000, 0.1f);
+            junk[10] = std::numeric_limits<float>::infinity();
+            junk[20] = std::numeric_limits<float>::quiet_NaN();
+            junk[30] = 1.0e6f;
+            float* jc[] = { junk.data() };
+            bad.process (jc, 1, (int) junk.size());
+            std::vector<float> after (4000, 0.2f);
+            float* ac[] = { after.data() };
+            bad.process (ac, 1, (int) after.size());
+            expect (std::isfinite (after.back()), "the filter recovers from damaged input");
+        }
+    }
+};
+
+static PassiveFilterCircuitTests passiveFilterCircuitTests;

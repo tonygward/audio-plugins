@@ -1047,7 +1047,13 @@
       "url": "https://help.uaudio.com/hc/en-us/articles/7183176266260-Pultec-Passive-EQ-Collection-Manual",
       "statement": "12 dB per octave low and high cut filters",
       "value": 12,
-      "tolerance": 1
+      "tolerance": 1,
+      "note": "Universal Audio states this about its own emulation, not the hardware. The manufacturer's own hand-drawn HLF-3C schematic is a constant-K ladder with three reactive parts per section, a third-order (18 dB per octave) alignment: see the hlf3c circuit figures. New sessions follow the drawing, so this is held where it is, as a known deviation.",
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/416",
+        "min": 17,
+        "max": 19
+      }
     },
     {
       "unit": "Pultec HLF-3C",
@@ -1063,7 +1069,13 @@
       "url": "https://help.uaudio.com/hc/en-us/articles/7183176266260-Pultec-Passive-EQ-Collection-Manual",
       "statement": "12 dB per octave low and high cut filters",
       "value": 12,
-      "tolerance": 1
+      "tolerance": 1,
+      "note": "Universal Audio states this about its own emulation, not the hardware. The manufacturer's own hand-drawn HLF-3C schematic is a constant-K ladder with three reactive parts per section, a third-order (18 dB per octave) alignment: see the hlf3c circuit figures. New sessions follow the drawing, so this is held where it is, as a known deviation.",
+      "knownDeviation": {
+        "issue": "https://github.com/tonygward/audio-plugins/issues/416",
+        "min": 17,
+        "max": 19
+      }
     },
     {
       "unit": "Pultec EQP-1A",
@@ -1256,6 +1268,346 @@
       "statement": "High Boost 18 dB at 8 kHz, Bandwidth 10: 3.30 octaves wide at half its boost (drawing) or 3.19 (fitted)",
       "min": 3.04,
       "max": 3.45
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-low-cut-50hz-octave",
+      "quantity": "low_cut_attenuation_db",
+      "conditions": {
+        "position": 1,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The low cut-off section at 50 Hz is 19.5 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 17.99,
+      "max": 20.99
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-low-cut-80hz-octave",
+      "quantity": "low_cut_attenuation_db",
+      "conditions": {
+        "position": 2,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The low cut-off section at 80 Hz is 17.9 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 16.42,
+      "max": 19.42
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-low-cut-100hz-octave",
+      "quantity": "low_cut_attenuation_db",
+      "conditions": {
+        "position": 3,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The low cut-off section at 100 Hz is 18.1 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 16.61,
+      "max": 19.61
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-low-cut-150hz-octave",
+      "quantity": "low_cut_attenuation_db",
+      "conditions": {
+        "position": 4,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The low cut-off section at 150 Hz is 18.0 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 16.48,
+      "max": 19.48
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-low-cut-250hz-octave",
+      "quantity": "low_cut_attenuation_db",
+      "conditions": {
+        "position": 5,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The low cut-off section at 250 Hz is 18.9 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 17.41,
+      "max": 20.41
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-low-cut-500hz-octave",
+      "quantity": "low_cut_attenuation_db",
+      "conditions": {
+        "position": 6,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The low cut-off section at 500 Hz is 18.2 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 16.73,
+      "max": 19.73
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-low-cut-750hz-octave",
+      "quantity": "low_cut_attenuation_db",
+      "conditions": {
+        "position": 7,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The low cut-off section at 750 Hz is 18.7 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 17.2,
+      "max": 20.2
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-low-cut-1000hz-octave",
+      "quantity": "low_cut_attenuation_db",
+      "conditions": {
+        "position": 8,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The low cut-off section at 1 kHz is 19.3 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 17.76,
+      "max": 20.76
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-low-cut-1500hz-octave",
+      "quantity": "low_cut_attenuation_db",
+      "conditions": {
+        "position": 9,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The low cut-off section at 1.5 kHz is 18.7 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 17.2,
+      "max": 20.2
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-low-cut-2000hz-octave",
+      "quantity": "low_cut_attenuation_db",
+      "conditions": {
+        "position": 10,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The low cut-off section at 2 kHz is 19.4 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 17.91,
+      "max": 20.91
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-high-cut-1500hz-octave",
+      "quantity": "high_cut_attenuation_db",
+      "conditions": {
+        "position": 1,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The high cut-off section at 1.5 kHz is 18.1 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 16.57,
+      "max": 19.57
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-high-cut-2000hz-octave",
+      "quantity": "high_cut_attenuation_db",
+      "conditions": {
+        "position": 2,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The high cut-off section at 2 kHz is 18.0 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 16.47,
+      "max": 19.47
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-high-cut-3000hz-octave",
+      "quantity": "high_cut_attenuation_db",
+      "conditions": {
+        "position": 3,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The high cut-off section at 3 kHz is 18.1 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 16.57,
+      "max": 19.57
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-high-cut-4000hz-octave",
+      "quantity": "high_cut_attenuation_db",
+      "conditions": {
+        "position": 4,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The high cut-off section at 4 kHz is 18.5 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 17.04,
+      "max": 20.04
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-high-cut-5000hz-octave",
+      "quantity": "high_cut_attenuation_db",
+      "conditions": {
+        "position": 5,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The high cut-off section at 5 kHz is 18.5 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 17.04,
+      "max": 20.04
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-high-cut-6000hz-octave",
+      "quantity": "high_cut_attenuation_db",
+      "conditions": {
+        "position": 6,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The high cut-off section at 6 kHz is 17.8 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 16.27,
+      "max": 19.27
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-high-cut-8000hz-octave",
+      "quantity": "high_cut_attenuation_db",
+      "conditions": {
+        "position": 7,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The high cut-off section at 8 kHz is 18.1 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 16.63,
+      "max": 19.63
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-high-cut-10000hz-octave",
+      "quantity": "high_cut_attenuation_db",
+      "conditions": {
+        "position": 8,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The high cut-off section at 10 kHz is 18.2 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 16.73,
+      "max": 19.73
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-high-cut-12000hz-octave",
+      "quantity": "high_cut_attenuation_db",
+      "conditions": {
+        "position": 9,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The high cut-off section at 12 kHz is 18.0 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 16.51,
+      "max": 19.51
+    },
+    {
+      "unit": "Pultec HLF-3C",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/hlf3c/figures.mjs",
+      "source": "HLF-3C filter sections simulated from the Pulse Techniques hand-drawn schematic (constant-K 500 ohm)",
+      "url": "http://www.gyraf.dk/schematics/Pultec_HLF3.pdf",
+      "id": "hlf3c-high-cut-15000hz-octave",
+      "quantity": "high_cut_attenuation_db",
+      "conditions": {
+        "position": 10,
+        "octaves": 1
+      },
+      "units": "dB",
+      "statement": "The high cut-off section at 15 kHz is 18.1 dB down one octave beyond its own corner (an 18 dB per octave, third-order shape)",
+      "min": 16.63,
+      "max": 19.63
     }
   ]
 }
