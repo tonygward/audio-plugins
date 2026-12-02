@@ -3,6 +3,10 @@
 Every Songsmith plugin, installer and release shares one version number, kept in the `VERSION` file. Each version has one release on the [Releases page](https://github.com/tonygward/audio-plugins/releases), tagged `vX.Y.Z`. Releases from before one shared version keep the tags they had (`v0.2.0` to `v0.4.0`, `compressor-v0.1.0`, `maximizer-v0.1.0`, `studio-v1.0.0`), and the plugin changelogs ([Songsmith EQ](eq/CHANGELOG.md), [Songsmith Maximiser](maximiser/CHANGELOG.md)) hold their earlier entries. Versions 1.1.0 to 1.3.8 came first: the suite was then renumbered to 0.5.0, which is why the numbers below 0.5.0 are higher.
 
 
+## Unreleased
+
+- **Songsmith Optical Leveller: a new Limit Response control, under Peak Reduction.** It is the LA-2A's rear control, which makes the part that listens pay more attention to the highs, so cymbals, hiss and "s" sounds are turned down more than bass. It reads Flat until you move it, and flat sounds exactly as before, so your existing projects are unchanged and you do not need to do anything. The original is usually left flat. If you raise it you will probably want a little more Peak Reduction. Solid State ignores it.
+
 ## 0.5.102
 
 - **Songsmith EQ: Accurate Highs is now always on, and its button is gone.** Bells and shelves near the top of the range keep the shape they have lower down in every project. Old projects and presets that had it switched off now play with it on, so a high bell or shelf may sound slightly different. You do not need to do anything.

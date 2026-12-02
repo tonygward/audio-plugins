@@ -1,5 +1,6 @@
 #pragma once
 
+#include <complex>
 #include <juce_audio_basics/juce_audio_basics.h>
 #include <array>
 #include <cmath>
@@ -30,6 +31,7 @@ namespace SongsmithOptical
         float gainDb        = 0.0f;    // 0 to 40: the make-up Gain after the cell
         bool  limit         = false;   // false = Compress (gentle), true = Limit (firm)
         Model model         = Model::silver;
+        float limitResponse = 0.0f;    // audio-plugins#421: 0 to 1, the LA-2A's rear Limit response control (R37) from flat to its largest. Ignored by Solid State
         bool  circuit       = false;   // audio-plugins#409: the LA-2A's own side chain (see sideChainDropDb). Off for sessions saved before; ignored by Solid State
     };
 
@@ -109,6 +111,22 @@ namespace SongsmithOptical
     // figures at the reference conditions of the tests (docs/engine.md).
     inline constexpr float circuitAttackScale = 2.19f, circuitQuickReleaseScale = 1.02f;
 
+    // --- The Limit response control, from the same schematic (audio-plugins#421) ---------------------------------------------
+    // The rear "LIM. RESP. ADJ." control R37 (0 to 1 MOhm) has C12 (.001 uF) across it and feeds the Peak Reduction control R2
+    // (100 kOhm). With Z = R37 / (1 + s R37 C12), the side chain's response is R2 / (R2 + Z) = (1 + s tau) / ((1 + k) + s tau),
+    // tau = R37 C12 and k = R37 / R2: one zero and one pole, flat at R37 = 0. At 1 MOhm the zero is at 159 Hz and the pole at 1.75 kHz.
+    // The control's taper is not published, so the amount (0 to 1) is taken as the share of 1 MOhm (a Songsmith choice).
+    inline constexpr double limitResponseMaxOhms = 1.0e6, limitResponsePeakReductionOhms = 100000.0, limitResponseFarads = 1.0e-9;
+
+    // The response in dB of the side chain's drive at a frequency for an amount of the control, from the circuit.
+    inline double limitResponseDb (double hz, double amount) noexcept
+    {
+        const double r37 = limitResponseMaxOhms * juce::jlimit (0.0, 1.0, amount);
+        const double wTau = 2.0 * juce::MathConstants<double>::pi * hz * r37 * limitResponseFarads;
+        const double k = r37 / limitResponsePeakReductionOhms;
+        return 10.0 * std::log10 ((1.0 + wTau * wTau) / ((1.0 + k) * (1.0 + k) + wTau * wTau));
+    }
+
     inline bool usesLoop (const Params& p) noexcept { return p.circuit && p.model != Model::solidState; }
 
     // The signal level (RMS dBFS) at which Peak Reduction starts to reduce the gain. Lower numbers start sooner.
@@ -142,7 +160,7 @@ namespace SongsmithOptical
         {
             sampleRate = newSampleRate > 0.0 ? newSampleRate : 44100.0;
             voiceCoefficients();
-            voiceCoefficients();
+            limitFilterCoefficients();
             controlStep = juce::jmax (1, juce::roundToInt (sampleRate / 3000.0));   // the slow quantities update about 3000 times a second
             gain.reset (sampleRate, 0.02);
             reset();
@@ -151,6 +169,7 @@ namespace SongsmithOptical
         void reset()
         {
             power = 0.0f;
+            limitState.fill (0.0f);
             quick = slow = memoryDb = 0.0f;
             slowCoef = coefficient (quickestSlowReleaseSeconds);
             fastShare = fastShareQuiet;
@@ -162,10 +181,14 @@ namespace SongsmithOptical
         void setParams (const Params& p) noexcept
         {
             const bool newVoice = p.model != params.model || usesLoop (p) != usesLoop (params);
+            const bool newFilter = p.limitResponse != params.limitResponse || p.model != params.model;
             const auto before = params;
             params = p;
             params.peakReduction = juce::jlimit (minPeakReduction, maxPeakReduction, p.peakReduction);
             params.gainDb = juce::jlimit (minGainDb, maxGainDb, p.gainDb);
+            params.limitResponse = std::isfinite (p.limitResponse) ? juce::jlimit (0.0f, 1.0f, p.limitResponse) : 0.0f;
+            if (newFilter)
+                limitFilterCoefficients();   // a few arithmetic operations: safe on the audio thread
             if (newVoice)
                 voiceCoefficients();   // only a few exp() calls: no allocation, safe on the audio thread
             if (usesLoop (params) && (! loopBuilt || params.peakReduction != before.peakReduction || params.limit != before.limit
@@ -175,6 +198,17 @@ namespace SongsmithOptical
         }
 
         const Params& getParams() const noexcept { return params; }
+
+        // How the detector's input is filtered at a frequency, in dB (0 when the Limit response is flat or the model ignores it).
+        // The digital filter's own response, for the tests, so it can be compared with limitResponseDb.
+        double limitResponseGainDb (double hz) const noexcept
+        {
+            if (! limitOn)
+                return 0.0;
+            const double w = 2.0 * juce::MathConstants<double>::pi * hz / sampleRate;
+            const std::complex<double> z1 = std::polar (1.0, -w);
+            return 20.0 * std::log10 (std::abs ((double) limitB0 + (double) limitB1 * z1) / std::abs (1.0 + (double) limitA1 * z1));
+        }
 
         void process (float* const* channels, int numChannels, int numSamples) noexcept
         {
@@ -187,7 +221,10 @@ namespace SongsmithOptical
                 {
                     const float x = channels[c][i];
                     if (std::isfinite (x))
-                        loudest = juce::jmax (loudest, x * x);
+                    {
+                        const float heard = limitOn ? limitFilter (c, x) : x;   // audio-plugins#421: what the side chain listens to
+                        loudest = juce::jmax (loudest, heard * heard);
+                    }
                 }
                 power += (loudest - power) * detectorCoef;
                 if (power < 1.0e-20f)
@@ -231,6 +268,33 @@ namespace SongsmithOptical
         float getMemory() const noexcept { return juce::jlimit (0.0f, 1.0f, memoryDb / memoryFullDb); }
 
     private:
+        // The Limit response network as one first-order section (bilinear, matched at the pole), on the detector's input only.
+        void limitFilterCoefficients() noexcept
+        {
+            limitOn = params.limitResponse > 0.0f && params.model != Model::solidState;
+            if (! limitOn)
+                return;
+            const double r37 = limitResponseMaxOhms * (double) params.limitResponse;
+            const double tau = r37 * limitResponseFarads;
+            const double k = r37 / limitResponsePeakReductionOhms;
+            const double poleW = (1.0 + k) / tau;
+            const double c = poleW / std::tan (juce::jmin (poleW / (2.0 * sampleRate), 1.5));   // matched at the pole
+            const double a0 = 1.0 + k + tau * c;
+            limitB0 = (float) ((1.0 + tau * c) / a0);
+            limitB1 = (float) ((1.0 - tau * c) / a0);
+            limitA1 = (float) ((1.0 + k - tau * c) / a0);
+        }
+
+        float limitFilter (int c, float x) noexcept
+        {
+            const float y = limitB0 * x + limitState[(size_t) c];
+            float s = limitB1 * x - limitA1 * y;
+            if (std::abs (s) < 1.0e-20f)
+                s = 0.0f;
+            limitState[(size_t) c] = s;
+            return y;
+        }
+
         void voiceCoefficients() noexcept
         {
             const auto v = voicingFor (params.model);
@@ -302,6 +366,10 @@ namespace SongsmithOptical
         static constexpr float loopLowDb = -120.0f, loopStepDb = 0.125f;
         std::array<float, loopPoints> loopTap {}, loopReduction {};
         bool loopBuilt = false;
+
+        bool limitOn = false;
+        float limitB0 = 1.0f, limitB1 = 0.0f, limitA1 = 0.0f;
+        std::array<float, maxChannels> limitState {};
 
         Params params;
         double sampleRate = 44100.0;

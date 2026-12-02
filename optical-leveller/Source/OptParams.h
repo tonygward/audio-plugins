@@ -33,6 +33,10 @@ namespace Opt
     inline juce::StringArray ditherNames() { return { "Off", "16-bit", "24-bit" }; }
     constexpr int defaultDither = 0;
 
+    // --- Added in version 7 (audio-plugins#421): Limit Response, the LA-2A's rear control. Flat (0) by default, so a session saved before sounds as it did.
+    inline constexpr const char* limitResponseId = "limit_response";   // 0 to 100 %, the share of the original's 1 megohm control
+    constexpr float defaultLimitResponse = 0.0f;
+
     // --- Defaults: a gentle, useful starting point that leaves the level where it was --------------------
     constexpr float defaultPeakReduction = 40.0f, defaultGainDb = 1.0f;
     constexpr int defaultMode = 0;   // Compress

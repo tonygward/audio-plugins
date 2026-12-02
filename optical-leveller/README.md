@@ -61,8 +61,18 @@ The original's schematic (Teletronix drawing S-1014-1J, 1966) shows that the par
 - How much it levels is unchanged: Compress is still about 3 to 1 and Limit about infinity to 1, with the same thresholds, and every starting point is still level-matched. The attack is still about 10 ms and half of the release about 60 ms at the test conditions.
 - What changes is the feel at different depths: the attack at a light setting is about 13 ms and at a hard one about 10 ms (the earlier engine: 11 and 9.5 ms).
 - A session saved before this opens with the earlier listening and sounds exactly as it did (the saved version is now 6). **Solid State** is a different circuit and is unchanged. There is no control for it and nothing on screen changes.
-- Not included: the rear "Limit response" control (a deliberate lift of the highs in what it listens to, usually left flat), the brightness of the original's light panel against pitch (no figures are published), and the light-sensitive cell itself (no datasheet exists), so its timing remains a Songsmith model matched to the published attack and release.
+- Not included: the brightness of the original's light panel against pitch (no figures are published), and the light-sensitive cell itself (no datasheet exists), so its timing remains a Songsmith model matched to the published attack and release.
 - The values read from the drawing, with where each is, are in [docs/hardware-reference/circuits/la2a](../docs/hardware-reference/circuits/la2a/README.md); the details are in [docs/engine.md](docs/engine.md). Tests: "The LA-2A's side chain" in `OpticalLevellerTests`. Not yet verified in a DAW.
+
+## Limit Response, the original's rear control (audio-plugins#421)
+
+![The Optical Leveller with Limit Response under Peak Reduction](docs/images/opt-421-after.png)
+
+The original LA-2A has a control on its back, "Limit response", that makes the part that listens pay more attention to the highs. **Limit Response** sits under **Peak Reduction**, the knob it shapes. It reads **Flat** until you move it, and flat is exactly how the plugin sounded before (a session saved before opens flat). Raise it and brighter sound, such as cymbals, hiss and "s" sounds, is turned down more than bass, and bass is turned down less; the highest setting is about 20 dB between 100 Hz and 15 kHz in what the unit listens to. The original is usually left flat, and so is this: you do not need it. If you use it you will probably want a little more Peak Reduction, because the bass now needs more level before the unit reacts. Double-click the bar to go back to flat.
+
+- From the original's published drawing (the values were read by Claude from the scan and are listed in [docs/hardware-reference/circuits/la2a](../docs/hardware-reference/circuits/la2a/README.md); nobody has checked them against a real unit). The 0 to 100 % scale is a straight share of the original's 1 megohm control (its taper is not published).
+- **Solid State** ignores it, as it is a different circuit. Only what the unit listens to is changed; the sound itself is never filtered.
+- Details and tests: [docs/engine.md](docs/engine.md), "The Limit response control".
 
 ## What makes it "optical"
 

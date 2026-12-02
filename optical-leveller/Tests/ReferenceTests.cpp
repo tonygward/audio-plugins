@@ -108,9 +108,18 @@ public:
             { "attack_to_63_percent_ms", attackMs },
             { "release_to_50_percent_ms", releaseHalfMs },
             { "settled_ratio", settledRatio },
+            { "limit_response_db", [] (const juce::var& c)   // audio-plugins#421: the engine's own filter, at 48 kHz
+              {
+                  Engine e;
+                  e.prepare (48000.0);
+                  Params p;
+                  p.limitResponse = (float) (double) c["amount"];
+                  e.setParams (p);
+                  return e.limitResponseGainDb ((double) c["hz"]);
+              } },
             { "side_chain_drop_db", [] (const juce::var& c) { return (double) sideChainDropDb ((float) c["reductionDb"]); } },   // audio-plugins#409
         });
-        expectGreaterThan (n, 9, "the attack, release, ratios and the side chain are all checked");
+        expectGreaterThan (n, 12, "the attack, release, ratios and the side chain are all checked");
     }
 };
 

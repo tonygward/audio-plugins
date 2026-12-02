@@ -58,7 +58,20 @@ How the engine uses it, for new sessions (version 6, the Silver and Grey models;
 
 Saved sessions: stateVersion 6 stores the voicing as the property `sideChainVoicing` ("circuit" or "classic"). A session saved before version 6 loads "classic" and sounds exactly as it did; a new instance uses "circuit". There is no control on screen and no new parameter. Tests: `audio-plugins#409: new sessions use the LA-2A's side chain...` in `OpticalLevellerTests.cpp`.
 
-**Not modelled.** The rear **Limit response** control (R37 with C12, a rise above 159 Hz that levels off at 1.75 kHz, about 20 dB between 100 Hz and 15 kHz at its largest, flat at zero): the Inova manual says it is "usually set to a flat frequency response", so the plugin leaves it flat; offering it would be a new control. The brightness of the electroluminescent panel against frequency (no figures published). The cell itself: the T4A has no datasheet, so the two-part cell with a memory stays a Songsmith model matched to the published attack and release. The control amplifier's gain.
+**Not modelled.** The brightness of the electroluminescent panel against frequency (no figures published). The cell itself: the T4A has no datasheet, so the two-part cell with a memory stays a Songsmith model matched to the published attack and release. The control amplifier's gain.
+
+## The Limit response control (audio-plugins#421)
+
+The rear "LIM. RESP. ADJ." control of the LA-2A is R37 (0 to 1 MOhm) with C12 (.001 uF) across it, in series with the Peak Reduction control R2 (100 kOhm) on the way to the control amplifier. The network's response is R2 / (R2 + Z) with Z = R37 / (1 + s R37 C12), which is (1 + s tau) / ((1 + k) + s tau), tau = R37 C12 and k = R37 / R2: one zero and one pole. At R37 = 0 it is flat. At 1 MOhm the zero is at 159 Hz and the pole at 1.75 kHz, so the side chain hears 19.4 dB less at 100 Hz, 6.0 dB less at 1 kHz and 0.06 dB less at 15 kHz: the highs are turned down more than the lows, and the low frequencies need more level before the unit reacts.
+
+| | |
+|---|---|
+| **Published** | The circuit values (read from the 1966 schematic, not yet checked by a person) and the manual's words: flat gives "equal gain reduction on all frequencies"; the largest setting gives "approximately 10 dB more reduction at 15 KC than at frequencies below 1 KC". The Inova manual says it is "usually set to a flat frequency response". |
+| **Derived** | The filter: one first-order section on the detector's input, from the formula above (`limitResponseDb`), implemented as a bilinear section matched at its pole. The engine's response is within 0.05 dB of the circuit's at 100 Hz, 1 kHz and 15 kHz at 1 MOhm, and the test also checks 5 kHz and four other settings at 44.1, 48 and 96 kHz. |
+| **Songsmith choice** | The parameter's name, **Limit Response**, its 0 to 100 % range as the share of 1 MOhm (the taper is not published, so a straight share of the resistance), flat by default, and where it sits (under Peak Reduction, which it shapes). The brightness of the original's light panel against frequency is not modelled (no figures). |
+| **Tests** | "The filter follows the circuit's response at several settings, at every sample rate"; three `circuit` figures in `shared/reference-measurements/optical-leveller.json` (`limit-response-*`, measured by `limit_response_db`); "Flat is bit-identical"; "At its largest the unit turns the highs down more than the lows"; Solid State ignores it; block size, stereo link, silence and damaged input. |
+
+It sits only on the detector's input, so the audio is never filtered. Flat skips the filter entirely, so a session that never touches it is bit-identical to before. **Solid State** (the LA-3A, a different circuit) ignores it. Because the control lowers the low frequencies' drive, Peak Reduction needs to be turned up to get the same amount of levelling on bass-heavy sound; that is how the original behaves. Set Levels measures with the control as it is set.
 
 ## Models
 

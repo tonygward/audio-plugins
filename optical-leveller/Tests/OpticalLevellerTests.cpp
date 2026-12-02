@@ -215,7 +215,7 @@ public:
             expect (fresh.circuitSideChain.load(), "a new instance uses the LA-2A's side chain");
             expect (fresh.getEngineParams().circuit);
             const auto saved = fresh.createState();
-            expectEquals ((int) saved.getProperty ("stateVersion"), 6);
+            expectEquals ((int) saved.getProperty ("stateVersion"), 7);
             expectEquals (saved.getProperty ("sideChainVoicing").toString(), juce::String ("circuit"));
 
             // A version 5 session (no voicing saved): the feed-forward side chain, bit for bit as it sounded.
@@ -271,7 +271,7 @@ public:
             expect (dither->choices == juce::StringArray { "Off", "16-bit", "24-bit" }, "Off, 16-bit and 24-bit, as in the Maximiser");
             expectEquals (dither->getIndex(), 0, "off by default");
             expectEquals (dither->getVersionHint(), 5);
-            expectEquals (SongsmithOpticalLevellerProcessor::stateVersion, 6);
+            expectEquals (SongsmithOpticalLevellerProcessor::stateVersion, 7);
             base.circuitSideChain = false;   // audio-plugins#409: a version 4 session loads with the classic side chain, so compare like with like
             prepare (base, fs, 512);
             const auto plain = run (base, { in, in }, 512);
@@ -329,6 +329,43 @@ public:
             expect (run (bypassed, { in, in }, 512)[0] == in, "bypassed, the sound is bit-exact dry, with no dither");
         }
 
+        beginTest ("audio-plugins#421: Limit Response is flat in a new session and in a session saved before it, and is saved and restored");
+        {
+            SongsmithOpticalLevellerProcessor fresh;
+            expectEquals (fresh.getLimitResponse(), 0.0f, "a new instance is flat");
+            expectEquals (fresh.getEngineParams().limitResponse, 0.0f, "and tells the engine so");
+
+            setParam (fresh, Opt::limitResponseId, 60.0f);
+            expectWithinAbsoluteError (fresh.getEngineParams().limitResponse, 0.6f, 1.0e-6f, "60 % is 0.6 of the original's control");
+            const auto saved = fresh.createState();
+            expectEquals ((int) saved.getProperty ("stateVersion"), 7);
+
+            SongsmithOpticalLevellerProcessor reopened;
+            reopened.restoreFromValueTree (saved);
+            expectWithinAbsoluteError (reopened.getLimitResponse(), 0.6f, 1.0e-6f, "the setting comes back");
+
+            // A session saved before the control existed has no such parameter: it opens flat, even in an instance that was turned up.
+            auto older = saved.createCopy();
+            older.setProperty ("stateVersion", 6, nullptr);
+            older.removeChild (older.getChildWithProperty ("id", Opt::limitResponseId), nullptr);
+            SongsmithOpticalLevellerProcessor target;
+            setParam (target, Opt::limitResponseId, 80.0f);
+            target.restoreFromValueTree (older);
+            expectEquals (target.getLimitResponse(), 0.0f, "a version 6 session opens flat");
+
+            // And it sounds exactly as a new instance does with the control at zero.
+            const double rate = 48000.0;
+            const auto in = noise (96000, 0.5f, 77);
+            SongsmithOpticalLevellerProcessor a, b;
+            a.restoreFromValueTree (older);
+            for (auto* p : { &a, &b })
+            {
+                setParam (*p, Opt::peakReductionId, 70.0f);
+                prepare (*p, rate, 512);
+            }
+            expect (run (a, { in, in }, 512)[0] == run (b, { in, in }, 512)[0], "the older session is bit-identical to a new one at flat");
+        }
+
         beginTest ("Identity: the product name and the codes hosts store sessions under never change");
         {
             expectEquals (juce::String (JucePlugin_Name), juce::String ("Songsmith Optical Leveller"));
@@ -353,8 +390,9 @@ public:
                 { "auto_gain", 0.0f, 1.0f, 0.0f, "Auto Gain" },           // songsmithstudio#16, version 3
                 { "model", 0.0f, 2.0f, 0.0f, "Model" },                   // songsmithstudio#22, version 4: Silver, Grey, Solid State
                 { "dither", 0.0f, 2.0f, 0.0f, "Dither" },                 // audio-plugins#386, version 5: Off, 16-bit, 24-bit
+                { "limit_response", 0.0f, 100.0f, 0.0f, "Limit Response" },   // audio-plugins#421, version 7: flat
             };
-            expectEquals (p.getParameters().size(), (int) std::size (rows), "nine parameters, no more");
+            expectEquals (p.getParameters().size(), (int) std::size (rows), "ten parameters, no more");
             for (const auto& r : rows)
             {
                 auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p.apvts.getParameter (r.id));
@@ -1136,6 +1174,33 @@ public:
             expect (button.getWidth() >= Songsmith::UI::SetLevelsButton::widthToFit ("Set Levels") && button.getWidth() <= 140, "compact but wide enough for the ear and the words");
             expectGreaterOrEqual (button.getHeight(), 24, "easy to click");
             expect (juce::Rectangle<int> (0, 0, ed->getWidth(), ed->getHeight()).contains (button), "inside the editor");
+        }
+
+        beginTest ("Limit Response sits under Peak Reduction, named in full, readable, and changes only its own parameter (audio-plugins#421)");
+        for (int width : { Opt::EditorLayout::minWidth, Opt::EditorLayout::defaultWidth, 1920 })
+        {
+            SongsmithOpticalLevellerProcessor p;
+            prepare (p, 48000.0, 512);
+            auto ed = make (p, width);
+            const auto bar = ed->getLimitResponseSlider().getBounds();
+            const auto label = ed->getLimitResponseLabel().getBounds();
+            const auto peak = ed->getPeakReductionKnob().getBounds();
+            const auto context = "at width " + juce::String (width);
+            expectEquals (ed->getLimitResponseLabel().getText(), juce::String ("Limit Response"), context + ": the name is spelled out");
+            expect (bar.getY() >= peak.getBottom() - 10 && label.getY() >= peak.getBottom() - 10, context + ": below Peak Reduction and its value readout");
+            expect (label.getX() >= peak.getX() - 1 && bar.getRight() <= peak.getRight() + 1, context + ": within Peak Reduction's column");
+            expect (label.getRight() <= bar.getX(), context + ": the name sits left of the bar");
+            expect (! bar.intersects (ed->getGainKnob().getBounds()) && ! bar.intersects (ed->getSetLevelsButton().getBounds()), context + ": clear of Gain and Set Levels");
+            expectGreaterOrEqual (bar.getHeight(), 24, context + ": easy to grab");
+            expect (juce::Rectangle<int> (0, 0, Opt::EditorLayout::designWidth, Opt::EditorLayout::contentHeight).contains (bar), context + ": inside the faceplate");
+            expect (ed->getLimitResponseSlider().getTextFromValue (0.0) == "Flat", context + ": flat reads as Flat");
+            expect (ed->getLimitResponseSlider().getTextFromValue (40.0) == "40 %", context + ": 40 reads as 40 %");
+
+            const float peakBefore = getParam (p, Opt::peakReductionId), gainBefore = getParam (p, Opt::gainId);
+            ed->getLimitResponseSlider().setValue (55.0, juce::sendNotificationSync);
+            expectWithinAbsoluteError (getParam (p, Opt::limitResponseId), 55.0f, 0.01f, context + ": the bar sets Limit Response");
+            expectEquals (getParam (p, Opt::peakReductionId), peakBefore, context + ": Peak Reduction untouched");
+            expectEquals (getParam (p, Opt::gainId), gainBefore, context + ": Gain untouched");
         }
 
         beginTest ("Set Levels: listening, the ear, Apply, Cancel and Undo");

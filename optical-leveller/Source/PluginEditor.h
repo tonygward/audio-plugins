@@ -84,6 +84,8 @@ public:
 
     // Set Levels (songsmithstudio#19)
     juce::Button& getSetLevelsButton() noexcept { return setLevelsButton; }
+    juce::Slider& getLimitResponseSlider() noexcept { return limitResponseSlider; }   // audio-plugins#421
+    juce::Label& getLimitResponseLabel() noexcept { return limitResponseLabel; }
     Songsmith::UI::SetLevelsDialog& getSetLevelsDialog() noexcept { return levelsDialog; }
     const Opt::Calibration::Result& getLevelsResult() const noexcept { return levelsResult; }
     void beginListening();
@@ -178,6 +180,10 @@ private:
     juce::Label ditherLabel;
     juce::ComboBox ditherBox;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ditherAttachment;
+    // audio-plugins#421: the LA-2A's rear Limit response control, under Peak Reduction, the knob whose side chain it shapes.
+    juce::Label limitResponseLabel;
+    juce::Slider limitResponseSlider { juce::Slider::LinearBar, juce::Slider::TextBoxLeft };
+    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> limitResponseAttachment;
     juce::TooltipWindow tooltips { this, 600 };
 
     // Latency and the optional Processing Load readout, in the strip below the controls.

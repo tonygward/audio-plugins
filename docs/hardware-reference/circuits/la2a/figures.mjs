@@ -42,5 +42,12 @@ export function entries() {
     statement: `With the cell shorted the tap falls ${(-a.floorDb).toFixed(1)} dB and no further, because R7 and R6 form a divider on their own`,
     ...around(a.floorDb, 1.0),
   });
+  // audio-plugins#421: the Limit response control at its largest (R37 at 1 MOhm), relative to flat, at three frequencies.
+  for (const e of a.emphasis)
+    out.push({
+      ...base, id: `limit-response-${e.hz}hz`, quantity: 'limit_response_db', conditions: { hz: e.hz, amount: 1 }, units: 'dB',
+      statement: `With the Limit response control (R37) at its largest, the side chain's drive at ${e.hz} Hz is ${e.db.toFixed(1)} dB relative to R37 at zero (flat)`,
+      ...around(e.db, 0.5),
+    });
   return out;
 }
