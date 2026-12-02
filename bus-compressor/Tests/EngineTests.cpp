@@ -436,3 +436,156 @@ public:
 };
 
 static BusEngineTests busEngineTests;
+
+// audio-plugins#410: Auto release as the console's two-stage network. Written in bus-compressor/docs/engine.md "Auto release (BUS-02)".
+class BusAutoNetworkTests final : public juce::UnitTest
+{
+public:
+    BusAutoNetworkTests() : juce::UnitTest ("Bus Compressor: Auto release as the console's network (audio-plugins#410)", "BusCompressor") {}
+
+    static Params autoParams (bool circuit, int attack = 2, int ratio = 1)
+    {
+        auto p = base (0.0f, ratio, attack, autoReleaseIndex);
+        p.autoCircuit = circuit;
+        return p;
+    }
+
+    // Seconds for the reduction to fall by 'gone' (0 to 1) of where it was, after a hold at 'levelDb'.
+    static float releaseSeconds (double fs, const Params& p, double holdSeconds, float levelDb, float gone)
+    {
+        Engine e;
+        start (e, fs, p);
+        runConstant (e, levelDb, holdSeconds, fs);
+        std::vector<float> gr { e.getGainReductionDb() };
+        runConstant (e, -120.0f, 40.0, fs, &gr);
+        const float target = gr.front() * (1.0f - gone);
+        for (size_t i = 1; i < gr.size(); ++i)
+            if (gr[i] <= target)
+                return (float) ((double) i / fs);
+        return -1.0f;
+    }
+
+    void runTest() override
+    {
+        constexpr double fs = 48000.0;
+
+        beginTest ("The network's own two time constants: about 42 ms for the small capacitor's charge and about 4.2 s for the large one's");
+        {
+            expectWithinAbsoluteError (1.0 / autoNetworkRate (1.0, 1.0), 0.0416, 0.0015, "all the charge on the small capacitor");
+            expectWithinAbsoluteError (1.0 / autoNetworkRate (1.0, -0.0278), 4.1765, 0.15, "the slowest mode, with the large capacitor holding it");
+            expect (autoNetworkRate (1.0, 0.108) < autoNetworkRate (1.0, 1.0), "less on the small capacitor, slower to let go");
+            logMessage ("MEASURED network rates: short push " + juce::String (1.0 / autoNetworkRate (1.0, 1.0), 4) + " s, steady push (v1 share 0.108) "
+                        + juce::String (1.0 / autoNetworkRate (1.0, 0.108), 3) + " s, slow mode " + juce::String (1.0 / autoNetworkRate (1.0, -0.0278), 3) + " s");
+        }
+
+        beginTest ("Auto lets go quickly after a short push and slowly after a long one, from the passive parts alone");
+        {
+            const float shortHalf = releaseSeconds (fs, autoParams (true), 0.1, -8.0f, 0.5f);
+            const float longHalf = releaseSeconds (fs, autoParams (true), 10.0, -8.0f, 0.5f);
+            logMessage ("MEASURED Auto half release: after 0.1 s " + juce::String (shortHalf, 3) + " s, after 10 s " + juce::String (longHalf, 3) + " s");
+            expect (shortHalf > 0.0f && shortHalf < 0.06f, "a short push: half gone in " + juce::String (shortHalf) + " s");
+            expect (longHalf > 1.5f && longHalf < 3.5f, "a long push: half gone in " + juce::String (longHalf) + " s");
+            expect (longHalf > 30.0f * shortHalf, "so the long push is much slower");
+            Engine e;
+            start (e, fs, autoParams (true));
+            expect (e.getReleaseSeconds() < 0.05f, "at rest the time constant in use is the quick one");
+            runConstant (e, -8.0f, 10.0, fs);
+            runConstant (e, -120.0f, 0.2, fs);
+            expect (e.getReleaseSeconds() > 0.2f, "after a long push the time constant has grown: " + juce::String (e.getReleaseSeconds()) + " s");
+        }
+
+        beginTest ("The network is the same at any depth of reduction");
+        {
+            const float deep = releaseSeconds (fs, autoParams (true), 2.0, -4.0f, 0.5f);
+            const float light = releaseSeconds (fs, autoParams (true), 2.0, -10.0f, 0.5f);
+            expect (std::abs (deep - light) < 0.06f * deep, "half release after 2 s at two depths: " + juce::String (deep, 3) + " and " + juce::String (light, 3) + " s");
+        }
+
+        beginTest ("It holds at every sample rate");
+        for (double rate : { 44100.0, 48000.0, 96000.0 })
+        {
+            const float half = releaseSeconds (rate, autoParams (true), 2.0, -8.0f, 0.5f);
+            expect (half > 2.0f && half < 2.4f, "half release after 2 s at " + juce::String (rate) + " Hz: " + juce::String (half, 3) + " s");
+        }
+
+        beginTest ("The four fixed releases are the same with the setting on or off, bit for bit");
+        {
+            std::mt19937 rng (7);
+            std::uniform_real_distribution<float> dist (-0.6f, 0.6f);
+            std::vector<float> in (48000);
+            for (auto& s : in) s = dist (rng);
+            for (int release = 0; release < autoReleaseIndex; ++release)
+            {
+                auto render = [&] (bool circuit)
+                {
+                    Engine e;
+                    auto p = base (-6.0f, 1, 3, release);
+                    p.autoCircuit = circuit;
+                    start (e, fs, p);
+                    auto out = in;
+                    float* ch[] = { out.data() };
+                    e.process (ch, 1, (int) out.size());
+                    return out;
+                };
+                expect (render (true) == render (false), "release step " + juce::String (release));
+            }
+        }
+
+        beginTest ("Block-size independence, one gain for both channels, silence, and damaged input, with the network");
+        {
+            std::mt19937 rng (13);
+            std::uniform_real_distribution<float> dist (-0.7f, 0.7f);
+            std::vector<float> in (48000 * 3);
+            for (auto& s : in) s = dist (rng);
+            Engine whole;
+            start (whole, fs, autoParams (true, 3, 0));
+            auto reference = in;
+            float* wholeCh[] = { reference.data() };
+            whole.process (wholeCh, 1, (int) reference.size());
+            for (int block : { 1, 7, 64, 480, 1000 })
+            {
+                Engine e;
+                start (e, fs, autoParams (true, 3, 0));
+                auto out = in;
+                for (size_t pos = 0; pos < out.size(); pos += (size_t) block)
+                {
+                    float* ch[] = { out.data() + pos };
+                    e.process (ch, 1, (int) std::min<size_t> ((size_t) block, out.size() - pos));
+                }
+                expect (out == reference, "bit-identical at a block size of " + juce::String (block));
+            }
+
+            Engine st;
+            start (st, fs, autoParams (true));
+            std::vector<float> left (9600), right (9600);
+            for (size_t i = 0; i < left.size(); ++i) { left[i] = 0.8f * ((i & 1) ? -1.0f : 1.0f); right[i] = 0.1f * ((i & 1) ? -1.0f : 1.0f); }
+            float* both[] = { left.data(), right.data() };
+            st.process (both, 2, (int) left.size());
+            expectWithinAbsoluteError (std::abs (left.back()) / 0.8f, std::abs (right.back()) / 0.1f, 1.0e-5f, "the same gain on both channels");
+
+            Engine quiet;
+            start (quiet, fs, autoParams (true));
+            std::vector<float> silence (48000, 0.0f);
+            float* sc[] = { silence.data() };
+            quiet.process (sc, 1, (int) silence.size());
+            expect (std::all_of (silence.begin(), silence.end(), [] (float s) { return s == 0.0f; }), "silence stays silent");
+            expectEquals (quiet.getGainReductionDb(), 0.0f, "and takes off no gain");
+
+            Engine bad;
+            start (bad, fs, autoParams (true));
+            std::vector<float> junk (4000, 0.3f);
+            junk[10] = std::numeric_limits<float>::infinity();
+            junk[20] = std::numeric_limits<float>::quiet_NaN();
+            junk[30] = 1.0e6f;
+            float* jc[] = { junk.data() };
+            bad.process (jc, 1, (int) junk.size());
+            std::vector<float> after (4000, 0.2f);
+            float* ac[] = { after.data() };
+            bad.process (ac, 1, (int) after.size());
+            expect (std::isfinite (bad.getGainReductionDb()) && std::isfinite (after.back()), "it recovers from damaged input");
+            expect (std::isfinite (bad.getReleaseSeconds()), "and its time constant stays finite");
+        }
+    }
+};
+
+static BusAutoNetworkTests busAutoNetworkTests;

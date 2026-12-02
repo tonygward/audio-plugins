@@ -527,6 +527,7 @@ void SongsmithBusCompressorEditor::beginListening()
     levelsSettings.ratioIndex = juce::roundToInt (value (ratioId));
     levelsSettings.attackIndex = juce::roundToInt (value (attackId));
     levelsSettings.releaseIndex = juce::roundToInt (value (releaseId));
+    levelsSettings.autoCircuit = proc.circuitAutoRelease.load();   // audio-plugins#410: propose with the release the plugin has now
     levelsResult = {};
     levelsDialog.setTargetValue (proc.setLevelsTargetDb.load());
     proc.levelCapture.start();

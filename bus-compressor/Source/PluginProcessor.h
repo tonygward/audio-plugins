@@ -21,7 +21,9 @@ public:
     // Bump it when the meaning of saved data changes, and migrate in restoreFromValueTree().
     // 2 = adds Output Trim and Auto Gain (songsmithstudio#16): a session saved before them opens at 0 dB with Auto Gain off, as it sounded.
     // 3 = adds Dither and Oversampling (audio-plugins#393): a session saved before them opens with both Off, as it sounded.
-    static constexpr int stateVersion = 3;
+    // 4 = Auto release as the console's two-stage network (audio-plugins#410), stored as the "autoReleaseVoicing" property: a session saved before keeps
+    //     the earlier Auto release it was mixed with.
+    static constexpr int stateVersion = 4;
 
     SongsmithBusCompressorProcessor();
     ~SongsmithBusCompressorProcessor() override;
@@ -95,11 +97,15 @@ public:
     int getActiveOversamplingIndex() const noexcept { return osActive; }
     int getOversamplingIndex() const noexcept { return juce::jlimit (0, 2, juce::roundToInt (oversamplingRaw->load (std::memory_order_relaxed))); }   // the setting
 
+    // audio-plugins#410: true = Auto release follows the console's time constants network (every new instance); false = the earlier Auto law (sessions saved
+    // before). Saved as a property, not a parameter: no control on screen.
+    std::atomic<bool> circuitAutoRelease { true };
+
     juce::ValueTree createState();
     void restoreFromValueTree (const juce::ValueTree& saved);
 
     static constexpr double bypassFadeSeconds = 0.02;
-    static inline const juce::Identifier versionId { "stateVersion" }, uiId { "UI" };
+    static inline const juce::Identifier versionId { "stateVersion" }, uiId { "UI" }, autoVoicingId { "autoReleaseVoicing" };
 
 private:
     juce::AudioParameterBool* bypassParam = nullptr;

@@ -37,6 +37,7 @@ namespace SongsmithBus
         int   attackIndex   = 4;      // into attackMilliseconds
         int   releaseIndex  = 4;      // into releaseSeconds (the last is Auto)
         float makeupDb      = 0.0f;   // 0 to 15
+        bool  autoCircuit   = false;  // audio-plugins#410: Auto release as the console's two-stage network (see autoNetworkRate). Off for sessions saved before
     };
 
     inline constexpr float minThresholdDial = -15.0f, maxThresholdDial = 15.0f;
@@ -52,6 +53,28 @@ namespace SongsmithBus
     inline constexpr float autoFastSeconds = 0.1f, autoSlowSeconds = 1.2f;   // Auto release: the quickest and the slowest let-go
     inline constexpr float autoDepthSeconds = 1.5f;     // how slowly Auto notices that the compressor has been working hard for a while
     inline constexpr float autoFullDb = 6.0f;           // a held reduction this deep makes Auto release as slow as it gets
+
+    // --- Auto release from the console's time constants card (audio-plugins#410) -------------------------------------------
+    // SSL drawing 82E27 ("Compressor Time Constants"), as redrawn by Gyraf: the Auto position puts a second timing network on the
+    // control voltage's node T: C1 (0.47 uF) in parallel with R7 (91 kOhm), in series with C2 (6.8 uF) in parallel with R8
+    // (750 kOhm), to ground; R13 (3.3 MOhm) also loads the node. (91 kOhm goes with the SMALL capacitor and 750 kOhm with the
+    // LARGE one: the pairing quoted on Gyraf's page, "91k+6u8 and 750k+u47", is the other way round to the drawing.) The gain
+    // cell is decibel-linear (the THAT 2180's 6.1 mV per dB, the dbx 202's equivalent), so the node's voltage is the gain
+    // reduction in dB and the network's behaviour is the same at any depth. With v1 the voltage across C1:
+    //     v1' = ( C2 r' + r / R8 - v1 (1 / R8 + 1 / R7) ) / (C1 + C2)         while the node follows r, the reduction
+    //     r'  = -( r (1 / C1 + 1 / C2) / R13 + v1 / (R7 C1) + (r - v1) / (R8 C2) )   when it is left to release
+    // so a short push charges mostly the small capacitor, which lets go in about 40 ms, and a long push charges the large one,
+    // whose charge lasts seconds: a programme-dependent release from the passive parts alone. Values read from the scan, not
+    // yet checked by a person: docs/hardware-reference/circuits/ssl-g-bus/README.md.
+    inline constexpr double autoC1 = 0.47e-6, autoR7 = 91000.0, autoC2 = 6.8e-6, autoR8 = 750000.0, autoR13 = 3.3e6;
+
+    // The rate (per second) at which a reduction of r dB lets go when v1 of it is held on the small capacitor.
+    inline double autoNetworkRate (double r, double v1) noexcept
+    {
+        const double share = r > 1.0e-3 ? juce::jlimit (-0.1, 1.0, v1 / r) : 1.0;   // the part of the node's voltage on C1
+        const double rate = (1.0 / autoC1 + 1.0 / autoC2) / autoR13 + share / (autoR7 * autoC1) + (1.0 - share) / (autoR8 * autoC2);
+        return juce::jmax (0.05, rate);
+    }
 
     inline float clampDial (float dial) noexcept { return juce::jlimit (minThresholdDial, maxThresholdDial, dial); }
     inline float thresholdDbfs (float dial) noexcept { return dialZeroDbfs + clampDial (dial); }
@@ -125,6 +148,8 @@ namespace SongsmithBus
         {
             peak = 0.0f;
             reduction = depthDb = 0.0f;
+            autoV1 = 0.0f;
+            lastControlReduction = 0.0f;
             stepCounter = 0;
             maxReduction = 0.0f;
             makeup.setCurrentAndTargetValue (juce::Decibels::decibelsToGain (params.makeupDb));
@@ -137,6 +162,7 @@ namespace SongsmithBus
             params.attackIndex = juce::jlimit (0, (int) attackMilliseconds.size() - 1, p.attackIndex);
             params.releaseIndex = juce::jlimit (0, (int) releaseSeconds.size() - 1, p.releaseIndex);
             params.makeupDb = juce::jlimit (minMakeupDb, maxMakeupDb, p.makeupDb);
+            params.autoCircuit = p.autoCircuit;
             makeup.setTargetValue (juce::Decibels::decibelsToGain (params.makeupDb));
             updateTimes();
         }
@@ -200,7 +226,9 @@ namespace SongsmithBus
         // The release time constant in seconds now in use (for Auto it moves with how hard the compressor has been working).
         float getReleaseSeconds() const noexcept
         {
-            return params.releaseIndex == autoReleaseIndex ? autoSecondsFor (depthDb) : releaseSeconds[(size_t) params.releaseIndex];
+            if (params.releaseIndex != autoReleaseIndex)
+                return releaseSeconds[(size_t) params.releaseIndex];
+            return params.autoCircuit ? (float) (1.0 / autoNetworkRate ((double) reduction, (double) autoV1)) : autoSecondsFor (depthDb);
         }
 
         float getAutoDepthDb() const noexcept { return depthDb; }
@@ -232,7 +260,17 @@ namespace SongsmithBus
             depthDb += (reduction - depthDb) * (1.0f - std::exp (-stepSeconds / autoDepthSeconds));
             if (depthDb < 1.0e-6f)
                 depthDb = 0.0f;
-            if (params.releaseIndex == autoReleaseIndex)
+            if (params.releaseIndex == autoReleaseIndex && params.autoCircuit)
+            {
+                // audio-plugins#410: the node follows the reduction, and the voltage across the small capacitor follows the node.
+                const double dt = (double) stepSeconds, r = (double) reduction, change = r - (double) lastControlReduction;
+                autoV1 += (float) ((autoC2 * change + (r / autoR8 - (double) autoV1 * (1.0 / autoR8 + 1.0 / autoR7)) * dt) / (autoC1 + autoC2));
+                if (std::abs (autoV1) < 1.0e-9f)
+                    autoV1 = 0.0f;
+                lastControlReduction = reduction;
+                releaseCoef = 1.0f - (float) std::exp (-autoNetworkRate (r, (double) autoV1) / sampleRate);   // per sample, as coefficient() gives
+            }
+            else if (params.releaseIndex == autoReleaseIndex)
                 releaseCoef = coefficient (autoSecondsFor (depthDb));
         }
 
@@ -241,6 +279,7 @@ namespace SongsmithBus
         float detectorCoef = 0.0f, attackCoef = 0.0f, releaseCoef = 0.0f;
         int controlStep = 15, stepCounter = 0;
         float peak = 0.0f, reduction = 0.0f, depthDb = 0.0f, maxReduction = 0.0f;
+        float autoV1 = 0.0f, lastControlReduction = 0.0f;   // audio-plugins#410: the voltage on the small capacitor, and the reduction at the last step
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> makeup { 1.0f };
     };
 }

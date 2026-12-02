@@ -132,6 +132,7 @@ SongsmithPassive::Params SongsmithPassiveEQProcessor::getEngineParams() const no
     p.highCutFrequencyIndex   = juce::roundToInt (highCutFrequencyRaw->load (std::memory_order_relaxed));
     p.highCutDb               = highCutRaw->load (std::memory_order_relaxed);
     p.circuit                 = circuitToneShaper.load (std::memory_order_relaxed);
+    p.filterCircuit           = circuitFilter.load (std::memory_order_relaxed);   // audio-plugins#416
     p.mode                    = (SongsmithPassive::Mode) juce::jlimit (0, SongsmithPassive::numModes - 1, juce::roundToInt (modeRaw->load (std::memory_order_relaxed)));
     p.midLowFrequencyIndex    = juce::roundToInt (midLowFrequencyRaw->load (std::memory_order_relaxed));
     p.midLowBoostDb           = midLowBoostRaw->load (std::memory_order_relaxed);
@@ -376,6 +377,7 @@ juce::ValueTree SongsmithPassiveEQProcessor::createState()
     auto state = apvts.copyState();
     state.setProperty (versionId, stateVersion, nullptr);
     state.setProperty (voicingId, circuitToneShaper.load() ? "circuit" : "classic", nullptr);
+    state.setProperty (filterVoicingId, circuitFilter.load() ? "circuit" : "classic", nullptr);   // audio-plugins#416
 
     juce::ValueTree ui (uiId);
     ui.setProperty ("editorWidth", editorWidth.load(), nullptr);
@@ -433,6 +435,8 @@ void SongsmithPassiveEQProcessor::restoreFromValueTree (const juce::ValueTree& s
 
     // PEQ-07 (version 8): sessions saved before keep the classic Tone Shaper curves they were mixed with.
     circuitToneShaper.store (savedVersion >= 8 ? saved.getProperty (voicingId, "circuit").toString() != "classic" : false);
+    // audio-plugins#416: a session saved before version 9 keeps the 12 dB per octave Frequency Filter it was made with.
+    circuitFilter.store (savedVersion >= 9 ? saved.getProperty (filterVoicingId, "circuit").toString() != "classic" : false);
 
     apvts.replaceState (fresh);
     history.clear();   // a loaded session starts with a clean Undo history

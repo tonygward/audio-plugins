@@ -261,6 +261,142 @@
       "min": 0.5,
       "max": 40,
       "note": "The level where 0.25 dB of reduction starts, at 10:1 minus at 2:1: positive means compression starts lower at 2:1."
+    },
+    {
+      "unit": "SSL G series bus compressor",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/ssl-g-bus/figures.mjs",
+      "source": "Auto release network simulated from the SSL \"Compressor Time Constants\" drawing 82E27, as redrawn by Gyraf",
+      "url": "https://gyraf.dk/gy_pd/ssl/ssl_82e27.gif",
+      "id": "auto-release-t50-hold-0.1s",
+      "quantity": "auto_release_seconds",
+      "conditions": {
+        "holdSeconds": 0.1,
+        "fractionGone": 0.5
+      },
+      "units": "s",
+      "statement": "After 0.1 s of reduction, Auto lets go half of it in 0.039 s (the two-stage network of drawing 82E27)",
+      "min": 0.033,
+      "max": 0.045
+    },
+    {
+      "unit": "SSL G series bus compressor",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/ssl-g-bus/figures.mjs",
+      "source": "Auto release network simulated from the SSL \"Compressor Time Constants\" drawing 82E27, as redrawn by Gyraf",
+      "url": "https://gyraf.dk/gy_pd/ssl/ssl_82e27.gif",
+      "id": "auto-release-t50-hold-0.5s",
+      "quantity": "auto_release_seconds",
+      "conditions": {
+        "holdSeconds": 0.5,
+        "fractionGone": 0.5
+      },
+      "units": "s",
+      "statement": "After 0.5 s of reduction, Auto lets go half of it in 0.207 s (the two-stage network of drawing 82E27)",
+      "min": 0.195,
+      "max": 0.219
+    },
+    {
+      "unit": "SSL G series bus compressor",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/ssl-g-bus/figures.mjs",
+      "source": "Auto release network simulated from the SSL \"Compressor Time Constants\" drawing 82E27, as redrawn by Gyraf",
+      "url": "https://gyraf.dk/gy_pd/ssl/ssl_82e27.gif",
+      "id": "auto-release-t50-hold-2s",
+      "quantity": "auto_release_seconds",
+      "conditions": {
+        "holdSeconds": 2,
+        "fractionGone": 0.5
+      },
+      "units": "s",
+      "statement": "After 2 s of reduction, Auto lets go half of it in 2.168 s (the two-stage network of drawing 82E27)",
+      "min": 2.038,
+      "max": 2.298
+    },
+    {
+      "unit": "SSL G series bus compressor",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/ssl-g-bus/figures.mjs",
+      "source": "Auto release network simulated from the SSL \"Compressor Time Constants\" drawing 82E27, as redrawn by Gyraf",
+      "url": "https://gyraf.dk/gy_pd/ssl/ssl_82e27.gif",
+      "id": "auto-release-t50-hold-10s",
+      "quantity": "auto_release_seconds",
+      "conditions": {
+        "holdSeconds": 10,
+        "fractionGone": 0.5
+      },
+      "units": "s",
+      "statement": "After 10 s of reduction, Auto lets go half of it in 2.301 s (the two-stage network of drawing 82E27)",
+      "min": 2.163,
+      "max": 2.439
+    },
+    {
+      "unit": "SSL G series bus compressor",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/ssl-g-bus/figures.mjs",
+      "source": "Auto release network simulated from the SSL \"Compressor Time Constants\" drawing 82E27, as redrawn by Gyraf",
+      "url": "https://gyraf.dk/gy_pd/ssl/ssl_82e27.gif",
+      "id": "auto-release-t90-hold-0.1s",
+      "quantity": "auto_release_seconds",
+      "conditions": {
+        "holdSeconds": 0.1,
+        "fractionGone": 0.9
+      },
+      "units": "s",
+      "statement": "After 0.1 s of reduction, Auto lets go nine tenths of it in 2.612 s (the two-stage network of drawing 82E27)",
+      "min": 2.481,
+      "max": 2.742
+    },
+    {
+      "unit": "SSL G series bus compressor",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/ssl-g-bus/figures.mjs",
+      "source": "Auto release network simulated from the SSL \"Compressor Time Constants\" drawing 82E27, as redrawn by Gyraf",
+      "url": "https://gyraf.dk/gy_pd/ssl/ssl_82e27.gif",
+      "id": "auto-release-t90-hold-0.5s",
+      "quantity": "auto_release_seconds",
+      "conditions": {
+        "holdSeconds": 0.5,
+        "fractionGone": 0.9
+      },
+      "units": "s",
+      "statement": "After 0.5 s of reduction, Auto lets go nine tenths of it in 6.901 s (the two-stage network of drawing 82E27)",
+      "min": 6.556,
+      "max": 7.246
+    },
+    {
+      "unit": "SSL G series bus compressor",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/ssl-g-bus/figures.mjs",
+      "source": "Auto release network simulated from the SSL \"Compressor Time Constants\" drawing 82E27, as redrawn by Gyraf",
+      "url": "https://gyraf.dk/gy_pd/ssl/ssl_82e27.gif",
+      "id": "auto-release-t90-hold-2s",
+      "quantity": "auto_release_seconds",
+      "conditions": {
+        "holdSeconds": 2,
+        "fractionGone": 0.9
+      },
+      "units": "s",
+      "statement": "After 2 s of reduction, Auto lets go nine tenths of it in 8.890 s (the two-stage network of drawing 82E27)",
+      "min": 8.445,
+      "max": 9.334
+    },
+    {
+      "unit": "SSL G series bus compressor",
+      "kind": "circuit",
+      "model": "docs/hardware-reference/circuits/ssl-g-bus/figures.mjs",
+      "source": "Auto release network simulated from the SSL \"Compressor Time Constants\" drawing 82E27, as redrawn by Gyraf",
+      "url": "https://gyraf.dk/gy_pd/ssl/ssl_82e27.gif",
+      "id": "auto-release-t90-hold-10s",
+      "quantity": "auto_release_seconds",
+      "conditions": {
+        "holdSeconds": 10,
+        "fractionGone": 0.9
+      },
+      "units": "s",
+      "statement": "After 10 s of reduction, Auto lets go nine tenths of it in 9.023 s (the two-stage network of drawing 82E27)",
+      "min": 8.571,
+      "max": 9.474
     }
   ]
 }

@@ -34,6 +34,19 @@ namespace SongsmithPassive
         }
     }
 
+    // audio-plugins#416: a first-order section by the bilinear transform with the corner pre-warped, so it is 3.01 dB down at f.
+    Biquad makeFirstOrderLowPass (double fs, double f) noexcept
+    {
+        const double k = std::tan (pi * limitFrequency (f, fs) / fs);
+        return normalise (k, k, 0.0, 1.0 + k, k - 1.0, 0.0);
+    }
+
+    Biquad makeFirstOrderHighPass (double fs, double f) noexcept
+    {
+        const double k = std::tan (pi * limitFrequency (f, fs) / fs);
+        return normalise (1.0, -1.0, 0.0, 1.0 + k, k - 1.0, 0.0);
+    }
+
     Biquad makeLowShelf (double fs, double f, double q, double gainDb) noexcept
     {
         const double A = std::pow (10.0, gainDb / 40.0), w = 2.0 * pi * limitFrequency (f, fs) / fs;
@@ -103,6 +116,24 @@ namespace SongsmithPassive
                 break;
 
             case Mode::frequencyFilter:
+                if (p.filterCircuit)
+                {
+                    // audio-plugins#416: the HLF-3C's constant-K tee sections are third-order Butterworth alignments: a second-order
+                    // section at Q 1 and a first-order section at the same corner (docs/hardware-reference/circuits/hlf3c).
+                    if (p.highPassIndex > 0)
+                    {
+                        const double f = highPassFrequencies[(size_t) p.highPassIndex];
+                        s[0] = makeHighPass (fs, f, butterworth3Q);
+                        s[2] = makeFirstOrderHighPass (fs, f);
+                    }
+                    if (p.lowPassIndex > 0)
+                    {
+                        const double f = lowPassFrequencies[(size_t) p.lowPassIndex];
+                        s[1] = makeLowPass (fs, f, butterworth3Q);
+                        s[3] = makeFirstOrderLowPass (fs, f);
+                    }
+                    break;
+                }
                 if (p.highPassIndex > 0)
                     s[0] = makeHighPass (fs, highPassFrequencies[(size_t) p.highPassIndex], filterQ);
                 if (p.lowPassIndex > 0)
@@ -186,6 +217,7 @@ namespace SongsmithPassive
         params.highCutFrequencyIndex   = juce::jlimit (0, (int) highCutFrequencies.size() - 1, p.highCutFrequencyIndex);
         params.mode = (int) p.mode >= 0 && (int) p.mode < numModes ? p.mode : Mode::toneShaper;
         params.circuit = p.circuit;
+        params.filterCircuit = p.filterCircuit;
         params.midLowFrequencyIndex  = juce::jlimit (0, (int) midLowFrequencies.size() - 1, p.midLowFrequencyIndex);
         params.midDipFrequencyIndex  = juce::jlimit (0, (int) midDipFrequencies.size() - 1, p.midDipFrequencyIndex);
         params.midHighFrequencyIndex = juce::jlimit (0, (int) midHighFrequencies.size() - 1, p.midHighFrequencyIndex);
@@ -202,7 +234,7 @@ namespace SongsmithPassive
 
         // A switch moved while sound is passing: keep the filters as they were and fade to the new ones.
         // Only the controls of the mode in use count: a switch of another mode changes nothing you can hear.
-        const bool modeChanged = before.mode != params.mode || before.circuit != params.circuit;
+        const bool modeChanged = before.mode != params.mode || before.circuit != params.circuit || before.filterCircuit != params.filterCircuit;
         bool switchMoved = modeChanged;
         switch (params.mode)
         {
