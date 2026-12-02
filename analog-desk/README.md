@@ -82,3 +82,13 @@ cmake -S analog-desk -B analog-desk/build -G "Visual Studio 18 2026" -A x64 -DJU
 cmake --build analog-desk/build --config Release
 .\analog-desk\build\AnalogDeskTests_artefacts\Release\AnalogDeskTests.exe
 ```
+
+## Pictures, tactile knobs and band colours (audio-plugins#431)
+
+Layout, parameters, presets and sound are unchanged. Each switch has a small line picture before its label, in the suite's single-weight style (`shared/Source/SongsmithButtonIcons.h`): Gate On (a gated signal), Expander (an expander curve), Fast Attack (a bolt), Soft Knee (a gradual bend), After Equaliser (a bell, then a block), Dynamics On and Equaliser On (a power ring), Bell (a bell when on, a shelf when off), Bypass and Auto Gain. A label that would not fit beside its picture is set at 12 px, the suite's smallest size. The Compressor column's switches are 14 units wider (it had 18 spare inside its module) so After Equaliser fits. Every knob cap has fine radial machining and a knurled rim, not the panel's horizontal grain, and each equaliser band's Gain, Frequency and Q knobs carry the band's colour (low silver-grey, low-mid cyan, high-mid green, high red) on a ring inside the rim and a faint tint of the face, so it shows at zero gain too. Tests: "Button pictures, tactile knobs and band colours (audio-plugins#431)".
+
+| Before | After |
+|---|---|
+| ![Before](docs/images/desk-431-before.png) | ![After](docs/images/desk-431-after.png) |
+
+Not yet verified in a DAW.

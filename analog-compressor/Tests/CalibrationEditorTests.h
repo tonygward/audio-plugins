@@ -53,7 +53,10 @@ struct CalibrationEditorTests final : juce::UnitTest
             const auto before = snapshot();
 
             const float in0 = getParam (p, ID::input);
-            button.onClick();   // start listening
+            button.onClick();   // audio-plugins#432: opens the choices, does not listen
+            expect (e.getLevelsStage() == Stage::setup, "the button opens the setup dialog, not the analysis");
+            expect (! e.getSetLevelsCancelButton().getButtonText().isEmpty() && e.getSetLevelsActionButton().getButtonText() == "Start Listening");
+            e.getSetLevelsActionButton().onClick();   // Start Listening
             expect (e.getLevelsStage() == Stage::listening);
             expect (e.getSetLevelsPanel().isVisible() && e.getSetLevelsCancelButton().isVisible(), "the panel opens, with Cancel in it");
             expect (e.getSetLevelsActionButton().isVisible());
@@ -84,6 +87,7 @@ struct CalibrationEditorTests final : juce::UnitTest
             p.prepareToPlay (fs, 512);
             SongsmithAnalogCompressorEditor e (p);
             e.getSetLevelsButton().onClick();
+            e.getSetLevelsActionButton().onClick();   // Start Listening (audio-plugins#432: the button opens the choices first)
             play (p, sustained (fs, 6.0, 0.1f));
             e.getSetLevelsActionButton().onClick();   // Finish Listening
             expect (e.getLevelsStage() == Stage::proposal);
@@ -143,6 +147,7 @@ struct CalibrationEditorTests final : juce::UnitTest
             expect (content.getIndexOfChildComponent (&e.getSetLevelsScrim()) < content.getIndexOfChildComponent (&e.getSetLevelsPanel()), "the scrim is under the panel");
             expect (content.getIndexOfChildComponent (&e.getSetLevelsPanel()) == content.getNumChildComponents() - 1, "and the panel is on top");
 
+            e.getSetLevelsActionButton().onClick();   // Start Listening
             play (p, sustained (fs, 6.0, 0.1f));
             e.getSetLevelsActionButton().onClick();   // Finish Listening
             e.getSetLevelsActionButton().onClick();   // Apply
@@ -193,6 +198,7 @@ struct CalibrationEditorTests final : juce::UnitTest
             SongsmithAnalogCompressorEditor e (p);
             set (p, ID::input, 3.0f);
             e.getSetLevelsButton().onClick();
+            e.getSetLevelsActionButton().onClick();   // Start Listening (audio-plugins#432: the button opens the choices first)
             play (p, Signal ((size_t) (fs * 4.0), 0.0f));
             e.getSetLevelsActionButton().onClick();
             expect (e.getLevelsResult().status == FET::Calibration::Status::silent);
@@ -210,6 +216,7 @@ struct CalibrationEditorTests final : juce::UnitTest
             p.prepareToPlay (fs, 512);
             SongsmithAnalogCompressorEditor e (p);
             e.getSetLevelsButton().onClick();
+            e.getSetLevelsActionButton().onClick();   // Start Listening (audio-plugins#432: the button opens the choices first)
             play (p, sustained (fs, 4.0, 0.1f));
             set (p, ID::output, -6.0f);   // automation or the musician moves Output mid-way
             e.getSetLevelsActionButton().onClick();   // Finish Listening
@@ -218,6 +225,7 @@ struct CalibrationEditorTests final : juce::UnitTest
             expectWithinAbsoluteError (getParam (p, ID::output), -6.0f, 0.011f);
 
             e.getSetLevelsButton().onClick();   // try again
+            e.getSetLevelsActionButton().onClick();   // Start Listening (audio-plugins#432: the button opens the choices first)
             play (p, sustained (fs, 4.0, 0.1f));
             e.getSetLevelsActionButton().onClick();
             expect (e.getLevelsStage() == Stage::proposal);

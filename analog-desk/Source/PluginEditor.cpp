@@ -62,6 +62,7 @@ namespace
     juce::Rectangle<int> toggleRect (const juce::String& id)
     {
         const int h = lineHeight, w = EL::cellWidth - 4;
+        const int wRight = w + 14;   // audio-plugins#431: the Compressor column has 18 units spare inside its module; room for the picture beside "After Equaliser"
         const int base = EL::moduleTop + EL::headerHeight + 3, row1 = base + EL::toggleRowHeight, row2 = row1 + EL::toggleRowHeight;   // base is the row of band and column names
         const int row3 = row2 + EL::toggleRowHeight;
         // module headers: the module's own switch at the right
@@ -71,10 +72,10 @@ namespace
         // Dynamics: Gate On and Expander on the left; Soft Knee and After Equaliser on the right
         if (id == gateOnId)       return { EL::dynamicsX + 10, row1, w, h };
         if (id == gateExpanderId) return { EL::dynamicsX + 10, row2, w, h };
-        if (id == compKneeId)     return { EL::dynamicsX + 10 + EL::cellWidth, row1, w, h };
-        if (id == afterEqId)      return { EL::dynamicsX + 10 + EL::cellWidth, row2, w, h };
+        if (id == compKneeId)     return { EL::dynamicsX + 10 + EL::cellWidth, row1, wRight, h };
+        if (id == afterEqId)      return { EL::dynamicsX + 10 + EL::cellWidth, row2, wRight, h };
         if (id == gateFastAttackId) return { EL::dynamicsX + 10, row3, w, h };
-        if (id == compFastAttackId) return { EL::dynamicsX + 10 + EL::cellWidth, row3, w, h };
+        if (id == compFastAttackId) return { EL::dynamicsX + 10 + EL::cellWidth, row3, wRight, h };
         // Equaliser: Bell on the Low and High bands, under the band names
         if (id == lfBellId) return { EL::eqX + 10 + 46, base, 52, h };
         if (id == hfBellId) return { EL::eqX + 10 + 3 * EL::cellWidth + 46, base, 52, h };
@@ -216,10 +217,25 @@ SongsmithAnalogDeskEditor::SongsmithAnalogDeskEditor (SongsmithAnalogDeskProcess
     {
         const juce::String name (id);
         auto& k = knobs[(size_t) index];
-        if (name.startsWith ("lf_"))        k.setAccent (lowBand);
-        else if (name.startsWith ("lmf_"))  k.setAccent (lowMidBand);
-        else if (name.startsWith ("hmf_"))  k.setAccent (highMidBand);
-        else if (name.startsWith ("hf_"))   k.setAccent (highBand);
+        if (name.startsWith ("lf_"))        k.setBand (lowBand);
+        else if (name.startsWith ("lmf_"))  k.setBand (lowMidBand);
+        else if (name.startsWith ("hmf_"))  k.setBand (highMidBand);
+        else if (name.startsWith ("hf_"))   k.setBand (highBand);
+    }
+
+    // audio-plugins#431: a picture before each switch's label, in the suite's line style; the label and the on and off look stay.
+    {
+        using Icon = Songsmith::UI::ButtonIcon;
+        const std::pair<const char*, Icon> pictures[] = {
+            { eqOnId, Icon::power }, { dynamicsOnId, Icon::power }, { gateOnId, Icon::gate }, { gateExpanderId, Icon::expander },
+            { compFastAttackId, Icon::fastAttack }, { gateFastAttackId, Icon::fastAttack }, { compKneeId, Icon::softKnee },
+            { afterEqId, Icon::afterEqualiser }, { lfBellId, Icon::bell }, { hfBellId, Icon::bell } };
+        for (auto& t : toggles)
+            for (const auto& [id, icon] : pictures)
+                if (t.parameterId == id)
+                    Songsmith::UI::setButtonIcon (t.button, icon);
+        Songsmith::UI::setButtonIcon (bypassButton, Icon::bypass);
+        Songsmith::UI::setButtonIcon (outputPanel.getAutoGain(), Icon::autoGain);
     }
 
     bypassButton.setClickingTogglesState (true);

@@ -23,7 +23,12 @@ namespace FET::Calibration
     inline constexpr double maxCaptureSeconds = 12.0;
     inline constexpr double minCaptureSeconds = 3.0;       // shorter than this is too little to judge
     inline constexpr float targetReductionDb = 3.0f;       // the middle of 2 to 4 dB
-    inline constexpr float acceptableLowDb = 2.0f, acceptableHighDb = 4.0f;
+    inline constexpr float acceptableLowDb = 2.0f, acceptableHighDb = 4.0f;   // around the default target
+    // audio-plugins#432: the target is the musician's (or an instrument's recommendation); what counts as reached is within a decibel
+    // either side of it, which is exactly the old 2 to 4 dB at the default 3 dB.
+    inline constexpr float targetWindowDb = 1.0f;
+    inline float acceptableLow (float targetDb) noexcept  { return juce::jmax (0.1f, targetDb - targetWindowDb); }
+    inline float acceptableHigh (float targetDb) noexcept { return targetDb + targetWindowDb; }
     inline constexpr float silenceRmsDb = -80.0f;          // quieter than this (whole capture) counts as silence;
                                                            // Input can add 48 dB, so quieter sound can still be reached
     inline constexpr float clipPeakDb = -0.1f;
@@ -168,14 +173,14 @@ namespace FET::Calibration
         Replay best;
         Status status = Status::good;
         const Replay atMax = at (hi);
-        if (atMax.loudReductionDb < acceptableLowDb)
+        if (atMax.loudReductionDb < acceptableLow (s.targetDb))
         {
             res.inputDb = hi; best = atMax; status = Status::inputAtLimit;   // too quiet to reach it
         }
         else
         {
             const Replay atMin = at (lo);
-            if (atMin.loudReductionDb > acceptableHighDb)
+            if (atMin.loudReductionDb > acceptableHigh (s.targetDb))
             {
                 res.inputDb = lo; best = atMin; status = Status::inputAtLimit;   // too loud even turned right down
             }

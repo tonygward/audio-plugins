@@ -995,6 +995,7 @@ void EQDisplay::showDisplayMenu()
     menu.addSectionHeader ("Display");
     menu.addItem (1, "Show piano strip", true, processor.showPianoStrip.load());
 
+    menu.setLookAndFeel (&getLookAndFeel());   // audio-plugins#430
     juce::Component::SafePointer<EQDisplay> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
                                                   .withTargetScreenArea (juce::Rectangle<int> (1, 1) + juce::Desktop::getMousePosition()),
@@ -1129,6 +1130,7 @@ void EQDisplay::showContextMenu (int band)
     menu.addItem (2, "Reset gain and Q");
     menu.addItem (3, "Delete band");
 
+    menu.setLookAndFeel (&getLookAndFeel());   // audio-plugins#430
     juce::Component::SafePointer<EQDisplay> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this)
                                                   .withTargetScreenArea (juce::Rectangle<int> (1, 1) + juce::Desktop::getMousePosition()),

@@ -105,8 +105,13 @@ void PresetBar::showMenu()
     if (! anyUser)
         menu.addItem (99, "(none yet: use Save As)", false);
 
+    // audio-plugins#430: a menu with no look and feel of its own is drawn with JUCE's default fonts, not the suite's; take the
+    // one the editor uses (a combo box does this itself, which is why the other plugins' menus were right).
+    menu.setLookAndFeel (&nameButton.getLookAndFeel());
     juce::Component::SafePointer<PresetBar> safe (this);
-    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&nameButton),
+    menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&nameButton)
+                                                  .withMinimumWidth (nameButton.getWidth())   // as a combo box's menu does
+                                                  .withStandardItemHeight (juce::jmin (24, nameButton.getHeight())),   // the Analog Compressor menu rows
                         [safe, all] (int result)
                         {
                             if (safe == nullptr || result == 0)

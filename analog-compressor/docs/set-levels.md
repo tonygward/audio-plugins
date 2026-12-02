@@ -48,3 +48,25 @@ Not tested in a DAW (Studio One, Logic): behaviour when the transport stops whil
 ## Apply and the panel (songsmithstudio#13)
 
 Apply is the confirmation: it writes Input and Output as one Undo step and closes the panel immediately. The earlier "Applied: Input ..., Output ..." message and its Close button are gone. Messages that explain why nothing was applied (settings changed, no sound) still appear, because there is nothing else to tell the musician; they close with Close, Escape, or by themselves after a few seconds. While the panel is open, a dimming layer under it (22 % black) takes every click, so nothing behind it can be turned, and Tab cycles only inside the panel. The panel's own fill is 88 % opaque, so the faceplate shows faintly through it; its text stays above 7:1 contrast even over the lightest faceplate (tested). A real before and after: `docs/images/acomp-21-set-levels-panel.png` and `docs/images/set-levels-translucent.png`.
+
+## The setup dialog and the target (audio-plugins#432)
+
+Set Levels opens a setup first and listens only when you press **Start Listening**. In order, it has: an **Instrument or use** drop-down (Songsmith EQ's instrument pictures, with the recommended range beside each name), the recommended peak gain reduction for the one chosen, an editable **Target peak gain reduction** with its unit, a line to play the loudest section, and Start Listening. It always starts on General at 3 dB. Choosing an instrument fills the target with that instrument's default; typing a target never changes the instrument. The target is the most gain reduction on the loudest peaks, not the output level and not constant compression.
+
+| Instrument or use | Recommended | Default |
+|---|---:|---:|
+| General | 2 to 6 dB | 3 dB |
+| Vocals | 3 to 5 dB | 4 dB |
+| Vocals Before an Optical Leveller | 2 to 3 dB | 3 dB |
+| Acoustic Guitar | 1 to 3 dB | 2 dB |
+| Electric Guitar | 2 to 5 dB | 3 dB |
+| Bass Guitar | 4 to 7 dB | 5 dB |
+| Kick Drum or Snare Drum | 3 to 6 dB | 4 dB |
+| Drum Room or Aggressive Drums | 7 to 12 dB | 9 dB |
+| Keys or Piano | 1 to 4 dB | 2 dB |
+
+These are starting points, not limits. Sources: the Universal Audio 1176 Classic Limiter tutorial (4 to 5 dB for a tracked vocal, 7 dB on bass), the Green Light Sound serial compression video (2 to 3 dB on peaks before an LA-2A) and Universal Audio's chaining compressors video. The other ranges are proposed practical defaults, not verbatim recommendations. Songsmith EQ has no keys picture, so Keys or Piano uses its Any Instrument one.
+
+A typed target is read with or without `dB`, to one decimal place. Empty, non-numeric, infinite, signed and out-of-range text is refused with a message, never clamped, and the old target stays. The analysis aims for the target and treats a result within 1 dB of it as reached (exactly the old 2 to 4 dB at 3 dB); further away, with Input at its limit, it says so as before. Tests: "Set Levels targets" in `AnalogCompressorTests`. Not yet verified in a DAW.
+
+Screenshots: [the setup on its defaults](images/acomp-432-setup-default.png) and [Bass Guitar with a typed 6.5 dB](images/acomp-432-setup-bass-custom.png).

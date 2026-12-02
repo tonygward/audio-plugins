@@ -25,6 +25,8 @@ public:
     juce::Slider slider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox };
     juce::String getValueText() const { return formatter ((float) slider.getValue()); }
     void setAccent (juce::Colour c) { slider.setColour (juce::Slider::rotarySliderFillColourId, c); accent = c; }
+    // audio-plugins#431: an equaliser band's knob: its colour on the rim and a faint tint of the face, as well as the value arc and pointer.
+    void setBand (juce::Colour c) { setAccent (c); slider.getProperties().set (Desk::UI::LookAndFeel::bandRimProperty, true); }
     juce::Colour getAccent() const noexcept { return accent; }
     const juce::String& getShownName() const noexcept { return shownName; }
 
@@ -39,12 +41,13 @@ private:
 struct DeskToggle
 {
     DeskToggle (juce::AudioProcessorValueTreeState& state, const char* paramId, const juce::String& text, const juce::String& title)
-        : button (text), attachment (state, paramId, button)
+        : parameterId (paramId), button (text), attachment (state, paramId, button)
     {
         button.setClickingTogglesState (true);
         button.setTitle (title);
     }
 
+    juce::String parameterId;
     juce::TextButton button;
     juce::AudioProcessorValueTreeState::ButtonAttachment attachment;
 };
@@ -80,6 +83,13 @@ public:
     DeskKnob* findKnob (const juce::String& paramId);
     std::vector<DeskKnob*> getKnobs();
     std::vector<juce::Button*> getToggles();
+    juce::Button* getToggleButton (const juce::String& paramId) noexcept   // audio-plugins#431
+    {
+        for (auto& t : toggles)
+            if (t.parameterId == paramId)
+                return &t.button;
+        return nullptr;
+    }
     juce::Rectangle<int> getDiagnosticsBounds() const { return diagnostics->getBounds(); }
     void advanceMeter (float seconds);
 

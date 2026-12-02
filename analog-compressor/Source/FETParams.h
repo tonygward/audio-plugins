@@ -219,7 +219,8 @@ namespace FET
     // Set Levels' steps (listening, proposal, Apply, Cancel) are in a temporary panel above the button, so nothing on the faceplate moves.
     inline constexpr int ignoreBelowX = 24, ignoreBelowY = 290 + faceShift, ignoreBelowWidth = 346, ignoreBelowHeight = 72;   // audio-plugins#405: 22 more, for the frequency guidance under the track
     inline constexpr int setLevelsX = ignoreBelowX, setLevelsY = ignoreBelowY + ignoreBelowHeight + 4, setLevelsWidth = 120, setLevelsHeight = 26;   // audio-plugins#405: compact, left-aligned under the slider
-    inline constexpr int levelsPanelWidth = ignoreBelowWidth, levelsPanelHeight = 160, levelsPanelGap = 6;   // audio-plugins#370: as wide as its button
+    inline constexpr int levelsPanelWidth = ignoreBelowWidth, levelsPanelHeight = 160, levelsPanelGap = 6;
+    inline constexpr int levelsSetupPanelHeight = 296;   // audio-plugins#432: the choices before listening (instrument, range, target, guidance)   // audio-plugins#370: as wide as its button
 
     // ACOMP-21 (replaces ACOMP-19's lower-right place): Oversampling is on the right of the secondary row.
     // songsmithstudio#15: the width follows the text (see Songsmith::UI::Dropdown::widthFor), right-aligned with the meter column.

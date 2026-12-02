@@ -20,3 +20,13 @@ What the wheel changes depends on the filter type of the band under the pointer 
 | Notch | the Q (its only adjustable shape) | as before |
 
 Wheel up makes the slope steeper or the gain higher; wheel down the opposite. Frequency, on/off, the Q of a Bell or shelf and every other band are never touched. A touchpad's many small movements add up to one step; turning back starts again. One burst of wheel is one Undo step, and the change is a normal parameter change, so host automation, presets and the graph follow it. Tests: `MouseWheelTests` in `Tests/EQTests.cpp`. The on-screen hint reads "Mouse wheel: slope of a High Pass or Low Pass, gain of a Bell or shelf."
+
+## The preset menu's type (audio-plugins#430)
+
+The preset menu, and the EQ's other pop-up menus, were drawn in JUCE's default fonts (larger, with bold bright headings) because a pop-up menu started from a button takes no look and feel unless it is given one; the Analog Compressor's came from a combo box, which gives its menu the editor's. Each EQ menu now takes the editor's look and feel, and the preset menu uses the same row height as the Analog Compressor's. Nothing else about the menu changed. `EQTests --menu-screenshot <file> [--scale 2]` (and the same in `AnalogCompressorTests`) saves a picture of the menu as it is really drawn.
+
+| Before | After | Analog Compressor (the reference) |
+|---|---|---|
+| ![Before](docs/images/eq-430-before.png) | ![After](docs/images/eq-430-after.png) | ![Analog Compressor](docs/images/eq-430-reference-compressor.png) |
+
+Not yet verified in a DAW.
