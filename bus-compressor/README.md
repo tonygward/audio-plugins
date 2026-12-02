@@ -76,6 +76,15 @@ Tests: the audio-plugins#393 checks in `BusCompressorTests` (Dither and Oversamp
 
 The **Preset** menu is laid out as in Songsmith EQ: **Save**, **Save As...**, **Delete** and **Reveal preset folder** first, then the five starting points in submenus by use (**Drums**: Drum Bus Punch and Drum Bus Heavy Control; **Vocals**: Vocal Group Glue; **Mix Bus and Mastering**: Mix Bus Glue and Finished Mix Gentle Glue), then **User Presets**. The name of the preset in use is shown in the box; choosing it again reloads it, and Up and Down step through the starting points. No starting point was added or changed: see [starting-points-402.md](../shared/docs/starting-points-402.md).
 
+## Auto release now follows the console's own timing network, in new sessions (audio-plugins#410)
+
+**Auto** release in a **new** session works as the SSL console's does, from its timing network (a small and a large capacitor with resistors across them, on the console's own drawing). After a short push (a drum hit, a transient) it lets go in a few hundredths of a second; the longer the compressor has been holding the level down, the slower it lets go, because the large capacitor has charged up too. **Sessions saved before keep the Auto release they were mixed with**, so nothing you have already mixed changes. There is no new control and nothing on screen changes. The four fixed release steps are unchanged.
+
+- **What you will hear in a new session:** a short push lets go in about 40 milliseconds to half (the earlier Auto: about 70 ms); after a push of 2 seconds or more, half of the reduction takes over 2 seconds to let go and the last tenth takes seconds more (the earlier Auto never took more than about 1.2 seconds). So on sustained, loud material Auto now lets the level back up much more slowly than before, and on drums it recovers faster.
+- **What to do:** nothing. If a new session's Auto sounds too slow on a sustained part, choose the 1.2 s step; if it sounds too quick on drums, choose 0.3 s. An older session still has the earlier Auto.
+- **Unverified:** the figures come from the drawing's part values, which were read by Claude from a scan and not yet checked by a person ([docs/hardware-reference/circuits/ssl-g-bus](../docs/hardware-reference/circuits/ssl-g-bus/README.md)). The real unit's Auto may not be as slow as the passive network alone suggests, and it has not been compared with a real unit or tried in a DAW.
+- The knee is unchanged: the drawing's diode threshold moves where the detector starts, not how wide the knee is.
+
 ## Where the numbers come from
 
 The steps of Ratio, Attack and Release, the Threshold's -15 to +15, the Make-up Gain's 0 to 15 dB and the feedback design follow the published hardware (audio-plugins#397), and a test compares the engine with each (`Tests/ReferenceTests.cpp`). The Threshold dial's scale, the knee widths, the detector and how Auto release works are Songsmith design choices. [docs/engine.md](docs/engine.md) lists which is which, with the test for each, and says which published figures could not be confirmed. [docs/presets.md](docs/presets.md) records where the starting points come from.
