@@ -74,6 +74,8 @@ public:
     juce::ComboBox& getOversamplingBox() noexcept { return oversamplingBox; }
     juce::ComboBox& getDitherBox() noexcept { return ditherBox; }   // audio-plugins#386: left of Oversampling
     juce::Label& getDitherLabel() noexcept { return ditherLabel; }
+    juce::ComboBox& getSideChainBox() noexcept { return sideChainBox; }   // audio-plugins#409: left of Dither
+    juce::Label& getSideChainLabel() noexcept { return sideChainLabel; }
     // songsmithstudio#22: the Model row (Silver, Grey, Solid State) under the title bar.
     juce::Button& getModelButton (int index) noexcept { return modelButtons[(size_t) index]; }
     juce::Label& getModelLabel() noexcept { return modelLabel; }
@@ -175,6 +177,9 @@ private:
     juce::ComboBox oversamplingBox;   // songsmithstudio#19: Off, 2x or 4x, in the title bar left of Bypass
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> oversamplingAttachment;
     // audio-plugins#386: Dither, on the configuration row immediately left of Oversampling, as in the Maximiser.
+    juce::Label sideChainLabel;   // audio-plugins#409: left of Dither
+    juce::ComboBox sideChainBox;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> sideChainAttachment;
     juce::Label ditherLabel;
     juce::ComboBox ditherBox;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ditherAttachment;

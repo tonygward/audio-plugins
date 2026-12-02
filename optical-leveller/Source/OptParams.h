@@ -33,6 +33,11 @@ namespace Opt
     inline juce::StringArray ditherNames() { return { "Off", "16-bit", "24-bit" }; }
     constexpr int defaultDither = 0;
 
+    // --- Added in version 6 (audio-plugins#409, OPT-20): Side Chain. Flat by default, so a session saved before sounds exactly as it did.
+    inline constexpr const char* sideChainId = "side_chain";   // 0 = Flat, 1 = Frequency Weighted
+    inline juce::StringArray sideChainNames() { return { "Flat", "Frequency Weighted" }; }
+    constexpr int defaultSideChain = 0;
+
     // --- Defaults: a gentle, useful starting point that leaves the level where it was --------------------
     constexpr float defaultPeakReduction = 40.0f, defaultGainDb = 1.0f;
     constexpr int defaultMode = 0;   // Compress

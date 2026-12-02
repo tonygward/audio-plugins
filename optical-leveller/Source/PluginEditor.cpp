@@ -288,6 +288,21 @@ SongsmithOpticalLevellerEditor::SongsmithOpticalLevellerEditor (SongsmithOptical
     ditherLabel.setInterceptsMouseClicks (false, false);
     content.addAndMakeVisible (ditherLabel);
 
+    // audio-plugins#409: Side Chain, which sound the levelling listens to.
+    sideChainBox.addItemList (Opt::sideChainNames(), 1);
+    sideChainBox.setTitle ("Side Chain");
+    sideChainBox.setTooltip ("Side Chain: what the levelling listens to. Flat hears every pitch equally, as earlier versions did. "
+                             "Frequency Weighted lets high notes turn the sound down a little more than low ones, as the LA-2A's light-sensitive cell does. "
+                             "The weighting is a Songsmith design choice, not a measurement of a unit. Nothing to do unless you want it.");
+    sideChainAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (p.apvts, sideChainId, sideChainBox);
+    content.addAndMakeVisible (sideChainBox);
+    sideChainLabel.setText ("Side Chain", juce::dontSendNotification);
+    sideChainLabel.setFont (juce::Font (font (Type::heading, Weight::Medium)));
+    sideChainLabel.setColour (juce::Label::textColourId, Colours::textDim);
+    sideChainLabel.setJustificationType (juce::Justification::centredRight);
+    sideChainLabel.setInterceptsMouseClicks (false, false);
+    content.addAndMakeVisible (sideChainLabel);
+
     setLevelsButton.setTitle ("Set Levels");
     setLevelsButton.setTooltip ("Set Levels: play a typical part of your song, choose how much gain reduction you want on average, and the plugin suggests a Peak Reduction setting. "
                                 "Nothing changes until you press Apply, and Undo restores the old setting.");
@@ -457,6 +472,12 @@ void SongsmithOpticalLevellerEditor::layoutContent()
         ditherBox.setTopLeftPosition (ditherX, modeRowY);
         const int ditherLabelWidth = 56;
         ditherLabel.setBounds (ditherX - 4 - ditherLabelWidth, modeRowY, ditherLabelWidth, modeRowHeight);
+        // audio-plugins#409: Side Chain immediately left of the Dither caption.
+        const int sideChainWidth = Songsmith::UI::Dropdown::place (sideChainBox, 0, modeRowY, modeRowHeight);
+        const int sideChainX = ditherX - 4 - ditherLabelWidth - 16 - sideChainWidth;
+        sideChainBox.setTopLeftPosition (sideChainX, modeRowY);
+        const int sideChainLabelWidth = 84;
+        sideChainLabel.setBounds (sideChainX - 4 - sideChainLabelWidth, modeRowY, sideChainLabelWidth, modeRowHeight);
     }
     modelLabel.setBounds (configMargin, modeRowY, modelLabelWidth, modeRowHeight);
     {

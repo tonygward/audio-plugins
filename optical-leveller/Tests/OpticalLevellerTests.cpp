@@ -217,7 +217,7 @@ public:
             expect (dither->choices == juce::StringArray { "Off", "16-bit", "24-bit" }, "Off, 16-bit and 24-bit, as in the Maximiser");
             expectEquals (dither->getIndex(), 0, "off by default");
             expectEquals (dither->getVersionHint(), 5);
-            expectEquals (SongsmithOpticalLevellerProcessor::stateVersion, 5);
+            expectEquals (SongsmithOpticalLevellerProcessor::stateVersion, 6);
             prepare (base, fs, 512);
             const auto plain = run (base, { in, in }, 512);
 
@@ -274,6 +274,45 @@ public:
             expect (run (bypassed, { in, in }, 512)[0] == in, "bypassed, the sound is bit-exact dry, with no dither");
         }
 
+        beginTest ("audio-plugins#409: Side Chain is Flat by default, an older session opens Flat and sounds the same, and Frequency Weighted is saved and restored");
+        {
+            const double fs = 48000.0;
+            const auto in = noise (48000, 0.3f, 29);
+            SongsmithOpticalLevellerProcessor base;
+            auto* sc = dynamic_cast<juce::AudioParameterChoice*> (base.apvts.getParameter (Opt::sideChainId));
+            expect (sc != nullptr, "Side Chain is a choice");
+            if (sc == nullptr)
+                return;
+            expect (sc->choices == juce::StringArray { "Flat", "Frequency Weighted" }, "Flat and Frequency Weighted");
+            expectEquals (sc->getIndex(), 0, "Flat by default");
+            expectEquals (sc->getVersionHint(), 6);
+            prepare (base, fs, 512);
+            const auto plain = run (base, { in, in }, 512);
+
+            // A session saved before Side Chain (version 5, no side_chain in it) opens Flat and sounds exactly the same.
+            auto old = base.createState();
+            for (int i = old.getNumChildren() - 1; i >= 0; --i)
+                if (old.getChild (i).getProperty ("id").toString() == Opt::sideChainId)
+                    old.removeChild (i, nullptr);
+            old.setProperty ("stateVersion", 5, nullptr);
+            SongsmithOpticalLevellerProcessor older;
+            setParam (older, Opt::sideChainId, 1.0f);   // whatever it was set to before, the older session decides
+            older.restoreFromValueTree (old);
+            expectEquals (juce::roundToInt (getParam (older, Opt::sideChainId)), 0, "an older session opens with Flat");
+            prepare (older, fs, 512);
+            expect (run (older, { in, in }, 512)[0] == plain[0], "and sounds exactly the same, bit for bit");
+
+            SongsmithOpticalLevellerProcessor weighted;
+            setParam (weighted, Opt::sideChainId, 1.0f);
+            SongsmithOpticalLevellerProcessor restored;
+            restored.restoreFromValueTree (weighted.createState());
+            expectEquals (juce::roundToInt (getParam (restored, Opt::sideChainId)), 1, "Frequency Weighted is saved and restored");
+
+            // A starting point changes the sound controls, never Side Chain.
+            weighted.setCurrentProgram (1);
+            expectEquals (juce::roundToInt (getParam (weighted, Opt::sideChainId)), 1, "loading a starting point leaves Side Chain as it was");
+        }
+
         beginTest ("Identity: the product name and the codes hosts store sessions under never change");
         {
             expectEquals (juce::String (JucePlugin_Name), juce::String ("Songsmith Optical Leveller"));
@@ -298,8 +337,9 @@ public:
                 { "auto_gain", 0.0f, 1.0f, 0.0f, "Auto Gain" },           // songsmithstudio#16, version 3
                 { "model", 0.0f, 2.0f, 0.0f, "Model" },                   // songsmithstudio#22, version 4: Silver, Grey, Solid State
                 { "dither", 0.0f, 2.0f, 0.0f, "Dither" },                 // audio-plugins#386, version 5: Off, 16-bit, 24-bit
+                { "side_chain", 0.0f, 1.0f, 0.0f, "Side Chain" },         // audio-plugins#409, version 6: Flat, Frequency Weighted
             };
-            expectEquals (p.getParameters().size(), (int) std::size (rows), "nine parameters, no more");
+            expectEquals (p.getParameters().size(), (int) std::size (rows), "ten parameters, no more");
             for (const auto& r : rows)
             {
                 auto* rp = dynamic_cast<juce::RangedAudioParameter*> (p.apvts.getParameter (r.id));
