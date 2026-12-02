@@ -6,6 +6,7 @@ Every Songsmith plugin, installer and release shares one version number, kept in
 ## Unreleased
 
 - **Songsmith Passive EQ: the Frequency Filter is now as steep as the original Pultec HLF-3C, in new sessions.** From the unit's own schematic, each High-Pass and Low-Pass falls at 18 dB per octave instead of 12, so rumble, hum and hiss are cut more firmly past the chosen frequency. Each position is still 3 dB down at the frequency on the knob. Sessions you saved before open with the gentler 12 dB per octave filters and sound exactly as they did. The Tone Shaper and Mid Shaper are unchanged. You do not need to do anything.
+- **Songsmith Bus Compressor: Auto release now follows the SSL console's own timing network, in new sessions.** From the console's drawing, a short push (a drum hit) lets go in a few hundredths of a second, and the longer the compressor has been holding the level down, the slower it lets go: after a push of a couple of seconds or more it takes over two seconds for half of the reduction to go. That is slower than the earlier Auto on sustained loud material and quicker on drums. **This is unverified:** the figures come from values read off a scanned drawing and have not been compared with a real unit, which may not be quite as slow. Sessions you saved before keep the Auto release they were mixed with and sound exactly as they did, and the four fixed release steps are unchanged. If a new session's Auto is too slow on a sustained part, choose the 1.2 s step.
 
 ## 0.5.103
 

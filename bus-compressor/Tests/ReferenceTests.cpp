@@ -83,6 +83,21 @@ namespace
         return timeToFractionMs (gr, start, 0.0f, 0.632f, rate);
     }
 
+    // audio-plugins#410: Auto release as every new session has it (the console's two-stage network): the time for the gain
+    // reduction to fall by a fraction of what it was, after being held for a while at a steady level. 4:1, 1 ms attack.
+    double autoReleaseSeconds (const juce::var& c)
+    {
+        constexpr double rate = 48000.0;
+        auto p = settings (1, 2, autoReleaseIndex);
+        p.autoCircuit = true;
+        auto e = started (rate, p);
+        run (e, rate, -8.0f, (double) c["holdSeconds"]);
+        const float start = e.getGainReductionDb();
+        std::vector<float> gr;
+        run (e, rate, -120.0f, 40.0, &gr);
+        return timeToFractionMs (gr, start, 0.0f, (float) (double) c["fractionGone"], rate) / 1000.0;
+    }
+
     double attackMs (const juce::var& c)
     {
         constexpr double rate = 96000.0;
@@ -133,6 +148,7 @@ public:
             { "settled_ratio", settledRatio },
             { "release_to_63_percent_ms", releaseMs },
             { "attack_to_63_percent_ms", attackMs },
+            { "auto_release_seconds", autoReleaseSeconds },   // audio-plugins#410
             { "threshold_dial_db", thresholdDialDb },
             { "make_up_gain_db", makeUpGainDb },
             { "onset_difference_db", onsetDifference },

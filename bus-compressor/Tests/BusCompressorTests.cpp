@@ -113,6 +113,7 @@ public:
             expectGreaterOrEqual (SongsmithBusCompressorProcessor::stateVersion, 2);   // 3 since audio-plugins#393 (Dither and Oversampling)
             setParam (base, BusComp::thresholdId, -10.0f);
             setParam (base, BusComp::ratioId, 2.0f);
+            base.circuitAutoRelease = false;   // audio-plugins#410: an older session keeps the earlier Auto release, so compare like with like
             prepare (base, fs, 512);
             const auto plain = run (base, { in, in }, 512)[0];
 
@@ -152,6 +153,58 @@ public:
             expectGreaterThan (gainDb, 1.0, "Auto Gain brings the compressed sound back up");
             expectLessThan (gainDb, 12.01, "by at most 12 dB");
             expectGreaterThan (lifted.getAutoGainAppliedDb(), 1.0f, "and the editor can read what it is adding");
+        }
+
+        beginTest ("audio-plugins#410: new sessions use the console's Auto release network; sessions saved before version 4 keep the earlier Auto release they were mixed with");
+        {
+            const double fs = 48000.0;
+            const auto in = noise (96000, 0.4f, 41);
+            SongsmithBusCompressorProcessor fresh;
+            expect (fresh.circuitAutoRelease.load(), "a new instance uses the network");
+            expect (fresh.getEngineParams().autoCircuit);
+            const auto saved = fresh.createState();
+            expectEquals ((int) saved.getProperty ("stateVersion"), 4);
+            expectEquals (saved.getProperty ("autoReleaseVoicing").toString(), juce::String ("circuit"));
+
+            // A version 3 session (no voicing saved): the earlier Auto release, bit for bit as it sounded.
+            auto v3 = saved.createCopy();
+            v3.setProperty ("stateVersion", 3, nullptr);
+            v3.removeProperty ("autoReleaseVoicing", nullptr);
+            SongsmithBusCompressorProcessor old, classic, circuit;
+            old.restoreFromValueTree (v3);
+            expect (! old.circuitAutoRelease.load(), "version 3 loads with the earlier Auto release");
+            classic.circuitAutoRelease = false;
+            for (auto* p : { &old, &classic, &circuit })
+            {
+                setParam (*p, BusComp::thresholdId, -6.0f);
+                setParam (*p, BusComp::releaseId, 4.0f);   // Auto
+                prepare (*p, fs, 512);
+            }
+            const auto heard = run (old, { in, in }, 512)[0];
+            expect (heard == run (classic, { in, in }, 512)[0], "bit-identical to the earlier Auto release");
+            expect (heard != run (circuit, { in, in }, 512)[0], "and different from the network");
+
+            // A fixed release is the same in both voicings.
+            for (auto* p : { &classic, &circuit })
+            {
+                setParam (*p, BusComp::releaseId, 2.0f);
+                prepare (*p, fs, 512);
+            }
+            expect (run (classic, { in, in }, 512)[0] == run (circuit, { in, in }, 512)[0], "a fixed release does not depend on the voicing");
+
+            // Version 4 keeps whichever was saved, through the host's saved-state path.
+            for (const bool useCircuit : { false, true })
+            {
+                SongsmithBusCompressorProcessor a;
+                a.circuitAutoRelease = useCircuit;
+                juce::MemoryBlock block;
+                a.getStateInformation (block);
+                SongsmithBusCompressorProcessor b;
+                b.circuitAutoRelease = ! useCircuit;
+                b.setStateInformation (block.getData(), (int) block.getSize());
+                expect (b.circuitAutoRelease.load() == useCircuit, useCircuit ? "the network comes back" : "the earlier Auto comes back");
+            }
+            expectEquals (old.createState().getProperty ("autoReleaseVoicing").toString(), juce::String ("classic"), "an old session saved again keeps the earlier Auto release");
         }
 
         beginTest ("Identity: the product name and the codes hosts store sessions under never change");
@@ -319,7 +372,8 @@ public:
             const double fs = 48000.0;
             const auto in = noise (48000, 0.3f, 23);
             SongsmithBusCompressorProcessor base;
-            expectEquals (SongsmithBusCompressorProcessor::stateVersion, 3);
+            expectEquals (SongsmithBusCompressorProcessor::stateVersion, 4);   // 4: audio-plugins#410, the Auto release voicing
+            base.circuitAutoRelease = false;   // audio-plugins#410: an older session keeps the earlier Auto release
             for (auto* id : { BusComp::ditherId, BusComp::oversamplingId })
             {
                 auto* choice = dynamic_cast<juce::AudioParameterChoice*> (base.apvts.getParameter (id));

@@ -34,6 +34,7 @@ namespace BusComp::Calibration
     {
         float thresholdDial = BusComp::defaultThreshold;
         int ratioIndex = BusComp::defaultRatio, attackIndex = BusComp::defaultAttack, releaseIndex = BusComp::defaultRelease;
+        bool autoCircuit = false;   // audio-plugins#410: Auto release as the plugin runs it now
     };
 
     struct Result
@@ -59,6 +60,7 @@ namespace BusComp::Calibration
         p.attackIndex = s.attackIndex;
         p.releaseIndex = s.releaseIndex;
         p.makeupDb = 0.0f;   // Make-up Gain comes after the detector and never changes the reduction
+        p.autoCircuit = s.autoCircuit;
         engine.setParams (p);
         engine.reset();
 

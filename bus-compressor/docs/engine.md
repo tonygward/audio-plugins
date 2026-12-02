@@ -36,7 +36,7 @@ These are not measurements of any unit. Each is chosen to behave sensibly and is
 | The loop | the side chain's slope is (Ratio - 1) on the output level, which settles at the published ratio; each sample's reduction is solved exactly (closed form), so there is no one-sample delay and no ringing | `The static curve` (the loop settles where the side chain asks) |
 | Knee | a smooth knee on the side chain, 8 dB at 2:1, 4 dB at 4:1 and 2 dB at 10:1, so compression starts lower at lower ratios | `The static curve` |
 | Attack and release | the published times are the side chain's own. Above the threshold the loop moves the gain faster, by about the Ratio (3 ms at 4:1 covers 63 % in 0.75 ms), as in any feedback compressor; below it the release is the published time | `Attack`, `Release` |
-| Auto release | quick (0.1 s) after a short hit; slows towards 1.2 s as the compressor has been working harder for longer (a held reduction of 6 dB or more is the slowest) | `Auto release` |
+| Auto release | **new sessions (audio-plugins#410): the console's two-stage timing network**, see below. **Sessions saved before version 4: the earlier law:** quick (0.1 s) after a short hit; slows towards 1.2 s as the compressor has been working harder for longer (a held reduction of 6 dB or more is the slowest) | `Auto release`, `Auto release as the console's network` |
 | Latency | none with Oversampling Off (the default), and no look-ahead, so a very fast peak can pass before the attack acts, as on the hardware. At 2× or 4× the half-band filters add a few samples, reported to the host | `Identity` (host latency), `audio-plugins#393: Oversampling` |
 | Oversampling (audio-plugins#393) | Off, 2× or 4×: JUCE half-band polyphase IIR stages; the detector and gain run at the higher rate; Bypass is delayed to line up | `audio-plugins#393: Oversampling` |
 | Dither (audio-plugins#393) | Off, 16-bit or 24-bit TPDF, shared with the Maximiser and Optical Leveller, last before Bypass | `audio-plugins#393: Dither and Oversampling` |
@@ -48,7 +48,19 @@ These are not measurements of any unit. Each is chosen to behave sensibly and is
 
 - **Detector:** one detector for both channels. It follows the louder channel's peak, so the stereo image holds. A damaged sample (not a number or infinite) is ignored by the detector.
 - **Stereo linking:** fully linked. Both channels always get the same gain. A test feeds a loud left and a quiet right channel and checks the balance between them does not change.
-- **Release:** a fixed release lets the reduction go in the stated time. Auto chooses the time from how hard and how long the compressor has been working, using a slow memory of the reduction (1.5 s).
+- **Release:** a fixed release lets the reduction go in the stated time. Auto, in a session saved before version 4, chooses the time from how hard and how long the compressor has been working, using a slow memory of the reduction (1.5 s); in a new session it follows the console's own network (below).
+
+## Auto release as the console's network (BUS-02, audio-plugins#410)
+
+| | |
+|---|---|
+| **Published** | The Auto position exists and releases "following the programme" (Universal Audio, Waves). The fixed steps 0.1, 0.3, 0.6 and 1.2 s are the panel's |
+| **Derived** | From SSL drawing 82E27 (values read by Claude, not yet checked by a person: `docs/hardware-reference/circuits/ssl-g-bus`): Auto is C1 0.47 µF with R7 91 kΩ across it, in series with C2 6.8 µF with R8 750 kΩ across it, from the control voltage's node to ground, with R13 3.3 MΩ also on the node. The gain cell is decibel-linear, so the node's voltage is the gain reduction and the behaviour is the same at any depth. A short push charges mostly the small capacitor, which lets go with a 42 ms time constant; a long push charges the large one, whose charge lasts seconds (the slow time constant is 4.2 s). The engine keeps the voltage on C1 as a second state (`autoV1`), updated about 3000 times a second from the reduction, and sets the release rate from it (`autoNetworkRate`) |
+| **Songsmith choice** | The node follows the engine's own reduction and attack (the attack resistors are not loaded into the model); the fixed steps still use each label as a time constant (the drawing's own time constants for them are 0.08, 0.12, 0.23 and 0.41 s, so the labels are closer to the time to let go about 95 %); the knee widths; the dbx 202's colour |
+| **Not derived** | Whether the real unit's Auto is as slow as the passive network. Its tail (nine tenths gone only after about 9 s) is far slower than the dual 0.1 s and 1.2 s often quoted for Auto, and parts of the circuit are not modelled. **No comparison with a real unit has been made.** The earlier law is kept for sessions saved before |
+| **Tests** | eight `circuit` figures in `shared/reference-measurements/bus-compressor.json` (`auto-release-*`, measured by `auto_release_seconds`: half and nine tenths gone after holds of 0.1, 0.5, 2 and 10 s, within 6 % of the network); `BusAutoNetworkTests` (the two time constants, quick after a short push and slow after a long one, the same at any depth, three sample rates, the fixed steps bit-identical with the setting on or off, block size, both channels, silence, damaged input); "audio-plugins#410: new sessions use the console's Auto release network" (old sessions bit-identical) |
+
+The voicing is saved as the property `autoReleaseVoicing` (not a parameter, no control on screen; `stateVersion` 4). A session saved before keeps the earlier Auto law, bit for bit; a new instance has the network.
 
 ## Other checks
 
