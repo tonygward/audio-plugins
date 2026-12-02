@@ -83,7 +83,7 @@ public:
 
             // Saving now records the new version, and loading that back keeps everything.
             expectEquals (oldSession.createState().getProperty ("stateVersion", 0).operator int(), SongsmithPassiveEQProcessor::stateVersion);
-            expectEquals (SongsmithPassiveEQProcessor::stateVersion, 8);   // 4: songsmithstudio#16 added Output Trim and Auto Gain; 5: audio-plugins#376 added Oversampling; 6: audio-plugins#397; 7: audio-plugins#401 added Dither; 8: PEQ-07 the Tone Shaper voicing
+            expectEquals (SongsmithPassiveEQProcessor::stateVersion, 9);   // 4: songsmithstudio#16 added Output Trim and Auto Gain; 5: audio-plugins#376 added Oversampling; 6: audio-plugins#397; 7: audio-plugins#401 added Dither; 8: PEQ-07 the Tone Shaper voicing
             expectEquals (oldSession.createState().getProperty ("toneShaperVoicing").toString(), juce::String ("classic"),
                           "and an old session saved again keeps the classic curves");
         }
@@ -94,7 +94,7 @@ public:
             expect (fresh.circuitToneShaper.load(), "a new instance uses the circuit");
             expect (fresh.getEngineParams().circuit);
             const auto saved = fresh.createState();
-            expectEquals ((int) saved.getProperty ("stateVersion"), 8);
+            expectEquals ((int) saved.getProperty ("stateVersion"), 9);
             expectEquals (saved.getProperty ("toneShaperVoicing").toString(), juce::String ("circuit"));
 
             // A version 7 session (no voicing saved): the classic curves, bit-identical to how it sounded.
@@ -136,6 +136,77 @@ public:
             for (int i = 0; i < c.getNumPrograms(); ++i)
                 c.setCurrentProgram (i);
             expect (! c.circuitToneShaper.load(), "loading every starting point leaves the classic curves in place");
+        }
+
+        beginTest ("PEQ-08: new sessions use the HLF-3C's own filter shape; sessions saved before version 9 keep the 12 dB per octave filters they were mixed with");
+        {
+            SongsmithPassiveEQProcessor fresh;
+            expect (fresh.circuitFilter.load(), "a new instance uses the HLF-3C's shape");
+            expect (fresh.getEngineParams().filterCircuit);
+            const auto saved = fresh.createState();
+            expectEquals ((int) saved.getProperty ("stateVersion"), 9);
+            expectEquals (saved.getProperty ("frequencyFilterVoicing").toString(), juce::String ("circuit"));
+
+            // A version 8 session (no filter voicing saved): the 12 dB per octave filters, bit-identical to how it sounded.
+            auto v8 = saved.createCopy();
+            v8.setProperty ("stateVersion", 8, nullptr);
+            v8.removeProperty ("frequencyFilterVoicing", nullptr);
+            SongsmithPassiveEQProcessor old;
+            old.restoreFromValueTree (v8);
+            expect (! old.circuitFilter.load(), "version 8 loads with the classic filters");
+            SongsmithPassiveEQProcessor classic, circuit;
+            classic.circuitFilter = false;
+            for (auto* p : { &old, &classic, &circuit })
+            {
+                setParam (*p, Peq::modeId, 2.0f);
+                setParam (*p, Peq::highPassFrequencyId, 4.0f);
+                setParam (*p, Peq::lowPassFrequencyId, 5.0f);
+                prepare (*p, 48000.0, 256);
+            }
+            const auto in = programme (24000);
+            const auto heard = run (old, in, 256);
+            expect (heard == run (classic, in, 256), "bit-identical to the classic Frequency Filter");
+            expect (heard != run (circuit, in, 256), "and different from the HLF-3C's shape");
+            expect (heard[0] != in[0], "and it is doing something");
+
+            // Version 9 keeps whichever was saved, through the host's saved-state path.
+            for (const bool useCircuit : { false, true })
+            {
+                SongsmithPassiveEQProcessor a;
+                a.circuitFilter = useCircuit;
+                juce::MemoryBlock block;
+                a.getStateInformation (block);
+                SongsmithPassiveEQProcessor b;
+                b.circuitFilter = ! useCircuit;
+                b.setStateInformation (block.getData(), (int) block.getSize());
+                expect (b.circuitFilter.load() == useCircuit, useCircuit ? "the HLF-3C's shape comes back" : "classic comes back");
+            }
+
+            // A session saved before and opened again keeps its voicing when saved: it does not quietly move to the new one.
+            expectEquals (old.createState().getProperty ("frequencyFilterVoicing").toString(), juce::String ("classic"),
+                          "an old session saved again keeps the classic filters");
+
+            // A starting point never changes the voicing.
+            SongsmithPassiveEQProcessor c;
+            c.circuitFilter = false;
+            for (int i = 0; i < c.getNumPrograms(); ++i)
+                c.setCurrentProgram (i);
+            expect (! c.circuitFilter.load(), "loading every starting point leaves the classic filters in place");
+
+            // The Tone Shaper and Mid Shaper are the same in both voicings.
+            for (const float mode : { 0.0f, 1.0f })
+            {
+                SongsmithPassiveEQProcessor x, y;
+                x.circuitFilter = true;
+                y.circuitFilter = false;
+                for (auto* p : { &x, &y })
+                {
+                    setParam (*p, Peq::modeId, mode);
+                    setParam (*p, Peq::lowBoostId, 6.0f);
+                    prepare (*p, 48000.0, 256);
+                }
+                expect (run (x, in, 256) == run (y, in, 256), juce::String (mode == 0.0f ? "Tone Shaper" : "Mid Shaper") + " does not depend on the filter voicing");
+            }
         }
 
         beginTest ("Backward compatibility: a preset file saved before the modes loads as Tone Shaper, even from another mode");

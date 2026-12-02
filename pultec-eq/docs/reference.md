@@ -73,9 +73,20 @@ Joe Gilder's broad tone-shaping tutorials are the named starting point for prese
 
 - A real host check and level-matched listening notes. The tests use synthetic signals, so no listening verification is claimed.
 - Reviewing Joe Gilder's tone-shaping tutorials for presets.
-- Optional colour (tube or transformer saturation).
+- Optional colour (tube or transformer saturation, and the valve make-up stage's extra level), and the Mid Shaper's curves from a trustworthy MEQ-5 drawing.
 - A measured comparison with a real unit: the low cut's corner ratio and the bandwidth mapping are design choices, not measurements.
 
+
+## The Frequency Filter as the HLF-3C's ladder (PEQ-08, audio-plugins#416)
+
+| | |
+|---|---|
+| **Published** | The switch positions and the data sheet's words: "Circuit: Constant 'K'", "Impedance: 500-600 ohms", "Insertion loss: Zero". Universal Audio's manual says "12 dB per octave low and high cut filters" about its own emulation; that is not a statement about the hardware, and the two `published` entries that carry it are held as known deviations (issue #416) |
+| **Derived** | From the manufacturer's hand-drawn schematic (values read by Claude, not yet checked by a person: `docs/hardware-reference/circuits/hlf3c`): each section is a constant-K tee between 500 ohms, which is a third-order Butterworth alignment, 3.01 dB down at its corner and 18.1 dB one octave beyond. The simulation finds 17.8 to 19.5 dB at every position, corners within 9 % of the panel's, and a flat pass band |
+| **Songsmith choice** | Each corner stays at the panel's frequency (not the circuit's own, up to 9 % away); the filters are digital minimum-phase sections (the bilinear transform bends the top of the band at 44.1 and 48 kHz, as for any digital filter); the pass band has no coil loss |
+| **Tests** | `filter_slope`, `low_cut_attenuation_db` and `high_cut_attenuation_db` in `ReferenceTests.cpp` (20 `circuit` figures in `shared/reference-measurements/passive-eq.json`, `hlf3c-*`); "The HLF-3C's third-order Frequency Filter" in `EngineTests.cpp` (corner, 18.1 and 36.1 dB, flat band, first-order sections, block size, both channels, silence, damaged input, no click when a switch or the voicing moves); "PEQ-08: new sessions use the HLF-3C's own filter shape" (old sessions bit-identical) |
+
+The voicing is stored in the saved state as the property `frequencyFilterVoicing` (not a parameter, no control on screen), as PEQ-07's is. A session saved before keeps the 12 dB per octave filters; a new instance has the HLF-3C's shape. The Tone Shaper and Mid Shaper are the same in both. **The Mid Shaper (MEQ-5) is not derived**: the only drawing of its filter sections is a reverse-engineered one its author never built.
 
 ## Modes (PEQ-04)
 
@@ -85,7 +96,7 @@ The engine has three modes that share the same four filter slots in series (mini
 |---|---|---|---|
 | Tone Shaper | the four above | Unchanged from PEQ-01 (the parameters and sound are the same) | `Backward compatibility: a session saved before the modes loads as Tone Shaper and sounds exactly as it did` (bit-identical output) |
 | Mid Shaper | three peak filters: low-mid boost (200, 300, 500, 700 Hz, 1 kHz, 0 to 10 dB), mid dip (200, 300, 500, 700 Hz, 1, 1.5, 2, 3, 4, 5, 7 kHz, 0 to 10 dB), high-mid boost (1.5, 2, 3, 4, 5 kHz, 0 to 8 dB) | The positions and ranges are the MEQ-5's published ones (audio-plugins#397; before, the dip had ten steps with 4.5 kHz, the high-mid had 4.5 and 6 kHz and went to 10 dB). The broad shapes (Q 0.55 for the boosts, 0.6 for the dip) are Songsmith choices; not measured | `Mid Shaper: ...` (each band reaches its amount at its frequency, shapes keep about half the amount an octave either side, every switch position peaks where it says, a boost and a dip together cancel) |
-| Frequency Filter | one high-pass (Off, 50, 80, 100, 150, 250, 500, 750 Hz, 1, 1.5, 2 kHz) and one low-pass (Off, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15 kHz), each a 12 dB per octave section with Q 0.7071 (flat in the pass band, 3 dB down at the chosen frequency) | The positions and the 12 dB per octave slope are the HLF-3C's published ones (audio-plugins#397; before, high-pass Off to 500 Hz in eight steps and low-pass Off to 15 kHz in six). The Q is a Songsmith choice | `Frequency Filter: ...` (3 dB down at the frequency at every position, steep below and above, flat in the middle) |
+| Frequency Filter | one high-pass (Off, 50, 80, 100, 150, 250, 500, 750 Hz, 1, 1.5, 2 kHz) and one low-pass (Off, 1.5, 2, 3, 4, 5, 6, 8, 10, 12, 15 kHz). **New sessions (audio-plugins#416): each a third-order Butterworth, 18 dB per octave** (a second-order section at Q 1 and a first-order section at the same corner). **Sessions saved before version 9: each a 12 dB per octave section with Q 0.7071.** Both are flat in the pass band and 3 dB down at the chosen frequency | The positions and the 12 dB per octave slope are the HLF-3C's published ones (audio-plugins#397; before, high-pass Off to 500 Hz in eight steps and low-pass Off to 15 kHz in six). The Q is a Songsmith choice | `Frequency Filter: ...` (3 dB down at the frequency at every position, steep below and above, flat in the middle) |
 
 Behaviour notes:
 

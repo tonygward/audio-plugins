@@ -1413,12 +1413,13 @@ struct ConsoleRunner final : juce::UnitTestRunner
 };
 
 // PassiveEQTests --screenshot <file.png> [--scale 2] [--preset N] [--classic]: renders the editor with a starting point
-// (--classic: the Tone Shaper's classic curves, as a session saved before PEQ-07 has them)
+// (--classic: the classic Tone Shaper curves and the 12 dB per octave Frequency Filter, as a session saved before PEQ-07 and PEQ-08 has them)
 // loaded to a PNG, so UI changes can be checked without a host.
 static int renderScreenshot (const juce::File& file, float scale, int preset, bool classic)
 {
     SongsmithPassiveEQProcessor p;
     p.circuitToneShaper = ! classic;
+    p.circuitFilter = ! classic;   // audio-plugins#416
     p.setCurrentProgram (preset);
     prepare (p, 48000.0, 512);
     std::unique_ptr<SongsmithPassiveEQEditor> editor (dynamic_cast<SongsmithPassiveEQEditor*> (p.createEditor()));

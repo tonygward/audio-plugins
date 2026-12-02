@@ -680,11 +680,13 @@ void SongsmithPassiveEQEditor::paintContent (juce::Graphics& g)
             g.drawFittedText (what, body, juce::Justification::centredTop, 3);
         };
         const auto hp = proc.getEngineParams().highPassIndex, lp = proc.getEngineParams().lowPassIndex;
+        // audio-plugins#416: a new session's filters are the HLF-3C's own 18 dB per octave; a session saved before keeps 12.
+        const juce::String slope = proc.circuitFilter.load() ? "18 dB per octave" : "12 dB per octave";
         paintFilter (highPassGroup, hp > 0 ? frequencyName (SongsmithPassive::highPassFrequencies[(size_t) hp]) : juce::String ("Off"),
-                     hp > 0 ? "Turns down sound below this pitch, at 12 dB per octave. Useful for clearing rumble you do not need."
+                     hp > 0 ? "Turns down sound below this pitch, at " + slope + ". Useful for clearing rumble you do not need."
                             : "Off: the low end is untouched. Choose a frequency to turn down sound below it.");
         paintFilter (lowPassGroup, lp > 0 ? frequencyName (SongsmithPassive::lowPassFrequencies[(size_t) lp]) : juce::String ("Off"),
-                     lp > 0 ? "Turns down sound above this pitch, at 12 dB per octave. Useful for softening hiss or a brittle top."
+                     lp > 0 ? "Turns down sound above this pitch, at " + slope + ". Useful for softening hiss or a brittle top."
                             : "Off: the top end is untouched. Choose a frequency to turn down sound above it.");
     }
 }

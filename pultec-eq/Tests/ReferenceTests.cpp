@@ -4,6 +4,8 @@
 #include <juce_core/juce_core.h>
 #include "PassiveEngine.h"
 #include "../../shared/Tests/SongsmithReference.h"
+#include <algorithm>
+#include <cmath>
 #include <utility>
 #include <vector>
 
@@ -16,6 +18,7 @@ namespace
     float settled (Params p, double rate, double hz)
     {
         p.circuit = true;
+        p.filterCircuit = true;   // audio-plugins#416: the Frequency Filter as every new session has it, the HLF-3C's ladder
         Engine e;
         e.prepare (rate);
         e.setParams (p);
@@ -152,6 +155,24 @@ namespace
         const double f = lowPassFrequencies[(size_t) i];
         return settled (p, 192000.0, f * 4.0) - settled (p, 192000.0, f * 8.0);
     }
+
+    // audio-plugins#416: how far down (dB, positive) a position of the HLF-3C's low cut or high cut is, 'octaves' beyond its panel frequency.
+    double cutAttenuation (const juce::var& c, bool lowCut)
+    {
+        Params p;
+        p.mode = Mode::frequencyFilter;
+        const int i = (int) c["position"];
+        const double ratio = std::pow (2.0, (double) c["octaves"]);
+        if (lowCut)
+        {
+            p.highPassIndex = i;
+            return -(double) settled (p, 96000.0, (double) highPassFrequencies[(size_t) i] / ratio);
+        }
+        p.lowPassIndex = i;
+        const double at = (double) lowPassFrequencies[(size_t) i] * ratio;
+        // A sample rate high enough that the bilinear transform's own bending of the top of the band does not enter: this checks the filter's shape.
+        return -(double) settled (p, std::max (192000.0, 48.0 * at), at);
+    }
 }
 
 class PassiveReferenceTests final : public juce::UnitTest
@@ -167,12 +188,14 @@ public:
             { "full_gain_db", fullGainDb },
             { "bandwidth_broadening_octaves", bandwidthBroadening },
             { "filter_slope_db_per_octave", filterSlope },
+            { "low_cut_attenuation_db",  [] (const juce::var& c) { return cutAttenuation (c, true); } },    // audio-plugins#416
+            { "high_cut_attenuation_db", [] (const juce::var& c) { return cutAttenuation (c, false); } },
             { "boost_and_cut_dip_hz", boostAndCutDipHz },
             { "boost_and_cut_dip_db", boostAndCutDipDb },
             { "high_boost_peak_db", highBoostPeakDb },
             { "high_boost_width_octaves", highBoostWidthOctaves },
         });
-        expectGreaterThan (n, 60, "every switch position, gain and slope is checked");
+        expectGreaterThan (n, 80, "every switch position, gain and slope is checked");
 
         beginTest ("Every switch has exactly the published number of positions");
         expectEquals ((int) midDipFrequencies.size(), 11, "MEQ-5 dip");

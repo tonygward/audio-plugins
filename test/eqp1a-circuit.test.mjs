@@ -7,7 +7,7 @@ import { entries } from '../docs/hardware-reference/circuits/eqp1a/figures.mjs';
 import { drawing, fitted, flat, relDb, freqs } from '../docs/hardware-reference/circuits/eqp1a/sim.mjs';
 
 const file = new URL('../shared/reference-measurements/passive-eq.json', import.meta.url);
-const stored = JSON.parse(fs.readFileSync(file, 'utf8')).measurements.filter(m => m.kind === 'circuit');
+const stored = JSON.parse(fs.readFileSync(file, 'utf8')).measurements.filter(m => m.kind === 'circuit' && String(m.model).includes('/eqp1a/'));
 
 test('every circuit figure in the reference file is what the model computes', () => {
   const computed = entries();

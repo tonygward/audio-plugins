@@ -74,7 +74,7 @@ None at present. The most recent, the Optical Leveller's side chain ([#409](http
 
 ## What changed because of the audit (audio-plugins#397)
 
-- **Passive EQ:** Bandwidth turns as on the EQP-1A (0 sharp, 10 broad); the Mid Shaper has the MEQ-5's positions (dip 200 Hz to 7 kHz in eleven steps, high-mid 1.5 to 5 kHz up to 8 dB); the Frequency Filter has the HLF-3C's (low cut 50 Hz to 2 kHz, high cut 1.5 to 15 kHz, 12 dB per octave).
+- **Passive EQ:** Bandwidth turns as on the EQP-1A (0 sharp, 10 broad); the Mid Shaper has the MEQ-5's positions (dip 200 Hz to 7 kHz in eleven steps, high-mid 1.5 to 5 kHz up to 8 dB); the Frequency Filter has the HLF-3C's (low cut 50 Hz to 2 kHz, high cut 1.5 to 15 kHz); since PEQ-08 (#416) a new session's filters have the HLF-3C's own third-order shape, 18 dB per octave, derived from its hand-drawn schematic (`circuits/hlf3c`), and older sessions keep 12 dB per octave. The Mid Shaper's curves are still Songsmith choices: no trustworthy MEQ-5 drawing exists.
 - **Bus Compressor:** a feedback design, as the SSL G is; Threshold -15 to +15; the knee is wider at lower ratios.
 - **Analog Desk:** the SSL E's ranges: EQ gain to ±16.5 dB (shelves) and ±18 dB (bells), mid Q 0.1 to 3.5 with the gain following Q, the compressor's ratio up to a limiter, an automatic attack with a 1 ms Fast Attack switch, thresholds in the console's range, ±18 dB trims, no gate Hold.
 - **Optical Leveller:** Limit is infinity to 1, as published for the LA-2A; Solid State acts in 0.25 to 0.5 ms, as in the LA-3A's original catalogue.

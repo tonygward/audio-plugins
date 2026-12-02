@@ -17,7 +17,8 @@
 //     low-mid peak boost (200, 300, 500, 700 Hz or 1 kHz, 0 to 10 dB)
 //     mid peak dip       (200, 300, 500, 700 Hz, 1, 1.5, 2, 3, 4, 5 or 7 kHz, 0 to 10 dB)
 //     high-mid peak boost (1.5, 2, 3, 4 or 5 kHz, 0 to 8 dB)
-//   Frequency Filter (inspired by the HLF-3C; audio-plugins#397: the HLF-3C's published switch positions, 12 dB per octave):
+//   Frequency Filter (inspired by the HLF-3C; audio-plugins#397: the HLF-3C's published switch positions; 12 dB per octave in sessions
+//   saved before PEQ-08, and from audio-plugins#416 the HLF-3C's own 18 dB per octave third-order shape, see Params::filterCircuit):
 //     high-pass filter (Off, 50, 80, 100, 150, 250, 500, 750 Hz, 1, 1.5 or 2 kHz)
 //     low-pass filter  (Off, 1.5, 2, 3, 4, 5, 6, 8, 10, 12 or 15 kHz)
 //
@@ -56,6 +57,7 @@ namespace SongsmithPassive
     inline constexpr float shelfQ = 0.5f;               // gentle shelves (Butterworth-like is 0.707)
     inline constexpr float midBoostQ = 0.55f, midDipQ = 0.6f;             // broad mid shapes, wider than the high boost's narrowest
     inline constexpr float filterQ = 0.7071f;           // each filter is one 12 dB per octave section, flat in the pass band
+    inline constexpr float butterworth3Q = 1.0f;        // PEQ-08: the second-order half of a third-order Butterworth (the first-order half has no Q)
 
     enum class Mode { toneShaper = 0, midShaper = 1, frequencyFilter = 2 };
     inline constexpr int numModes = 3;
@@ -64,6 +66,7 @@ namespace SongsmithPassive
     {
         Mode  mode = Mode::toneShaper;
         bool  circuit = false;              // PEQ-07: the Tone Shaper as the EQP-1A circuit (new sessions); false = the classic curves
+        bool  filterCircuit = false;        // PEQ-08: the Frequency Filter as the HLF-3C's constant-K ladder (new sessions); false = the classic 12 dB per octave filters
 
         // Tone Shaper
         int   lowFrequencyIndex = 2;        // 0..3
@@ -109,6 +112,9 @@ namespace SongsmithPassive
     Biquad makePeak (double sampleRate, double frequency, double q, double gainDb) noexcept;
     Biquad makeHighPass (double sampleRate, double frequency, double q) noexcept;
     Biquad makeLowPass (double sampleRate, double frequency, double q) noexcept;
+    // A first-order section (b2 and a2 are zero), -3 dB at the frequency; with a second-order section at Q 1 it makes a third-order Butterworth.
+    Biquad makeFirstOrderHighPass (double sampleRate, double frequency) noexcept;
+    Biquad makeFirstOrderLowPass (double sampleRate, double frequency) noexcept;
 
     class Engine
     {
