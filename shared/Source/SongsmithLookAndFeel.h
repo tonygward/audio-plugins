@@ -163,12 +163,13 @@ namespace Songsmith::UI
 
         void drawButtonText (juce::Graphics& g, juce::TextButton& b, bool, bool) override
         {
-            const auto f = getTextButtonFont (b, b.getHeight());
+            const bool well = b.getProperties().getWithDefault (wellProperty, false);
+            // audio-plugins#423: a field (the EQ's current preset) is set like a combo box, in the Regular weight, as the Analog Compressor's preset box is.
+            const auto f = well ? juce::Font (font (Type::forControlHeight (b.getHeight()))) : getTextButtonFont (b, b.getHeight());
             g.setFont (f);
             const auto colour = b.findColour (b.getToggleState() ? juce::TextButton::textColourOnId : juce::TextButton::textColourOffId);
             g.setColour (colour.withMultipliedAlpha (b.isEnabled() ? 1.0f : 0.5f));
 
-            const bool well = b.getProperties().getWithDefault (wellProperty, false);
             // A tall button wraps a long name onto a second line rather than squashing it.
             const auto area = b.getLocalBounds().reduced (well ? 8 : 4, 1);
             g.drawFittedText (b.getButtonText(), area, well ? juce::Justification::centredLeft : juce::Justification::centred,

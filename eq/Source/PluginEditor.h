@@ -39,7 +39,6 @@ public:
     EQDisplay& getDisplay() noexcept         { return display; }
     OutputMeterDisplay& getOutputMeter() noexcept { return outputMeter; }
     Songsmith::UI::OutputPanel& getOutputPanel() noexcept { return outputPanel; }
-    juce::Button& getAccurateHighsButton() noexcept { return accurateHighsButton; }   // tests (EQ-44)
     juce::ComboBox& getOversamplingBox() noexcept   { return oversamplingBox; }
     juce::Button& getBypassButton() noexcept        { return bypassButton; }   // tests (audio-plugins#401)
     juce::ComboBox& getDitherBox() noexcept         { return ditherBox; }     // audio-plugins#401: directly left of Oversampling
@@ -92,14 +91,14 @@ private:
     // songsmithstudio#16: the suite's Output panel (meter, compact Output Trim, Auto Gain) at the far right.
     Songsmith::UI::OutputPanel outputPanel { false };
     juce::Slider& outputSlider = outputPanel.getTrim();
-    juce::TextButton bypassButton { "Bypass" }, accurateHighsButton { "Accurate Highs" };
+    juce::TextButton bypassButton { "Bypass" };
     juce::Label ditherLabel;   // audio-plugins#401
     juce::ComboBox ditherBox;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ditherAttachment;
     juce::TextButton guideButton { "Frequency Guide" };   // EQ-32: the listening regions behind the graph
     juce::ComboBox guideBox;                              // which instrument the guide is for
     juce::TextButton pianoButton { "Piano" };   // piano strip on/off (task 28)
-    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> autoGainAttachment, accurateHighsAttachment;
+    std::unique_ptr<juce::AudioProcessorValueTreeState::ButtonAttachment> autoGainAttachment;
     juce::TextButton analyserSettingsButton { "..." };   // analyser settings popup
     void showAnalyserMenu();
     juce::Rectangle<int> titleBounds;   // the product name, painted
