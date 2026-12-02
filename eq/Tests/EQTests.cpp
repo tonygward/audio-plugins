@@ -3838,9 +3838,9 @@ public:
                 ++checked;
             }
             expect (diffs.isEmpty(), "every parameter round-trips: " + diffs);
-            // The fixture predates EQ-44 and audio-plugins#401, so it has every parameter except hf_accuracy and dither, which load off.
+            // The fixture predates EQ-44 and audio-plugins#401, so it has every parameter except hf_accuracy and dither, which load as their defaults.
             expectEquals (checked, p.getParameters().size() - 2, "the session holds every parameter it knew about");
-            expect (! p.isHighFrequencyAccurate(), "a session from before Accurate Highs loads with it off");
+            expect (p.isHighFrequencyAccurate(), "a session from before Accurate Highs loads with it on (audio-plugins#423)");
             expectGreaterThan (nonDefault, checked * 3 / 4, "the fixture really moves the parameters off their defaults");
 
             bool slots = true;
@@ -6320,7 +6320,6 @@ public:
             constexpr int graphTop = 42 + 34;   // the row below holds the analyser and curve choices; the graph is below that
             Songsmith::ConfigRowTests::checkLayout (*this, ed->getBypassButton(), ed->getDitherLabel(), ed->getDitherBox(), ed->getOversamplingBox(),
                                                     graphTop, ed->getBypassButton().getParentComponent()->getWidth());
-            expect (ed->getAccurateHighsButton().getRight() <= ed->getDitherLabel().getX(), "Accurate Highs moves left to make room, clear of Dither");
         }
 
         beginTest ("audio-plugins#401: a session saved before opens with Dither Off");
@@ -6479,7 +6478,7 @@ public:
             }
         }
 
-        beginTest ("On for a new instance; sessions saved before it load with it off");
+        beginTest ("Always on (audio-plugins#423): a new instance, a session saved before it existed and a session that saved it off");
         {
             SongsmithEQAudioProcessor fresh;
             expect (fresh.isHighFrequencyAccurate(), "new instance: on");
@@ -6495,7 +6494,16 @@ public:
 
             SongsmithEQAudioProcessor reopened;
             reopened.setStateInformation (old.getData(), (int) old.getSize());
-            expect (! reopened.isHighFrequencyAccurate(), "an older session keeps the bilinear design");
+            expect (reopened.isHighFrequencyAccurate(), "an older session now gets the accurate design");
+
+            auto savedOff = tree.createCopy();   // a session that saved the setting off
+            savedOff.appendChild (juce::ValueTree ("PARAM", { { "id", EQ::hfAccuracyId }, { "value", 0.0f } }), nullptr);
+            juce::MemoryBlock offBlock;
+            juce::AudioProcessor::copyXmlToBinary (*savedOff.createXml(), offBlock);
+            SongsmithEQAudioProcessor reopenedOff;
+            reopenedOff.setStateInformation (offBlock.getData(), (int) offBlock.getSize());
+            expect (reopenedOff.isHighFrequencyAccurate(), "a session that saved it off plays with it on");
+            expectEquals (reopenedOff.apvts.getRawParameterValue (EQ::hfAccuracyId)->load(), 1.0f, "and the stored value is on");
 
             SongsmithEQAudioProcessor roundTrip;
             roundTrip.setStateInformation (saved.getData(), (int) saved.getSize());
@@ -6531,38 +6539,16 @@ public:
             expect (fading, "the change of design is cross-faded");
         }
 
-        beginTest ("The preset carries its filter design: saved, loaded, undone, and an older preset loads as it sounded");
+        beginTest ("A preset made with Accurate Highs off still plays with it on (audio-plugins#423)");
         {
             SongsmithEQAudioProcessor off;
             off.apvts.getParameter (EQ::hfAccuracyId)->setValueNotifyingHost (0.0f);
+            expect (off.isHighFrequencyAccurate(), "the setting is no longer read");
             const auto data = off.edits.getPresetData();
-            expect (! data.accurateHighs, "captured");
-
-            SongsmithEQAudioProcessor fresh;   // a new instance has Accurate Highs on
-            expect (fresh.isHighFrequencyAccurate());
-            fresh.edits.applyPresetData (data);
-            expect (! fresh.isHighFrequencyAccurate(), "applied");
-            auto on = fresh.edits.getPresetData();
-            on.accurateHighs = true;
-            expect (! data.sameSound (on), "a different design is a different sound");
-
-            // A preset file from before the parameter existed.
-            auto tree = off.createPresetState();
-            tree.removeChild (tree.getChildWithProperty ("id", EQ::hfAccuracyId), nullptr);
-            PresetData old;
-            juce::String error;
-            expect (PresetManager::decode (tree, old, error), "decoded");
-            expect (! old.accurateHighs, "an older preset keeps the design it was made with");
             SongsmithEQAudioProcessor target;
-            target.edits.applyPresetData (old);
-            expect (! target.isHighFrequencyAccurate(), "and sounds the same when loaded into a new instance");
-
-            // Undo puts the design back too.
-            SongsmithEQAudioProcessor u;
-            u.edits.loadPreset (data, "Test");
-            expect (! u.isHighFrequencyAccurate());
-            u.edits.undo();
-            expect (u.isHighFrequencyAccurate(), "undo restores it");
+            target.edits.applyPresetData (data);
+            expect (target.isHighFrequencyAccurate(), "applied: on");
+            expect (data.sameSound (target.edits.getPresetData()), "and it is not a different sound");
         }
 
         beginTest ("Graph Range sits directly above the dB scale and changes only what is drawn; the Frequency Guide names fit; Oversampling ends its row (songsmithstudio#17)");
@@ -6607,7 +6593,7 @@ public:
             expect (same, context + ": changing the Graph Range changes no parameter");
         }
 
-        beginTest ("Accurate Highs sits right beside Oversampling (on its left), fully visible, at every size");
+        beginTest ("The Accurate Highs button is gone, and Dither and Oversampling still end the row (audio-plugins#423)");
         for (float s : { 0.75f, 1.0f, 2.0f })
         {
             SongsmithEQAudioProcessor p;
@@ -6616,16 +6602,19 @@ public:
             expect (eqEditor != nullptr);
             if (eqEditor == nullptr)
                 continue;
-            auto& button = eqEditor->getAccurateHighsButton();
-            auto& os = eqEditor->getOversamplingBox();
             const auto context = "at " + juce::String (s) + "x";
-            expect (button.isVisible() && button.getWidth() > 0, context + ": visible");
-            expectEquals (button.getY(), os.getY(), context + ": same row as Oversampling");
-            const auto& dither = eqEditor->getDitherLabel();   // audio-plugins#401: Dither, with its caption, sits between them
-            expect (button.getRight() <= dither.getX() && dither.getX() - button.getRight() < 16, context + ": immediately left of Dither, which is directly left of Oversampling, the rightmost control of the row");
-            expect (eqEditor->getDitherBox().getRight() < os.getX(), context + ": Dither directly left of Oversampling");
-            expect (button.getToggleState(), context + ": on in a new instance");
-            expect (button.getTooltip().startsWith ("Accurate highs:"), context + ": tooltip");
+            std::function<bool (juce::Component&)> hasButton = [&] (juce::Component& c)
+            {
+                if (auto* b = dynamic_cast<juce::Button*> (&c))
+                    if (b->getButtonText().containsIgnoreCase ("Accurate"))
+                        return true;
+                for (auto* child : c.getChildren())
+                    if (hasButton (*child))
+                        return true;
+                return false;
+            };
+            expect (! hasButton (*eqEditor), context + ": no Accurate Highs button");
+            expect (eqEditor->getDitherBox().getRight() < eqEditor->getOversamplingBox().getX(), context + ": Dither directly left of Oversampling");
         }
     }
 };

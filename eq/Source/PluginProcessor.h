@@ -85,7 +85,8 @@ public:
     int getLinearPhaseQuality() const noexcept  { return lpQualityParam->getIndex(); }
     int getLinearPhaseLength() const noexcept   { return EQ::LinearPhaseEQ::firLength (getLinearPhaseQuality(), currentSampleRate); }
     int getOversamplingIndex() const noexcept   { return oversamplingParam->getIndex(); }
-    bool isHighFrequencyAccurate() const noexcept { return hfAccuracyParam->get(); }
+    // audio-plugins#423: Accurate Highs is always on. The parameter stays (a saved session names it) but is no longer read.
+    bool isHighFrequencyAccurate() const noexcept { return true; }
     int getOversamplingFactor() const noexcept  { return 1 << getOversamplingIndex(); }
     double getDesignSampleRate() const noexcept { return currentSampleRate * getOversamplingFactor(); }   // rate filters are designed at
     EQ::LinearPhaseBands gatherLinearPhaseBands() const;

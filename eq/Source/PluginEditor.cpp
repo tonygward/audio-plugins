@@ -109,14 +109,6 @@ SongsmithEQAudioProcessorEditor::SongsmithEQAudioProcessorEditor (SongsmithEQAud
     content.addAndMakeVisible (oversamplingBox);
     Songsmith::ConfigRow::setUpDither (content, processor.apvts, EQ::ditherId, ditherLabel, ditherBox, ditherAttachment);   // audio-plugins#401
 
-    // EQ-44: beside Oversampling, the other way to keep high bands accurate.
-    accurateHighsAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ButtonAttachment> (
-        processor.apvts, EQ::hfAccuracyId, accurateHighsButton);
-    accurateHighsButton.setClickingTogglesState (true);
-    accurateHighsButton.setTooltip ("Accurate highs: bells and shelves near the top of the range keep the shape they have lower down, "
-                                    "without the delay that oversampling adds. Changes nothing you would hear below about 5 kHz.");
-    content.addAndMakeVisible (accurateHighsButton);
-
     analyserSettingsButton.setTooltip ("Settings: analyser (freeze, peak hold, tilt, resolution, speed, range) and interface size");
     analyserSettingsButton.onClick = [this] { showAnalyserMenu(); };
     content.addAndMakeVisible (analyserSettingsButton);
@@ -522,15 +514,13 @@ void SongsmithEQAudioProcessorEditor::layoutContent()
         phaseBox.setBounds (row.removeFromLeft (comboWidth (phaseBox)));
         row.removeFromLeft (gap);
         // The Gain Scale control was removed from the window (songsmithstudio#17); its parameter stays, so a session that saved a
-        // scale keeps the sound. The band count sits next to Accurate Highs when there is room.
+        // scale keeps the sound. The band count sits left of Dither when there is room.
         oversamplingBox.setBounds (row.removeFromRight (comboWidth (oversamplingBox)));   // songsmithstudio#17: the rightmost control of its row
         // audio-plugins#401: Dither directly left of Oversampling, with its caption, as in every Songsmith plugin.
         row.removeFromRight (Songsmith::ConfigRow::Controls::gap);
         ditherBox.setBounds (row.removeFromRight (comboWidth (ditherBox)));
         row.removeFromRight (Songsmith::ConfigRow::Controls::labelGap);
         ditherLabel.setBounds (row.removeFromRight (Songsmith::ConfigRow::Controls::labelWidth));
-        row.removeFromRight (gap);
-        accurateHighsButton.setBounds (row.removeFromRight (buttonWidth ({ accurateHighsButton.getButtonText() })));   // right beside Oversampling, the setting it is the alternative to
         row.removeFromRight (gap);
         const int countWidth = (int) std::ceil (textWidth ("24 / 24 bands", EQColours::numbers (EQColours::Type::control))) + 8;
         const bool countFits = row.getWidth() >= countWidth + gap * 2;

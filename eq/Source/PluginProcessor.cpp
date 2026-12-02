@@ -784,12 +784,12 @@ void SongsmithEQAudioProcessor::restoreFromValueTree (const juce::ValueTree& sav
         float value = rp->convertFrom0to1 (rp->getDefaultValue());
         const auto child = saved.getChildWithProperty ("id", rp->paramID);
 
-        // EQ-44: a session from before High Frequency Accuracy used the bilinear design: keep it.
-        if (rp->paramID == EQ::hfAccuracyId && ! (child.isValid() && child.hasProperty ("value")))
-            value = 0.0f;
-
         if (child.isValid() && child.hasProperty ("value"))
             value = rp->getNormalisableRange().snapToLegalValue ((float) child.getProperty ("value"));
+
+        // audio-plugins#423: Accurate Highs is always on, so a session that saved it off (or never had it) loads with it on.
+        if (rp->paramID == EQ::hfAccuracyId)
+            value = 1.0f;
 
         fresh.appendChild (juce::ValueTree ("PARAM", { { "id", rp->paramID }, { "value", value } }), nullptr);
     }
