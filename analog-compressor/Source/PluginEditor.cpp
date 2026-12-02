@@ -444,14 +444,14 @@ SongsmithAnalogCompressorEditor::SongsmithAnalogCompressorEditor (SongsmithAnalo
 
     // ACOMP-09: Set Levels sits under Output, next to Input, the two things it proposes.
     setLevelsButton.setTitle ("Set Levels");
-    setLevelsButton.setTooltip ("Set Levels: play a loud part of your song and the plugin suggests an Input setting for a few decibels of "
-                                "gain reduction on the louder peaks and an Output setting that keeps the level close to the original. "
-                                "Nothing changes until you press Apply. Optional.");
+    setLevelsButton.setTooltip ("Set Levels: choose what you are compressing and how much peak gain reduction you want, then play a loud part of "
+                                "your song. The plugin suggests an Input setting for that gain reduction on the louder peaks and an Output setting "
+                                "that keeps the level close to the original. Nothing changes until you press Apply. Optional.");
     // ACOMP-21: the entry button opens (or closes) a temporary panel; the steps are in the panel.
     setLevelsButton.onClick = [this]
     {
         if (levelsStage == LevelsStage::idle)
-            beginListening();   // also when a result is still showing: it starts a fresh attempt
+            beginSetup();       // audio-plugins#432: the choices first (also when a result is still showing); only Start Listening listens
         else
             cancelLevels();     // pressing it again while a calibration is open closes it, leaving everything as it was
     };
@@ -459,7 +459,8 @@ SongsmithAnalogCompressorEditor::SongsmithAnalogCompressorEditor (SongsmithAnalo
     setLevelsAction.setTooltip ("Finish Listening: stop listening and see the suggested Input and Output. Nothing changes until you press Apply.");
     setLevelsAction.onClick = [this]
     {
-        if (levelsStage == LevelsStage::listening)     finishListening();
+        if (levelsStage == LevelsStage::setup)         beginListening();
+        else if (levelsStage == LevelsStage::listening) finishListening();
         else if (levelsStage == LevelsStage::proposal) applyProposal();
     };
     setLevelsCancel.setTitle ("Cancel Set Levels");
@@ -485,6 +486,8 @@ SongsmithAnalogCompressorEditor::SongsmithAnalogCompressorEditor (SongsmithAnalo
     levelsPanel.heading.setInterceptsMouseClicks (false, false);
     levelsPanel.addAndMakeVisible (levelsPanel.heading);
     levelsPanel.addAndMakeVisible (setLevelsMessage);
+    levelsSetup.setAccent (Colours::accent);
+    levelsPanel.addChildComponent (levelsSetup);   // audio-plugins#432: shown only in the setup stage
     levelsEar.setAccent (Colours::accent);
     levelsPanel.addAndMakeVisible (levelsEar);
     levelsPanel.addAndMakeVisible (setLevelsAction);
@@ -822,7 +825,7 @@ juce::String SongsmithAnalogCompressorEditor::releaseTooltip()
            "(higher numbers, shorter times). Double-click for the default.";
 }
 
-juce::String SongsmithAnalogCompressorEditor::levelsMessageFor (const Calibration::Result& r)
+juce::String SongsmithAnalogCompressorEditor::levelsMessageFor (const Calibration::Result& r, float targetDb)
 {
     using S = Calibration::Status;
     const auto settingsText = "Input " + dbText (r.inputDb) + ", Output " + dbText (r.outputDb);   // used by the good case
@@ -839,7 +842,7 @@ juce::String SongsmithAnalogCompressorEditor::levelsMessageFor (const Calibratio
             text = settingsText + ": about " + reduction + " of gain reduction on loud peaks. Apply, or Cancel.";
             break;
         case S::inputAtLimit:
-            text = r.reductionDb < Calibration::acceptableLowDb
+            text = r.reductionDb < Calibration::acceptableLow (targetDb)
                        ? "Very quiet: Input at its highest only reaches " + reduction + " of gain reduction. Apply anyway, or Cancel."
                        : "Very loud: Input at its lowest still gives " + reduction + " of gain reduction. Apply anyway, or Cancel.";
             break;
@@ -860,11 +863,15 @@ void SongsmithAnalogCompressorEditor::showLevelsStage (LevelsStage stage)
     // The faceplate's entry button never changes. The panel's main button goes Finish Listening, then Apply; with the
     // stage idle (a result or notice is showing) there is only Close.
     const bool idle = stage == LevelsStage::idle;
-    setLevelsAction.setButtonText (stage == LevelsStage::proposal ? "Apply" : "Finish Listening");
+    setLevelsAction.setButtonText (stage == LevelsStage::proposal ? "Apply" : stage == LevelsStage::setup ? "Start Listening" : "Finish Listening");
     setLevelsAction.setTitle (setLevelsAction.getButtonText());
     setLevelsAction.setTooltip (stage == LevelsStage::proposal
                                     ? "Apply: set Input and Output to the suggestion. Undo restores the old settings."
-                                    : "Finish Listening: stop listening and see the suggested Input and Output. Nothing changes until you press Apply.");
+                                    : stage == LevelsStage::setup
+                                        ? "Start Listening: play the loudest section of your song. Nothing changes until you press Apply."
+                                        : "Finish Listening: stop listening and see the suggested Input and Output. Nothing changes until you press Apply.");
+    levelsSetup.setVisible (stage == LevelsStage::setup);
+    setLevelsMessage.setVisible (stage != LevelsStage::setup);
     setLevelsAction.setVisible (! idle);
     setLevelsAction.setEnabled (stage != LevelsStage::proposal || levelsResult.usable());
     setLevelsCancel.setButtonText (idle ? "Close" : "Cancel");
@@ -878,9 +885,9 @@ void SongsmithAnalogCompressorEditor::showLevelsStage (LevelsStage stage)
                                  : stage == LevelsStage::proposal ? "Set Levels: proposal" : "Set Levels",
                                  juce::dontSendNotification);
     const bool open = ! idle || setLevelsMessage.getText().isNotEmpty();
+    layoutLevelsPanel();   // the setup stage is taller than the others
     if (open && ! levelsPanel.isVisible())
     {
-        layoutLevelsPanel();
         levelsScrim.setBounds (0, 0, FET::designWidth, FET::contentHeight);
         levelsScrim.setVisible (true);
         levelsScrim.toFront (false);
@@ -898,8 +905,9 @@ void SongsmithAnalogCompressorEditor::showLevelsStage (LevelsStage stage)
 void SongsmithAnalogCompressorEditor::layoutLevelsPanel()
 {
     const auto entry = juce::Rectangle<int> (setLevelsX, setLevelsY, setLevelsWidth, setLevelsHeight);
-    juce::Rectangle<int> panel (0, 0, levelsPanelWidth, levelsPanelHeight);
-    panel.setPosition (entry.getX(), entry.getY() - levelsPanelGap - levelsPanelHeight);
+    const int panelHeight = levelsStage == LevelsStage::setup ? levelsSetupPanelHeight : levelsPanelHeight;
+    juce::Rectangle<int> panel (0, 0, levelsPanelWidth, panelHeight);
+    panel.setPosition (entry.getX(), entry.getY() - levelsPanelGap - panelHeight);
     const int top = FET::plateTop + 2;
     panel = panel.constrainedWithin (juce::Rectangle<int> (6, top, designWidth - 12, contentHeight - top - 4));
     levelsPanel.setBounds (panel);
@@ -908,6 +916,8 @@ void SongsmithAnalogCompressorEditor::layoutLevelsPanel()
     levelsPanel.heading.setBounds (r.removeFromTop (22));
     auto buttons = r.removeFromBottom (28);
     r.removeFromBottom (6);
+    if (levelsStage == LevelsStage::setup)
+        levelsSetup.setBounds (r.removeFromTop (r.getHeight()));
     levelsEar.setBounds (r.removeFromBottom (Songsmith::UI::ListeningEar::iconSize + 2));
     setLevelsMessage.setBounds (r);
     setLevelsAction.setBounds (buttons.removeFromLeft ((buttons.getWidth() - 8) / 2));
@@ -964,9 +974,19 @@ bool SongsmithAnalogCompressorEditor::levelsSettingsUnchanged() const
            && std::abs (proc.apvts.getRawParameterValue (ID::output)->load() - levelsOutput) < 0.005f;
 }
 
+void SongsmithAnalogCompressorEditor::beginSetup()
+{
+    levelsSetup.reset();   // General and 3 dB each time it opens
+    levelsResult = {};
+    setLevelsMessage.setText ({}, juce::dontSendNotification);
+    showLevelsStage (LevelsStage::setup);
+    levelsPanel.grabKeyboardFocus();   // Escape cancels, Tab reaches the choices and the buttons
+}
+
 void SongsmithAnalogCompressorEditor::beginListening()
 {
     levelsSettings = proc.getCalibrationSettings();
+    levelsSettings.targetDb = (float) levelsSetup.target();   // audio-plugins#432: the analysis aims for what the dialog says
     levelsInput = proc.apvts.getRawParameterValue (ID::input)->load();
     levelsOutput = proc.apvts.getRawParameterValue (ID::output)->load();
     levelsResult = {};
@@ -1010,7 +1030,7 @@ void SongsmithAnalogCompressorEditor::finishListening()
 
     const float* in[2] = { cap.channel (0), cap.channel (1) };
     levelsResult = Calibration::analyse (in, 2, n, cap.getSampleRate(), levelsSettings);
-    setLevelsMessage.setText (levelsMessageFor (levelsResult), juce::dontSendNotification);
+    setLevelsMessage.setText (levelsMessageFor (levelsResult, levelsSettings.targetDb), juce::dontSendNotification);
     showLevelsStage (LevelsStage::proposal);
 }
 

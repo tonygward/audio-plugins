@@ -9,6 +9,7 @@
 #include "PluginEditor.h"
 #include "../../shared/Tests/SongsmithPresetMenuTests.h"
 #include "../../shared/Tests/SongsmithControlSheet.h"
+#include "../../shared/Tests/SongsmithMenuShot.h"
 #include "../../shared/Tests/SongsmithUITests.h"
 #include "../../shared/Tests/SongsmithHeaderTests.h"
 #include "../../shared/Tests/SongsmithDiagnosticsTests.h"
@@ -1409,7 +1410,21 @@ static int renderScreenshots (const juce::File& folder, float backingScale)
         SongsmithAnalogCompressorProcessor p;
         p.prepareToPlay (48000.0, 480);
         SongsmithAnalogCompressorEditor e (p);
-        e.getSetLevelsButton().onClick();
+        const auto snap = [&] (const juce::String& name)
+        {
+            const auto image = e.createComponentSnapshot (e.getLocalBounds(), true, backingScale);
+            const auto file = folder.getChildFile (name + (backingScale != 1.0f ? "@" + juce::String (backingScale, 0) + "x" : juce::String()) + ".png");
+            file.deleteFile();
+            juce::FileOutputStream out (file);
+            juce::PNGImageFormat().writeImageToStream (image, out);
+            std::printf ("%s\n", file.getFullPathName().toRawUTF8());
+        };
+        e.getSetLevelsButton().onClick();   // audio-plugins#432: the choices open first
+        snap ("analog-compressor-set-levels-setup");
+        e.getLevelTargetSetup().choose (5);
+        e.getLevelTargetSetup().commitText ("6.5");
+        snap ("analog-compressor-set-levels-setup-bass-custom");
+        e.getSetLevelsActionButton().onClick();   // Start Listening
         const auto image = e.createComponentSnapshot (e.getLocalBounds(), true, backingScale);
         const auto file = folder.getChildFile ("analog-compressor-set-levels-panel" + (backingScale != 1.0f ? "@" + juce::String (backingScale, 0) + "x" : juce::String()) + ".png");
         file.deleteFile();
@@ -1518,6 +1533,8 @@ static int runBenchmark()
 static AutoGainTests autoGainTests;
 static CalibrationTests calibrationTests;
 static CalibrationEditorTests calibrationEditorTests;
+#include "LevelTargetTests.h"   // audio-plugins#432
+static LevelTargetTests levelTargetTests;
 
 // ACOMP-10: switchable models.
 #include "ModelTests.h"
@@ -1545,6 +1562,25 @@ int main (int argc, char* argv[])
         if (juce::String (argv[i]) == "--timing") return runTimingReport();
         if (juce::String (argv[i]) == "--bench")  return runBenchmark();
         if (juce::String (argv[i]) == "--colour") return runColourReport();
+        // audio-plugins#430: AnalogCompressorTests --menu-screenshot <file> [--scale 2]: the preset menu as it is really drawn.
+        if (juce::String (argv[i]) == "--menu-screenshot" && i + 1 < argc)
+        {
+            float scale = 1.0f;
+            for (int j = 1; j + 1 < argc; ++j)
+                if (juce::String (argv[j]) == "--scale")
+                    scale = juce::String (argv[j + 1]).getFloatValue();
+            SongsmithAnalogCompressorProcessor p;
+            p.prepareToPlay (48000.0, 512);
+            std::unique_ptr<juce::AudioProcessorEditor> editor (p.createEditor());
+            auto* ed = dynamic_cast<SongsmithAnalogCompressorEditor*> (editor.get());
+            auto* box = ed != nullptr ? &ed->getPresetBox() : nullptr;
+            const bool ok = box != nullptr
+                && Songsmith::UI::Testing::shootOpenMenu (*editor, [box] { static_cast<juce::ComboBox*> (box)->showPopup(); },
+                                                          juce::File::getCurrentWorkingDirectory().getChildFile (argv[i + 1]), scale);
+            std::printf (ok ? "saved\n" : "no menu appeared\n");
+            p.releaseResources();
+            return ok ? 0 : 1;
+        }
         if (juce::String (argv[i]) == "--screenshots" && i + 1 < argc)
         {
             float scale = 1.0f;

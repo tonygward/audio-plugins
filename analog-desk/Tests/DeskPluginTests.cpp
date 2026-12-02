@@ -913,6 +913,7 @@ public:
 static AnalogDeskPresetMenu402Tests analogDeskPresetMenu402Tests;
 static AnalogDeskOutputStageTests analogDeskOutputStageTests;
 static AnalogDeskEditorTests analogDeskEditorTests;
+#include "Polish431Tests.h"   // audio-plugins#431
 
 //==============================================================================
 static SongsmithUITests sharedUITests { "AnalogDeskPlugin" };

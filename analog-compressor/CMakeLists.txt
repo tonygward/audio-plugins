@@ -98,6 +98,7 @@ if(FET_BUILD_TESTS)
     target_sources(AnalogCompressorTests PRIVATE Tests/ReferenceTests.cpp Tests/AnalogCompressorTests.cpp Tests/EngineTests.cpp Tests/ColourTests.cpp Tests/AllButtonsEditorTests.cpp Tests/PresetTests.cpp ${FET_SOURCES})
     target_include_directories(AnalogCompressorTests PRIVATE Source)
     target_compile_definitions(AnalogCompressorTests PRIVATE
+        JUCE_MODAL_LOOPS_PERMITTED=1   # the menu picture test mode runs the message loop for a moment (audio-plugins#430)
         "SONGSMITH_REFERENCE_FILE=\"${CMAKE_CURRENT_SOURCE_DIR}/../shared/reference-measurements/analog-compressor.json\""   # audio-plugins#397
         ${FET_DEFINITIONS}
         "JucePlugin_Name=\"${FET_PRODUCT_NAME}\""

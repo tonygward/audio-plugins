@@ -8,6 +8,7 @@
 #include "NeedleMeter.h"
 #include "../../shared/Source/SongsmithDropdown.h"
 #include "../../shared/Source/SongsmithSetLevels.h"
+#include "../../shared/Source/SongsmithLevelTargetSetup.h"
 #include "../../shared/Source/SongsmithGuidance.h"
 #include "../../shared/Source/SongsmithMeterColumn.h"
 
@@ -124,7 +125,7 @@ public:
     void advanceMeter (float seconds);
 
     // ACOMP-09 Set Levels (for tests). idle -> listening -> proposal -> idle.
-    enum class LevelsStage { idle, listening, proposal };
+    enum class LevelsStage { idle, setup, listening, proposal };   // audio-plugins#432: setup is the dialog that opens first
     LevelsStage getLevelsStage() const noexcept { return levelsStage; }
     // ACOMP-21: the faceplate keeps one small entry button; the steps are in a temporary panel above it.
     juce::Button& getSetLevelsButton() noexcept { return setLevelsButton; }          // the entry button on the faceplate
@@ -136,11 +137,13 @@ public:
     bool isSetLevelsPanelOpen() const noexcept { return levelsPanel.isVisible(); }
     void closeSetLevelsNotice();           // dismisses the panel after a result (nothing is changed)
     const FET::Calibration::Result& getLevelsResult() const noexcept { return levelsResult; }
-    void beginListening();                 // what the button does when idle
+    void beginSetup();                     // what the Set Levels button does when idle: opens the choices, does not listen
+    Songsmith::UI::LevelTargetSetup& getLevelTargetSetup() noexcept { return levelsSetup; }
+    void beginListening();                 // Start Listening: listens, aiming for the target in the choices
     void finishListening();                // stops capturing and works out the proposal
     void applyProposal();                  // writes Input and Output as one Undo step
     void cancelLevels();                   // leaves everything as it was
-    static juce::String levelsMessageFor (const FET::Calibration::Result& r);
+    static juce::String levelsMessageFor (const FET::Calibration::Result& r, float targetDb = FET::Calibration::targetReductionDb);
     static juce::String attackTooltip();
     static juce::String releaseTooltip();
 
@@ -191,6 +194,7 @@ private:
     LevelsPanel levelsPanel;
     Songsmith::UI::SetLevelsButton setLevelsButton { "Set Levels" }, setLevelsAction { "Finish Listening" }, setLevelsCancel { "Cancel" };
     juce::Label setLevelsMessage;
+    Songsmith::UI::LevelTargetSetup levelsSetup;   // audio-plugins#432
     int levelsNoticeTicks = 0;   // counts down (in timer ticks) while a result is shown with the stage idle
     FET::Calibration::Result levelsResult;
     FET::Calibration::Settings levelsSettings;   // the ratio, attack, release and Ignore Below the proposal was measured with

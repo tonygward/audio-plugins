@@ -110,6 +110,7 @@ if(EQ_BUILD_TESTS)
     target_sources(EQTests PRIVATE Tests/EQTests.cpp ${EQ_SOURCES})
     target_include_directories(EQTests PRIVATE Source)
     target_compile_definitions(EQTests PRIVATE
+        JUCE_MODAL_LOOPS_PERMITTED=1   # the menu picture test mode runs the message loop for a moment (audio-plugins#430)
         ${EQ_DEFINITIONS}
         "JucePlugin_Name=\"${EQ_PRODUCT_NAME}\""
         "JucePlugin_Manufacturer=\"${EQ_COMPANY_NAME}\""

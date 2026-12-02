@@ -378,6 +378,7 @@ juce::PopupMenu SongsmithEQAudioProcessorEditor::createAnalyserMenu()
 void SongsmithEQAudioProcessorEditor::showAnalyserMenu()
 {
     auto menu = createAnalyserMenu();
+    menu.setLookAndFeel (&analyserSettingsButton.getLookAndFeel());   // audio-plugins#430
     juce::Component::SafePointer<SongsmithEQAudioProcessorEditor> safe (this);
     menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (&analyserSettingsButton),
                         [safe] (int r)
