@@ -24,13 +24,25 @@ namespace SongsmithOptical
     enum class Model { silver = 0, grey = 1, solidState = 2 };
     inline constexpr int numModels = 3;
 
+    // audio-plugins#409 (OPT-20): what the detector listens to. Flat is the engine as it always was (every earlier session
+    // sounds the same). Weighted adds a pre-emphasis in front of the detector, so high notes drive the cell harder than low
+    // ones, as the published LA-2A behaviour is "frequency dependent". The shape of the weighting is a Songsmith design
+    // choice: it has NOT been read off the 1966 schematic yet. See docs/engine.md "Side chain".
+    enum class SideChain { flat = 0, weighted = 1 };
+    inline constexpr int numSideChains = 2;
+
     struct Params
     {
         float peakReduction = 40.0f;   // 0 to 100: how much of the signal drives the optical cell
         float gainDb        = 0.0f;    // 0 to 40: the make-up Gain after the cell
         bool  limit         = false;   // false = Compress (gentle), true = Limit (firm)
         Model model         = Model::silver;
+        SideChain sideChain = SideChain::flat;
     };
+
+    // The weighting: a first-order shelf, +6 dB from about 3 kHz upwards (zero at 1.5 kHz, pole at 3 kHz), 0 dB at low
+    // frequencies. Songsmith design choice (docs/engine.md). Test: `Side chain: ...` in EngineTests.cpp.
+    inline constexpr float weightZeroHz = 1500.0f, weightPoleHz = 3000.0f;
 
     inline constexpr float minPeakReduction = 0.0f, maxPeakReduction = 100.0f;
     inline constexpr float minGainDb = 0.0f, maxGainDb = 40.0f;
@@ -113,6 +125,7 @@ namespace SongsmithOptical
         {
             sampleRate = newSampleRate > 0.0 ? newSampleRate : 44100.0;
             voiceCoefficients();
+            weightCoefficients();
             quickCoef = coefficient (quickReleaseSeconds);
             controlStep = juce::jmax (1, juce::roundToInt (sampleRate / 3000.0));   // the slow quantities update about 3000 times a second
             gain.reset (sampleRate, 0.02);
@@ -122,6 +135,7 @@ namespace SongsmithOptical
         void reset()
         {
             power = 0.0f;
+            weightState.fill (0.0f);
             quick = slow = memoryDb = 0.0f;
             slowCoef = coefficient (quickestSlowReleaseSeconds);
             fastShare = fastShareQuiet;
@@ -133,6 +147,8 @@ namespace SongsmithOptical
         void setParams (const Params& p) noexcept
         {
             const bool newModel = p.model != params.model;
+            if (p.sideChain != params.sideChain)
+                weightState.fill (0.0f);   // a fresh filter when the weighting is switched, so no old state leaks in
             params = p;
             if (newModel)
                 voiceCoefficients();   // only a few exp() calls: no allocation, safe on the audio thread
@@ -149,11 +165,21 @@ namespace SongsmithOptical
             for (int i = 0; i < numSamples; ++i)
             {
                 float loudest = 0.0f;
+                const bool weighted = params.sideChain == SideChain::weighted;
                 for (int c = 0; c < numChannels; ++c)
                 {
-                    const float x = channels[c][i];
-                    if (std::isfinite (x))
-                        loudest = juce::jmax (loudest, x * x);
+                    float x = channels[c][i];
+                    if (! std::isfinite (x))
+                        x = 0.0f;
+                    if (weighted)   // the pre-emphasis in front of the detector only: the audio itself is never filtered
+                    {
+                        const float y = weightB0 * x + weightState[c];
+                        weightState[c] = weightB1 * x - weightA1 * y;
+                        if (std::abs (weightState[c]) < 1.0e-20f)
+                            weightState[c] = 0.0f;
+                        x = y;
+                    }
+                    loudest = juce::jmax (loudest, x * x);
                 }
                 power += (loudest - power) * detectorCoef;
                 if (power < 1.0e-20f)
@@ -203,6 +229,17 @@ namespace SongsmithOptical
             attackCoef = coefficient (v.cellAttackSeconds);
         }
 
+        // The pre-emphasis shelf by the bilinear transform with each corner frequency pre-warped, normalised to 0 dB at DC.
+        void weightCoefficients() noexcept
+        {
+            const double pi = 3.14159265358979323846;
+            const double a = 1.0 / std::tan (pi * (double) weightZeroHz / sampleRate);
+            const double b = 1.0 / std::tan (pi * (double) weightPoleHz / sampleRate);
+            weightB0 = (float) ((1.0 + a) / (1.0 + b));
+            weightB1 = (float) ((1.0 - a) / (1.0 + b));
+            weightA1 = (float) ((1.0 - b) / (1.0 + b));
+        }
+
         float coefficient (float seconds) const noexcept
         {
             return 1.0f - std::exp (-1.0f / (float) (sampleRate * (double) seconds));
@@ -228,6 +265,8 @@ namespace SongsmithOptical
         Params params;
         double sampleRate = 44100.0;
         float detectorCoef = 0.0f, attackCoef = 0.0f, quickCoef = 0.0f, slowCoef = 0.0f;
+        float weightB0 = 1.0f, weightB1 = 0.0f, weightA1 = 0.0f;
+        std::array<float, maxChannels> weightState {};
         int controlStep = 15, stepCounter = 0;
         float power = 0.0f, quick = 0.0f, slow = 0.0f, memoryDb = 0.0f, fastShare = fastShareQuiet, maxReduction = 0.0f;
         juce::SmoothedValue<float, juce::ValueSmoothingTypes::Multiplicative> gain { 1.0f };

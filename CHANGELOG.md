@@ -3,6 +3,10 @@
 Every Songsmith plugin, installer and release shares one version number, kept in the `VERSION` file. Each version has one release on the [Releases page](https://github.com/tonygward/audio-plugins/releases), tagged `vX.Y.Z`. Releases from before one shared version keep the tags they had (`v0.2.0` to `v0.4.0`, `compressor-v0.1.0`, `maximizer-v0.1.0`, `studio-v1.0.0`), and the plugin changelogs ([Songsmith EQ](eq/CHANGELOG.md), [Songsmith Maximiser](maximiser/CHANGELOG.md)) hold their earlier entries. Versions 1.1.0 to 1.3.8 came first: the suite was then renumbered to 0.5.0, which is why the numbers below 0.5.0 are higher.
 
 
+## Unreleased
+
+- **Songsmith Optical Leveller has a new Side Chain choice** in the top row, beside Dither: **Flat** or **Frequency Weighted**. Flat is how it always sounded, and it is the default, so your existing songs sound exactly the same. Frequency Weighted lets high notes turn the sound down a little more than low ones, as the LA-2A's light-sensitive cell is described as doing. The weighting is Songsmith's own design choice, not a measurement of a real unit. You do not need to do anything unless you want to try it.
+
 ## 0.5.100
 
 - **Songsmith Analog Compressor: Ignore peaks below now shows what the frequencies are.** Under the slider, faint labels mark typical ranges: Rumble, Bass, Kick, Snare body and Low mids. They are for reference only: ranges overlap and vary by recording, so choosing a frequency never removes an instrument completely. The slider, the frequency shown and your saved projects are unchanged, and there is nothing you need to do.

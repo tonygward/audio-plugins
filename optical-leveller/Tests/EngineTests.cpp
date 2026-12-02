@@ -343,6 +343,117 @@ public:
             }
         }
 
+        beginTest ("Side chain (audio-plugins#409): Flat is the engine as it was; Frequency Weighted drives the cell harder at high frequencies, the same at low ones");
+        {
+            // A sine of peak `levelDb`, run until the reduction has settled; returns the settled reduction and the time to 63 %.
+            auto tone = [] (SideChain sc, float hz, float levelDb, double rate, float* attackMsOut)
+            {
+                Engine e;
+                e.prepare (rate);
+                auto p = base (50.0f);
+                p.sideChain = sc;
+                e.setParams (p);
+                const float a = amp (levelDb);
+                std::vector<float> gr;
+                const int samples = (int) (3.0 * rate);
+                for (int i = 0; i < samples; ++i)
+                {
+                    float x = a * (float) std::sin (2.0 * 3.14159265358979323846 * (double) hz * (double) i / rate);
+                    float* ch[] = { &x };
+                    e.process (ch, 1, 1);
+                    gr.push_back (e.getGainReductionDb());
+                }
+                if (attackMsOut != nullptr)
+                    *attackMsOut = timeToFraction (gr, rate, 0.632f);
+                return gr.back();
+            };
+
+            for (double rate : { 44100.0, 48000.0, 96000.0 })
+            {
+                const float flat100 = tone (SideChain::flat, 100.0f, -6.0f, rate, nullptr),    weighted100 = tone (SideChain::weighted, 100.0f, -6.0f, rate, nullptr);
+                const float flat1k = tone (SideChain::flat, 1000.0f, -6.0f, rate, nullptr),    weighted1k = tone (SideChain::weighted, 1000.0f, -6.0f, rate, nullptr);
+                const float flat8k = tone (SideChain::flat, 8000.0f, -6.0f, rate, nullptr),    weighted8k = tone (SideChain::weighted, 8000.0f, -6.0f, rate, nullptr);
+                logMessage ("Side chain at " + juce::String (rate) + " Hz, settled reduction in dB, flat/weighted: 100 Hz " + juce::String (flat100, 2) + "/" + juce::String (weighted100, 2)
+                            + ", 1 kHz " + juce::String (flat1k, 2) + "/" + juce::String (weighted1k, 2) + ", 8 kHz " + juce::String (flat8k, 2) + "/" + juce::String (weighted8k, 2));
+                // Flat does not care about frequency once the detector's ripple is gone (a 100 Hz tone ripples the detector, which
+                // biases the reduction a little upwards, so only 1 kHz and 8 kHz are compared).
+                expectWithinAbsoluteError (flat1k, flat8k, 0.3f);
+                expectWithinAbsoluteError (weighted100, flat100, 0.3f);   // the weighting leaves low frequencies alone
+                expectGreaterThan (weighted1k, flat1k + 0.3f);            // a little at 1 kHz
+                expectGreaterThan (weighted8k, flat8k + 2.0f);            // clearly more at 8 kHz (the +6 dB shelf, through the ratio)
+                expectGreaterThan (weighted8k, weighted1k);
+
+                for (auto sc : { SideChain::flat, SideChain::weighted })
+                    for (float hz : { 100.0f, 1000.0f, 8000.0f })
+                    {
+                        float attack = -1.0f;
+                        tone (sc, hz, -6.0f, rate, &attack);
+                        logMessage (juce::String (sc == SideChain::flat ? "Flat" : "Weighted") + " attack to 63 % at " + juce::String (hz, 0) + " Hz, " + juce::String (rate) + " Hz: " + juce::String (attack, 2) + " ms");
+                        expect (attack > 3.0f && attack < 25.0f, "the attack stays near the published 10 ms at every frequency");
+                    }
+            }
+
+            // The weighting filters only what the detector hears, and a switch back to Flat is exactly the engine as it was.
+            std::mt19937 rng (31);
+            std::uniform_real_distribution<float> dist (-0.6f, 0.6f);
+            std::vector<float> in (48000);
+            for (auto& s : in)
+                s = dist (rng);
+            Engine a, b;
+            a.prepare (fs);
+            b.prepare (fs);
+            a.setParams (base (65.0f, false, 3.0f));
+            auto weighted = base (65.0f, false, 3.0f);
+            weighted.sideChain = SideChain::weighted;
+            b.setParams (weighted);
+            b.setParams (base (65.0f, false, 3.0f));   // switched on and straight back off
+            auto outA = in, outB = in;
+            float* chA[] = { outA.data() };
+            float* chB[] = { outB.data() };
+            a.process (chA, 1, (int) outA.size());
+            b.process (chB, 1, (int) outB.size());
+            expect (outA == outB, "Flat after Frequency Weighted is bit-identical to Flat");
+
+            // Block-size independence, silence and damaged input with the weighting on.
+            Engine whole;
+            whole.prepare (fs);
+            whole.setParams (weighted);
+            auto reference = in;
+            float* wholeCh[] = { reference.data() };
+            whole.process (wholeCh, 1, (int) reference.size());
+            for (int block : { 1, 7, 64, 480, 1000 })
+            {
+                Engine e;
+                e.prepare (fs);
+                e.setParams (weighted);
+                auto out = in;
+                for (size_t pos = 0; pos < out.size(); pos += (size_t) block)
+                {
+                    float* ch[] = { out.data() + pos };
+                    e.process (ch, 1, (int) std::min<size_t> ((size_t) block, out.size() - pos));
+                }
+                expect (out == reference, "weighted: bit-identical at a block size of " + juce::String (block));
+            }
+
+            Engine e;
+            e.prepare (fs);
+            e.setParams (weighted);
+            std::vector<float> x (4800, 0.0f);
+            float* ch[] = { x.data() };
+            e.process (ch, 1, (int) x.size());
+            expect (std::all_of (x.begin(), x.end(), [] (float s) { return s == 0.0f; }), "weighted: silence stays silent");
+            x.assign (4800, 0.3f);
+            x[100] = std::numeric_limits<float>::infinity();
+            x[200] = std::numeric_limits<float>::quiet_NaN();
+            e.process (ch, 1, (int) x.size());
+            expect (std::isfinite (e.getGainReductionDb()), "weighted: infinity and NaN do not poison the detector");
+            x.assign (4800, 1.0e6f);
+            e.process (ch, 1, (int) x.size());
+            expect (std::isfinite (e.getGainReductionDb()), "weighted: a huge input keeps the reduction finite");
+            runConstant (e, -120.0f, 80.0, fs);
+            expect (e.getGainReductionDb() < 0.01f, "weighted: reduction falls to nothing in silence");
+        }
+
         beginTest ("Silence, extreme and non-finite input leave the engine finite and quiet");
         {
             Engine e;

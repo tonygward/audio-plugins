@@ -26,7 +26,8 @@ SongsmithOpticalLevellerProcessor::SongsmithOpticalLevellerProcessor()
     outputTrimRaw = apvts.getRawParameterValue (Opt::outputTrimId);
     autoGainRaw   = apvts.getRawParameterValue (Opt::autoGainId);
     ditherRaw     = apvts.getRawParameterValue (Opt::ditherId);
-    jassert (outputTrimRaw && autoGainRaw && ditherRaw);
+    sideChainRaw  = apvts.getRawParameterValue (Opt::sideChainId);
+    jassert (outputTrimRaw && autoGainRaw && ditherRaw && sideChainRaw);
     dryBuffer.setSize (2, 512, false, true);   // resized in prepareToPlay
 }
 
@@ -64,6 +65,10 @@ juce::AudioProcessorValueTreeState::ParameterLayout SongsmithOpticalLevellerProc
     layout.add (std::make_unique<juce::AudioParameterChoice> (
         juce::ParameterID { Opt::ditherId, 5 }, "Dither", Opt::ditherNames(), Opt::defaultDither));
 
+    // Added in version 6 (audio-plugins#409). Flat by default, so every earlier session sounds exactly as it did.
+    layout.add (std::make_unique<juce::AudioParameterChoice> (
+        juce::ParameterID { Opt::sideChainId, 6 }, "Side Chain", Opt::sideChainNames(), Opt::defaultSideChain));
+
     layout.add (std::make_unique<juce::AudioParameterBool> (
         juce::ParameterID { Opt::bypassId, 1 }, "Bypass", false));
 
@@ -78,6 +83,7 @@ SongsmithOptical::Params SongsmithOpticalLevellerProcessor::getEngineParams() co
     p.limit         = modeRaw->load (std::memory_order_relaxed) >= 0.5f;
     p.model         = (SongsmithOptical::Model) juce::jlimit (0, SongsmithOptical::numModels - 1,
                                                               juce::roundToInt (modelRaw->load (std::memory_order_relaxed)));
+    p.sideChain     = sideChainRaw->load (std::memory_order_relaxed) >= 0.5f ? SongsmithOptical::SideChain::weighted : SongsmithOptical::SideChain::flat;
     return p;
 }
 
