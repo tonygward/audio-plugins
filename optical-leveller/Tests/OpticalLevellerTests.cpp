@@ -756,6 +756,7 @@ public:
             for (auto* c : ed->getChildComponent (0)->getChildren())
                 if (c->isVisible() && c != &os && c != &ed->getModelLabel() && c != &ed->getSetLevelsDialog()
                     && c != &ed->getDitherBox() && c != &ed->getDitherLabel()   // audio-plugins#386: Dither shares the row, left of Oversampling
+                    && c != &ed->getSideChainBox() && c != &ed->getSideChainLabel()   // audio-plugins#409: Side Chain shares the row, left of Dither
                     && c != &ed->getTitleHint() && c->getY() < rowBottom && c->getBottom() > group.getY())
                 {
                     bool isModel = false;

@@ -292,7 +292,7 @@ SongsmithOpticalLevellerEditor::SongsmithOpticalLevellerEditor (SongsmithOptical
     sideChainBox.addItemList (Opt::sideChainNames(), 1);
     sideChainBox.setTitle ("Side Chain");
     sideChainBox.setTooltip ("Side Chain: what the levelling listens to. Flat hears every pitch equally, as earlier versions did. "
-                             "Frequency Weighted lets high notes turn the sound down a little more than low ones, as the LA-2A's light-sensitive cell does. "
+                             "Frequency Weighted lets high notes turn the sound down a little more than low ones, as a light-sensitive cell does. "
                              "The weighting is a Songsmith design choice, not a measurement of a unit. Nothing to do unless you want it.");
     sideChainAttachment = std::make_unique<juce::AudioProcessorValueTreeState::ComboBoxAttachment> (p.apvts, sideChainId, sideChainBox);
     content.addAndMakeVisible (sideChainBox);
