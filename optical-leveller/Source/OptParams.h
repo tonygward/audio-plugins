@@ -51,7 +51,8 @@ namespace Opt
     // The editor is laid out once at a design size and scaled as a whole, so every size looks the same.
     namespace EditorLayout
     {
-        constexpr int designWidth = 960, contentHeight = 372 + 34;   // 760 for the controls plus the right-hand meter column (SUI-23); they sit above the footer strip
+        constexpr int sensitivityRowHeight = 56;   // audio-plugins#434: room under Peak Reduction for the Sensitivity knob, in place of a 24 unit bar
+        constexpr int designWidth = 960, contentHeight = 372 + 34 + (sensitivityRowHeight - 24);   // 760 for the controls plus the right-hand meter column (SUI-23); they sit above the footer strip
         constexpr int footerHeight = 28;                         // the latency and Processing Load strip below them
         constexpr int designHeight = contentHeight + footerHeight;
         constexpr int defaultWidth = designWidth;

@@ -3253,7 +3253,11 @@ public:
             for (int i = 0; i < 8; ++i)
             {
                 const auto d = PresetManager::getFactoryPreset (i);
-                expect (PresetManager::getFactoryHint (i).isEmpty());
+                // audio-plugins#442: Add Air (index 3) now carries a tooltip, telling the musician to compare at the same level.
+                if (i == 3)
+                    expect (PresetManager::getFactoryHint (i).containsIgnoreCase ("same level"));
+                else
+                    expect (PresetManager::getFactoryHint (i).isEmpty());
                 for (int b = 0; b < PresetManager::getFactoryUsedBands (i); ++b)
                 {
                     const auto& s = d.bands[(size_t) b];
@@ -3331,6 +3335,41 @@ public:
                 const double change = loudnessChange (PresetManager::getFactoryPreset (i));
                 logMessage ("  " + PresetManager::getFactoryName (i) + ": " + juce::String (change, 2) + " dB");
                 expectWithinAbsoluteError (change, 0.0, 0.25, PresetManager::getFactoryName (i));
+            }
+        }
+
+        beginTest ("audio-plugins#442: Quick Clean-up and Add Air are gentler, still loudness-matched, with the same indexes and names");
+        {
+            expectEquals (PresetManager::getFactoryName (1), juce::String ("Vocal clean-up"));   // shown in the menu as "Vocals - Quick Clean-up"
+            expectEquals (PresetManager::getFactoryName (3), juce::String ("Air"));            // shown in the menu as "General - Add Air"
+            const auto clean = PresetManager::getFactoryPreset (1);
+            const auto air = PresetManager::getFactoryPreset (3);
+            float boosts = 0.0f, cuts = 0.0f;
+            for (const auto& s : clean.bands)
+                if (s.used && s.enabled)
+                    (s.gain > 0.0f ? boosts : cuts) += std::abs (s.gain);
+            expectLessOrEqual (boosts, cuts, "Quick Clean-up: boosts never outweigh cuts, with no exception");
+            bool shelf = false, cut32 = false;
+            for (const auto& s : clean.bands)
+            {
+                if (s.used && s.type == (int) FilterType::HighShelf) { shelf = true; expectWithinAbsoluteError (s.gain, 1.5f, 1.0e-4f, "the 10 kHz shelf is about +1.5 dB"); }
+                if (s.used && std::abs (s.freq - 3200.0f) < 1.0f) { cut32 = true; expect (s.gain <= 0.0f, "nothing is boosted at 3.2 kHz"); }
+            }
+            expect (shelf && cut32);
+            bool air12 = false;
+            for (const auto& s : air.bands)
+                if (s.used && s.type == (int) FilterType::HighShelf && std::abs (s.freq - 12000.0f) < 1.0f)
+                {
+                    air12 = true;
+                    expectWithinAbsoluteError (s.gain, 2.5f, 1.0e-4f, "the 12 kHz shelf is about +2.5 dB");
+                }
+            expect (air12);
+            expect (juce::String (PresetManager::getFactoryHint (3)).containsIgnoreCase ("same level"), "Add Air says to compare at the same level");
+            for (int i : { 1, 3 })
+            {
+                const double change = loudnessChange (PresetManager::getFactoryPreset (i));
+                logMessage ("  " + PresetManager::getFactoryName (i) + ": " + juce::String (change, 2) + " dB on pink noise");
+                expectWithinAbsoluteError (change, 0.0, 0.25, PresetManager::getFactoryName (i) + " is loudness-matched");
             }
         }
 

@@ -4,6 +4,8 @@ Prompt: `analog-compressor/prompts/13-joe-gilder-grounded-presets.md`. This is a
 
 ## Evidence gaps (read first)
 
+> **Update, December 2026:** the transcripts have now been read. Rows 1–16 are confirmed below, with two corrections; see [Checked against the transcripts](#checked-against-the-transcripts-december-2026).
+
 - **The primary sources could not be opened.** `tonygward/music-recording/techniques/joe-gilder.md` and the archived transcripts are outside this repository. The videos were not watched. Every "source value" below is copied from the task specification, **not re-checked against the video or transcript**. Where the specification gives an approximate value (`~`), it is recorded as approximate.
 - **No timestamp was independently verified.** The timestamps are the `&t=` offsets in the links the specification gives. Someone with access to the transcripts should check them before COMP-01 cites them in preset help.
 - **Nothing was auditioned and nothing was run.** No guitar, vocal, bass or drum audio was used, and no build or test was run. The gain reduction figures below are **static transfer-curve arithmetic** (hard knee, steady tone), not measurements of the plugin. Do not describe any preset as listening-verified until it has been tested on real audio.
@@ -93,3 +95,16 @@ Result: four sourced presets (Acoustic Guitar, Lead Vocal Control, Bass Guitar, 
 3. Gain reduction on the fixture and on real guitar, vocal and bass audio should be measured and recorded here. Until then, the targets above are design intentions.
 4. Preset help may credit "inspired by Joe Gilder's published compression tutorials" in provenance or an optional credit. It must not imply endorsement and must not appear in the preset titles or ordinary tooltips (SUI-14).
 5. Not verified in a DAW.
+
+## Checked against the transcripts (December 2026)
+
+The transcripts in `music-recording/transcripts/Joe Gilder • Home Studio Corner/` were read at the passages below. The full review is [preset-review-against-transcripts.md](../../shared/docs/preset-review-against-transcripts.md).
+
+- **Rows 1–6 (acoustic guitar):** confirmed. Ratio 1.2 to 1.5:1 at [4:13](https://www.youtube.com/watch?v=d7vHaydnTuQ&t=253s), 30 ms and 50 ms and "threshold all the way down" at [3:42](https://www.youtube.com/watch?v=d7vHaydnTuQ&t=222s). The source **does** give a figure for row 5: about 6.5 dB of gain reduction ([4:50](https://www.youtube.com/watch?v=d7vHaydnTuQ&t=290s)).
+- **Rows 7–9 (bass):** confirmed. **Correction:** a millisecond value exists. "Normally on bass I set the attack time to something like 50 milliseconds and then go quicker on the release" (*2017-05-01, Mix Together: Mixing Bass*, [5:39](https://www.youtube.com/watch?v=LJ4eNuSO4-o&t=339s)).
+- **Rows 10–11 (lead vocal):** confirmed at [2:04](https://www.youtube.com/watch?v=soC_h30NsNI&t=124s).
+- **Row 12:** **correction.** Heavy reduction is his default, not something that depends on context: "no less than 10 dB" (*2023-09-13*, [3:42](https://www.youtube.com/watch?v=ZN0wn_o10gY&t=222s)), "around 12 or so dB" (*2023-05-17*, [6:16](https://www.youtube.com/watch?v=soC_h30NsNI&t=376s)), "5 to 10 dB" (*2025-07-02*, [2:36](https://www.youtube.com/watch?v=w1XLjcwuHXE&t=156s)).
+- **Rows 13–15 (vocal finishing):** confirmed. 30 ms and 30 ms, threshold all the way down, about 1.2:1 and about 5 dB (*2025-07-16, The 5-Plugin Vocal Chain*). The first compressor in the same chain is 1 ms, 80 ms, 4:1 and about 9 dB ([5:12](https://www.youtube.com/watch?v=3Z_7G3vsN8E&t=312s)).
+- **Row 16:** confirmed as an experiment ("kind of a failed experiment"). Not a starting point.
+
+audio-plugins#402 implemented the Songsmith Compressor list (Bass Guitar, Firm Vocal Control, Vocal Finishing, Backing Vocal Smoothing). The original Analog Compressor starting points are reviewed under [ACOMP-23](https://github.com/tonygward/audio-plugins/issues/438).

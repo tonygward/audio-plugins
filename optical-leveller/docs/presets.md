@@ -31,10 +31,14 @@ The task asks for a real host check and level-matched listening notes before cal
 
 - [ ] Load the VST3 in a real host (Studio One, Reaper) and confirm: it appears as **Songsmith Optical Leveller**, the editor opens and resizes, presets load, Bypass works, saved sessions reopen, and automation of Peak Reduction, Gain and Mode records and plays back.
 - [ ] Level-matched listening notes for each starting point on real material (vocal, bass, acoustic guitar, drum room): is the levelling audible, does Compress sound smooth, does Limit pump, is the Gain match right?
-- [ ] Read Joe Gilder's vocal and bass levelling tutorials and record what they say (see above).
+- [x] Read Joe Gilder's vocal and bass levelling tutorials and record what they say (see above). Done in December 2026: see below.
 
 ## Starting points and the preset menu (audio-plugins#402)
 
 Added: **Second-Stage Vocal Levelling** (after a fast peak compressor) and **Backing Vocal Smoothing**. The menu now uses the suite layout. Every earlier starting point keeps its name, settings and place, so saved sessions, host program numbers and your own preset files are unaffected. The sources (video, timestamp, settings and how they were interpreted) are in [starting-points-402.md](../../shared/docs/starting-points-402.md).
 
 - [ ] Not yet verified by ear: listen to each new starting point on real material, level-matched, in a DAW.
+
+## Checked against the tutorials (December 2026)
+
+The transcripts were read; the full review is in [preset-review-against-transcripts.md](../../shared/docs/preset-review-against-transcripts.md). Joe Gilder's only video on this kind of compressor (*2017-10-20, Tube Compressor*, [1:32](https://www.youtube.com/watch?v=F3InWEpCFfk&t=92s)) says it "sounds really good on bass" and suits some vocals, and that you cannot set its attack or release, so it either suits the material or it doesn't. He gives no Peak Reduction or Gain settings. The uses of the four original starting points agree with that, so none changes. The two-stage vocal settings from Green Light Sound are in Second-Stage Vocal Levelling (#402).

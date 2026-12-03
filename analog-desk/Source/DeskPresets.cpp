@@ -28,11 +28,13 @@ namespace Desk
     const std::vector<FactoryPreset>& Presets::factory()
     {
         static const std::vector<FactoryPreset> presets {
+            // audio-plugins#440: the High-Mid boost is gone (it was +2.5 dB at 4 kHz, where a voice is often cut; even a lift at 6.5 kHz reaches back
+            // into 2.5 to 4.5 kHz by about 1 dB), keeping the 12 kHz air; 4:1 and a 0.1 s release (were 3:1 and 0.2 s). Make-up Gain is re-matched.
             { "Lead Vocal Presence and Control",
-              "Removes low rumble, takes a little boxiness out of the middle and adds some air. The Gain Reduction meter should move a few decibels on the loudest words.",
-              { { highPassId, 90.0f }, { lmfFreqId, 300.0f }, { lmfGainId, -2.0f }, { hmfFreqId, 4000.0f }, { hmfGainId, 2.5f },
+              "Removes low rumble, takes a little boxiness out of the middle and adds some air, without lifting the middle of the top where voices are often harsh. The Gain Reduction meter should move several decibels on the loudest words.",
+              { { highPassId, 90.0f }, { lmfFreqId, 300.0f }, { lmfGainId, -2.0f },
                 { hfFreqId, 12000.0f }, { hfGainId, 2.0f },
-                { compThresholdId, -18.0f }, { compRatioId, 3.0f }, { compReleaseId, 0.2f }, { compMakeupId, 3.0f } } },
+                { compThresholdId, -18.0f }, { compRatioId, 4.0f }, { compReleaseId, 0.1f }, { compMakeupId, 4.0f } } },
             { "Kick Drum Punch",
               "Adds weight low down, clears some boxiness and lets the first hit through before the compressor acts. If it sounds thin, turn Low Gain up or raise the Compressor Threshold.",
               { { highPassId, 30.0f }, { lfFreqId, 60.0f }, { lfGainId, 4.0f }, { lfBellId, 1.0f },
@@ -44,15 +46,18 @@ namespace Desk
                 { hfFreqId, 10000.0f }, { hfGainId, 2.0f },
                 { compThresholdId, -14.0f }, { compRatioId, 4.0f }, { compReleaseId, 0.15f }, { compMakeupId, 2.0f },
                 { gateOnId, 1.0f }, { gateThresholdId, -40.0f }, { gateRangeId, 20.0f }, { gateFastAttackId, 1.0f }, { gateReleaseId, 0.2f } } },
+            // audio-plugins#440: the 8 kHz low-pass is gone (it took off the upper harmonics that help a bass be heard on small speakers) and
+            // the release is 0.1 s (was 0.3 s).
             { "Bass Guitar Solid Low End",
-              "Firms up the low notes, adds a little warmth and keeps the level even. Listen for the notes sounding evenly loud from the lowest string to the highest.",
+              "Firms up the low notes, adds a little warmth and keeps the level even. The top end is left open so the bass can still be heard on small speakers. Listen for the notes sounding evenly loud from the lowest string to the highest.",
               { { highPassId, 35.0f }, { driveId, 0.2f }, { lfFreqId, 80.0f }, { lfGainId, 3.0f }, { lmfFreqId, 800.0f }, { lmfGainId, 2.0f }, { lmfQId, 1.2f },
-                { compThresholdId, -20.0f }, { compRatioId, 4.0f }, { compReleaseId, 0.3f }, { compMakeupId, 4.0f },
-                { lowPassId, 8000.0f } } },
+                { compThresholdId, -20.0f }, { compRatioId, 4.0f }, { compReleaseId, 0.1f }, { compMakeupId, 4.0f } } },
+            // audio-plugins#440: high-pass 50 Hz (was 80), Low-Mid at 200 Hz, the band's lowest (was 250), and gentle always-on compression, 1.3:1 at
+            // 0.1 s with a low threshold (was 2:1 at 0.4 s), as Backing Vocals Smooth and Airy does.
             { "Acoustic Guitar Clarity",
-              "Takes some boom out of the body of the guitar and brightens the strings a little. Use the High Gain control to taste.",
-              { { highPassId, 80.0f }, { lmfFreqId, 250.0f }, { lmfGainId, -2.5f }, { hfFreqId, 10000.0f }, { hfGainId, 2.5f },
-                { compThresholdId, -20.0f }, { compRatioId, 2.0f }, { compReleaseId, 0.4f }, { compMakeupId, 2.0f } } },
+              "Takes some boom out of the body of the guitar and brightens the strings a little, with very gentle compression that is always working a little. Use the High Gain control to taste.",
+              { { highPassId, 50.0f }, { lmfFreqId, 200.0f }, { lmfGainId, -2.5f }, { hfFreqId, 10000.0f }, { hfGainId, 2.5f },
+                { compThresholdId, -34.0f }, { compRatioId, 1.3f }, { compReleaseId, 0.1f }, { compMakeupId, 4.0f } } },
             { "Drum Room Cleanup",
               "Turns the room microphone down gently between hits, and trims the rumble and hiss at either end. Listen to the tails of the cymbals, and lower the Range if they are cut short.",
               { { highPassId, 60.0f }, { lowPassId, 12000.0f },
@@ -61,7 +66,7 @@ namespace Desk
             { "Mix Bus Gentle Glue",
               "A very light squeeze that helps a whole mix sit together. The Gain Reduction meter should barely move. If it never moves, nothing is being changed.",
               { { afterEqId, 1.0f }, { hfFreqId, 12000.0f }, { hfGainId, 1.0f },
-                { compThresholdId, -14.0f }, { compRatioId, 2.0f }, { compReleaseId, 0.3f }, { compMakeupId, 2.0f } } },
+                { compThresholdId, -14.0f }, { compRatioId, 2.0f }, { compReleaseId, 0.1f }, { compMakeupId, 2.0f } } },   // audio-plugins#440: release 0.1 s (was 0.3 s)
             { "Warm Saturation",
               "Adds a soft, warm edge by gently rounding off the peaks. Compare with Bypass at the same listening level, and turn Drive down if it sounds fuzzy.",
               { { driveId, 0.45f }, { lowPassId, 16000.0f }, { lfFreqId, 100.0f }, { lfGainId, 1.5f } } },

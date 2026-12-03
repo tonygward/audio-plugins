@@ -29,7 +29,7 @@ PEQ-04 added four starting points for the new modes. They are Songsmith starting
 
 | Starting point | Mode | Settings | Why |
 |---|---|---|---|
-| Lead Vocal Presence | Mid Shaper | Mid Dip 500 Hz, 3 dB; High-Mid Boost 3 kHz, +4 dB | a broad lift around 3 kHz for clarity, with a little less boxiness around 500 Hz |
+| Lead Vocal Presence | Mid Shaper | Mid Dip 500 Hz, 3 dB; High-Mid Boost 3 kHz, +2 dB | a gentle lift around 3 kHz for clarity, with a little less boxiness around 500 Hz |
 | Reduce Boxy Mids | Mid Shaper | Mid Dip 300 Hz, 4 dB | takes out the cardboard-box build-up on guitars, drums and vocals |
 | Clear Low Rumble | Frequency Filter | High-Pass 80 Hz | removes rumble below the useful range |
 | Soften Top Hiss | Frequency Filter | Low-Pass 10 kHz | tames hiss and a brittle top end |
@@ -42,7 +42,7 @@ PEQ-05 added nine use-case starting points, three for each mode. The ticket give
 | Deep, Tight Bass | Tone Shaper | Low 30 Hz, Low Boost +9.0 dB, Low Cut 3.5 dB | about +1.5 dB at 30 Hz, a small cut above 60 Hz that tightens the notes. Choose 60 Hz for a punchier alternative |
 | Mix Bus Air | Tone Shaper | High Boost 16 kHz, +2.0 dB, bandwidth 8.5 (broad) | a small broad lift at the top, the middle untouched |
 | Bass Definition | Mid Shaper | Mid Dip 300 Hz, 4.0 dB; Low-Mid Boost 1 kHz, +3.0 dB | less mud at 300 Hz, more definition at 1 kHz |
-| Clear Lead Vocal | Mid Shaper | Mid Dip 300 Hz, 2.0 dB; High-Mid Boost 3 kHz, +2.5 dB | a gentle dip at 300 Hz and a small lift at 3 kHz |
+| Clear Lead Vocal | Mid Shaper | Mid Dip 300 Hz, 2.0 dB; High-Mid Boost 3 kHz, +1.5 dB | a gentle dip at 300 Hz and a small lift at 3 kHz |
 | More Attack on a Soft-Sounding Part | Mid Shaper | Mid Dip 500 Hz, 4.5 dB; Low-Mid Boost 700 Hz, +2.0 dB; High-Mid Boost 3 kHz, +3.0 dB | less wool at 500 Hz, more bite at 3 kHz |
 | Rumble Cleanup | Frequency Filter | High-Pass 50 Hz, Low-Pass Off | 3 dB down at 50 Hz and everything above untouched. Choose 80 Hz for a stronger clean-up |
 | Tighter Rhythm Guitar | Frequency Filter | High-Pass 150 Hz, Low-Pass 5 kHz | a narrower band, 3 dB down at each end |
@@ -73,7 +73,7 @@ The starting points are grouped by what they are used for, under headings that c
 
 - [ ] Load the plugin in a real host (VST3 in a DAW, Audio Unit in Logic Pro) and check that it opens, resizes, saves and reloads a session, and responds to automation.
 - [ ] Listen to each starting point with the plugin switched in and out at the same listening level, and write short listening notes here. There is no output level control, so every boost makes the sound louder: match the level first.
-- [ ] Review Joe Gilder's tone-shaping tutorials and record any change to a starting point here, with the source.
+- [x] Review Joe Gilder's tone-shaping tutorials and record any change to a starting point here, with the source. Done in December 2026: see below.
 - [ ] Decide whether a modelled valve or transformer colour is wanted. It is not modelled now.
 
 ## Starting points and the preset menu (audio-plugins#402)
@@ -81,3 +81,10 @@ The starting points are grouped by what they are used for, under headings that c
 Added: **Electric Guitar Bus Warmth** (Mid Shaper, +2 dB at 300 Hz). The group "Guitar" is now "Guitars", as in Songsmith EQ, and the groups are submenus. Every earlier starting point keeps its name, settings and place, so saved sessions, host program numbers and your own preset files are unaffected. The sources (video, timestamp, settings and how they were interpreted) are in [starting-points-402.md](../../shared/docs/starting-points-402.md).
 
 - [ ] Not yet verified by ear: listen to each new starting point on real material, level-matched, in a DAW.
+
+## Checked against the tutorials (December 2026)
+
+The transcripts were read; the full review is in [preset-review-against-transcripts.md](../../shared/docs/preset-review-against-transcripts.md).
+
+- **No tutorial of his to follow.** In his only video on this kind of equaliser he says he has not used one ("I've not used them", *2017-10-11, Passive EQ*, [1:02](https://www.youtube.com/watch?v=1HBDttxeF54&t=62s)). The low-end starting points keep the published sources above.
+- **Lead Vocal Presence** (+4 dB at 3 kHz) and **Clear Lead Vocal** (+2.5 dB at 3 kHz) boost the region his vocal EQ videos cut "on just about every vocal" (2.6 kHz, *2024-05-29*, [10:38](https://www.youtube.com/watch?v=RmtvuuChhmM&t=638s)). A broad lift is common practice, so [PEQ-09](https://github.com/tonygward/audio-plugins/issues/441) softened them instead of removing them (audio-plugins#441, indexes and names unchanged, so saved sessions, host program numbers and your own presets are unaffected): Lead Vocal Presence is now +2 dB at 3 kHz (was +4 dB) and Clear Lead Vocal +1.5 dB (was +2.5 dB), and both tooltips say that if the voice sounds harsh or whistly, lower High-Mid Boost first. Not yet verified by ear.

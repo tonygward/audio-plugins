@@ -39,3 +39,7 @@ Prompt: `shared/prompts/SUI-09-preset-library.md`. This is the audit, what chang
 ## audio-plugins#402
 
 A second, literature-driven pass added fifteen starting points across seven plugins (appended only, so no index moved) and gave every plugin the Songsmith EQ preset menu, plus user presets in the Compressor and Maximiser. Sources, interpretation and the menu groups: [starting-points-402.md](starting-points-402.md).
+
+## Checked against the tutorials (December 2026)
+
+The original starting points that #402 left alone were compared with the transcripts. Where they agree and where they differ, and the follow-up issues, are in [preset-review-against-transcripts.md](preset-review-against-transcripts.md).

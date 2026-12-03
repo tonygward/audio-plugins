@@ -1537,8 +1537,35 @@ public:
             const double diffDb = 10.0 * std::log10 (so / si);
             logMessage ("  " + juce::String (pr.name) + ": output " + juce::String (diffDb, 2) + " dB against the input, gain reduction "
                         + juce::String (p.readAndReset (p.gainReductionDb), 1) + " dB");
-            if (i >= 4)   // the added ones; the original four are reported above and left as they are
+            if (i >= 4 || i == 0 || i == 2)   // the added ones, and (audio-plugins#437) Acoustic Guitar and Drum Bus Glue; the other two originals are reported above and left as they are
                 expectLessThan (std::abs (diffDb), 2.0, juce::String (pr.name) + ": level matched within 2 dB on the fixture");
+        }
+
+        beginTest ("audio-plugins#437: Acoustic Guitar works the way the source does, Lead Vocal Control no longer promises a few decibels, Drum Bus Glue is 3:1");
+        {
+            const auto& pr = Comp::getPresets();
+            expectEquals (pr[0].ratio, 1.3f);
+            expectEquals (pr[0].attackMs, 30.0f);
+            expectEquals (pr[0].releaseMs, 50.0f);
+            expectLessThan (pr[0].thresholdDb, -34.0f, "the threshold is well down, so the ratio does the work");
+            expect (! juce::String (pr[0].hint).contains ("Lower Threshold until Gain Reduction moves"), "the tooltip no longer gives the reverse of the method");
+            expect (juce::String (pr[0].hint).contains ("Always working a little") && juce::String (pr[0].hint).contains ("1.2:1"));
+            expect (! juce::String (pr[1].hint).containsIgnoreCase ("few decibels"), "no vocal tooltip promises a few decibels is plenty");
+            expect (juce::String (pr[1].hint).contains ("Firm Vocal Control"), "and it points to the firmer starting point");
+            expectEquals (pr[2].ratio, 3.0f);
+            expectEquals (pr[2].attackMs, 30.0f);
+            expectEquals (pr[2].releaseMs, 100.0f);
+
+            SongsmithCompressorAudioProcessor p;
+            prepare (p, 48000.0, 512);
+            p.applyPreset (0);
+            const int n = 48000 * 3;
+            std::vector<float> tone ((size_t) n);
+            for (int k = 0; k < n; ++k)
+                tone[(size_t) k] = 0.17783f * 1.41421f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 220.0 * k / 48000.0);
+            run (p, { tone, tone }, 512);
+            const float gr = p.readAndReset (p.gainReductionDb);
+            expect (gr >= 5.0f && gr <= 7.0f, "Acoustic Guitar turns the test tone down about 5 to 7 dB: " + juce::String (gr, 1));
         }
 
         beginTest ("A session remembers the starting point in use");

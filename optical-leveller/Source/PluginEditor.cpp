@@ -28,7 +28,8 @@ namespace
     const juce::Rectangle<int> modeArea           { 254, 296 + fs, 252, 36 };
     const juce::Rectangle<int> peakReductionArea  { 526, 86 + fs, 210, 240 };
     // audio-plugins#421: Limit Response in one row under Peak Reduction, as Set Levels is under Gain: the name, then a bar that shows the setting.
-    constexpr int limitResponseLabelWidth = 100, limitResponseGap = 4, limitResponseHeight = 24;
+    // audio-plugins#434: Sensitivity is a compact knob in one row under Peak Reduction, as Set Levels is under Gain.
+    constexpr int limitResponseHeight = Opt::EditorLayout::sensitivityRowHeight;
     constexpr int limitResponseY = 334 + fs;
     constexpr int setLevelsWidth = 110, setLevelsHeight = 24;
     constexpr int setLevelsX = 24 + (210 - setLevelsWidth) / 2, setLevelsY = 334 + fs;   // audio-plugins#405: centred under Gain, below its value readout (was under Peak Reduction)
@@ -135,6 +136,96 @@ void OptModeButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isD
 }
 
 //==============================================================================
+OptSensitivityKnob::OptSensitivityKnob (juce::AudioProcessorValueTreeState& state, const char* paramId)
+    : attachment (state, paramId, slider)
+{
+    title.setText ("Sensitivity", juce::dontSendNotification);
+    title.setFont (juce::Font (font (Type::heading, Weight::Medium)));
+    title.setJustificationType (juce::Justification::centredRight);
+    title.setMinimumHorizontalScale (1.0f);
+    addAndMakeVisible (title);
+
+    slider.setTitle ("Sensitivity");
+    slider.setRotaryParameters (juce::degreesToRadians (-135.0f) + juce::MathConstants<float>::twoPi,
+                                juce::degreesToRadians (135.0f) + juce::MathConstants<float>::twoPi, true);
+    slider.setMouseDragSensitivity (180);
+    slider.setDoubleClickReturnValue (true, Opt::defaultLimitResponse);   // Flat
+    slider.getProperties().set (Songsmith::UI::LookAndFeelBase::valueArcProperty, false);   // the printed scale shows the value
+    slider.onValueChange = [this] { valueLabel.setText (getValueText(), juce::dontSendNotification); repaint(); };
+    addAndMakeVisible (slider);
+
+    valueLabel.setText (getValueText(), juce::dontSendNotification);
+    valueLabel.setFont (juce::Font (numbers (Type::control)));
+    valueLabel.setJustificationType (juce::Justification::centred);
+    valueLabel.setColour (juce::Label::textColourId, Colours::text);
+    valueLabel.setColour (juce::Label::backgroundColourId, Colours::recess.withAlpha (0.9f));
+    valueLabel.setColour (juce::Label::backgroundWhenEditingColourId, Colours::recess);
+    valueLabel.setColour (juce::Label::textWhenEditingColourId, Colours::text);
+    valueLabel.setColour (juce::Label::outlineWhenEditingColourId, Songsmith::UI::Colours::edge);
+    valueLabel.setEditable (false, true, false);
+    valueLabel.setTitle ("Sensitivity value");
+    valueLabel.setTooltip ("Sensitivity: click the number to type a value from 0 to 100, or Flat. Escape keeps the old value.");
+    valueLabel.onTextChange = [this]
+    {
+        if (! applyTypedText (valueLabel.getText()))
+            valueLabel.setText (getValueText(), juce::dontSendNotification);
+    };
+    addAndMakeVisible (valueLabel);
+}
+
+bool OptSensitivityKnob::applyTypedText (const juce::String& text)
+{
+    if (text.trim().equalsIgnoreCase ("flat"))
+    {
+        slider.setValue (0.0, juce::sendNotificationSync);
+        valueLabel.setText (getValueText(), juce::dontSendNotification);
+        return true;
+    }
+    const auto digits = text.retainCharacters ("0123456789.");
+    if (! digits.containsAnyOf ("0123456789"))
+        return false;
+    const auto range = slider.getRange();
+    slider.setValue (juce::jlimit (range.getStart(), range.getEnd(), digits.getDoubleValue()), juce::sendNotificationSync);
+    valueLabel.setText (getValueText(), juce::dontSendNotification);
+    return true;
+}
+
+void OptSensitivityKnob::resized()
+{
+    auto r = getLocalBounds();
+    title.setBounds (r.removeFromLeft (titleWidth));
+    valueLabel.setBounds (r.removeFromRight (readoutWidth).withSizeKeepingCentre (readoutWidth, 22));
+    slider.setBounds (juce::Rectangle<int> (knobSize, knobSize).withCentre (r.getCentre()));
+}
+
+void OptSensitivityKnob::paint (juce::Graphics& g)
+{
+    auto* optLnf = dynamic_cast<Opt::UI::LookAndFeel*> (&getLookAndFeel());
+    const auto look = optLnf != nullptr ? optLnf->getLook() : Opt::UI::lookFor (0);
+    const float alpha = isEnabled() ? 1.0f : 0.45f;
+
+    // Printed scale: a tick at each mark, longer at Flat, and the two ends named underneath ("Flat" and "100").
+    const auto sb = slider.getBounds().toFloat();
+    const auto c = sb.getCentre();
+    const float radius = sb.getWidth() * 0.5f;
+    const auto params = slider.getRotaryParameters();
+    for (float f : scaleFractions())
+    {
+        const float angle = params.startAngleRadians + f * (params.endAngleRadians - params.startAngleRadians);
+        g.setColour ((f == 0.0f ? look.ink : look.inkDim).withMultipliedAlpha (alpha));
+        g.drawLine ({ c.getPointOnCircumference (radius + 2.0f, angle), c.getPointOnCircumference (radius + (f == 0.0f ? 7.0f : 5.0f), angle) }, 1.2f);
+    }
+    g.setFont (numbers (Type::caption, Weight::Medium));
+    g.setColour (look.inkDim.withMultipliedAlpha (alpha));
+    for (const auto& [f, text] : { std::pair<float, const char*> { 0.0f, "Flat" }, { 1.0f, "100" } })
+    {
+        const float angle = params.startAngleRadians + f * (params.endAngleRadians - params.startAngleRadians);
+        const auto p = c.getPointOnCircumference (radius + 9.0f, angle);
+        g.drawText (text, juce::Rectangle<float> (28.0f, 13.0f).withCentre ({ p.x + (f == 0.0f ? -6.0f : 6.0f), p.y + 5.0f }), juce::Justification::centred);
+    }
+}
+
+//==============================================================================
 OptKnob::OptKnob (juce::AudioProcessorValueTreeState& state, const char* paramId, const juce::String& n,
                   std::vector<std::pair<float, juce::String>> scaleMarks, Formatter format)
     : name (n), marks (std::move (scaleMarks)), formatter (std::move (format)),
@@ -224,6 +315,7 @@ SongsmithOpticalLevellerEditor::SongsmithOpticalLevellerEditor (SongsmithOptical
       gainKnob (p.apvts, gainId, "Gain", marks ({ 0, 10, 20, 30, 40 }), [] (float v) { return dbText (v); }),
       peakReductionKnob (p.apvts, peakReductionId, "Peak Reduction", marks ({ 0, 25, 50, 75, 100 }),
                          [] (float v) { return juce::String (v, 1); }),
+      sensitivityKnob (p.apvts, limitResponseId),
       modeAttachment (*p.apvts.getParameter (modeId), [this] (float v) { modeIndex = juce::roundToInt (v); refreshButtons(); }),
       modelAttachment (*p.apvts.getParameter (modelId),
                        [this] (float v)
@@ -291,18 +383,12 @@ SongsmithOpticalLevellerEditor::SongsmithOpticalLevellerEditor (SongsmithOptical
     ditherLabel.setInterceptsMouseClicks (false, false);
     content.addAndMakeVisible (ditherLabel);
 
-    limitResponseLabel.setText ("Limit Response", juce::dontSendNotification);
-    limitResponseLabel.setFont (juce::Font (font (Type::heading, Weight::Medium)));
-    limitResponseLabel.setJustificationType (juce::Justification::centredRight);
-    limitResponseLabel.setInterceptsMouseClicks (false, false);
-    content.addAndMakeVisible (limitResponseLabel);
-    limitResponseSlider.setTitle ("Limit Response");
-    limitResponseSlider.setTooltip ("Limit Response: how much the unit listens to the highs when it decides how much to turn down. Flat, the unit listens to every frequency alike, "
-                                    "as the original is usually set. Turn it up and brighter sound, such as cymbals and sibilance, is turned down more than bass, "
-                                    "and bass is turned down less. Leave it flat unless you want that. It changes how much Peak Reduction you need. Double-click for flat.");
-    limitResponseSlider.setDoubleClickReturnValue (true, Opt::defaultLimitResponse);
-    limitResponseAttachment = std::make_unique<juce::AudioProcessorValueTreeState::SliderAttachment> (proc.apvts, Opt::limitResponseId, limitResponseSlider);
-    content.addAndMakeVisible (limitResponseSlider);
+    // audio-plugins#434: Sensitivity (the Limit Response parameter), a knob. Double-click returns it to Flat; it is greyed out for Solid State, which ignores it.
+    sensitivityKnob.slider.setTooltip ("Sensitivity: adjusts sensitivity to high frequencies. Increase to make the compressor respond more strongly to sibilance, cymbals and bright instruments. "
+                                       "Leave at Flat for traditional optical levelling. This recreates the Limit Response control on the back of the classic optical compressor, without directly altering the tone of the audio. "
+                                       "It changes how much Peak Reduction you need. Double-click for Flat. Solid State ignores it.");
+    sensitivityKnob.title.setTooltip (sensitivityKnob.slider.getTooltip());
+    content.addAndMakeVisible (sensitivityKnob);
 
     setLevelsButton.setTitle ("Set Levels");
     setLevelsButton.setTooltip ("Set Levels: play a typical part of your song, choose how much gain reduction you want on average, and the plugin suggests a Peak Reduction setting. "
@@ -493,9 +579,7 @@ void SongsmithOpticalLevellerEditor::layoutContent()
     }
 
     setLevelsButton.setBounds (setLevelsX, setLevelsY, setLevelsWidth, setLevelsHeight);
-    limitResponseLabel.setBounds (peakReductionArea.getX(), limitResponseY, limitResponseLabelWidth, limitResponseHeight);
-    limitResponseSlider.setBounds (peakReductionArea.getX() + limitResponseLabelWidth + limitResponseGap, limitResponseY,
-                                   peakReductionArea.getWidth() - limitResponseLabelWidth - limitResponseGap, limitResponseHeight);
+    sensitivityKnob.setBounds (peakReductionArea.getX(), limitResponseY, peakReductionArea.getWidth(), limitResponseHeight);
     levelsDialog.setBounds (0, 0, designWidth, contentHeight);
     levelsDialog.setPanelAnchor ({ setLevelsX, setLevelsY, setLevelsWidth, setLevelsHeight });
 
@@ -577,8 +661,10 @@ void SongsmithOpticalLevellerEditor::refreshModel()
     lnf.setModel (modelShown);
     const auto look = lnf.getLook();
     outputPanel.setOnPlate (look.ink, look.inkDim);
-    limitResponseLabel.setColour (juce::Label::textColourId, look.ink);   // audio-plugins#421: printed on the plate in its ink
-    limitResponseSlider.setColour (juce::Slider::textBoxTextColourId, Colours::text);   // on the dark bar
+    // audio-plugins#434: Sensitivity is printed on the plate in its ink, and is greyed out while Solid State is in use (that model ignores it).
+    sensitivityKnob.title.setColour (juce::Label::textColourId, look.ink);
+    sensitivityKnob.setEnabled (modelShown != (int) SongsmithOptical::Model::solidState);
+    sensitivityKnob.repaint();
     content.repaint();
 }
 

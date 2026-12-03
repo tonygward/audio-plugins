@@ -27,12 +27,15 @@ namespace BusComp
               "Holds a whole mix together. The meter should move about two decibels on the loudest parts. Lower Threshold for more, or raise it if the mix loses its life." },
             { "Finished Mix Gentle Glue", 4.0f, 0, 5, 4, 1.0f,
               "A very light touch for a finished mix. The meter should barely move. If it never moves, nothing is being changed." },
-            { "Drum Bus Punch", 0.0f, 1, 5, 1, 4.5f,
-              "The slow Attack lets each hit through before the compressor acts, so drums keep their punch. Listen for the room swelling back between hits." },
-            { "Drum Bus Heavy Control", -1.0f, 2, 4, 0, 6.0f,
-              "Firm control for drums that are too uneven. Listen for pumping, and use a slower Release or a lower Ratio if it is too obvious." },
-            { "Vocal Group Glue", 0.0f, 0, 3, 1, 3.0f,
-              "Blends a group of backing vocals so they sit together. The meter should move a few decibels. Raise Threshold if they sound flat." },
+            // audio-plugins#439: Release 0.1 s (was 0.3 s), the nearest step to a drum bus release of 20 to 100 ms.
+            { "Drum Bus Punch", 0.0f, 1, 5, 0, 4.5f,
+              "The slow Attack lets each hit through before the compressor acts, so drums keep their punch, and the quick Release lets go before the next hit. Listen for the room swelling back between hits." },
+            // audio-plugins#439: Attack 30 ms (was 10 ms): a fast attack on a drum bus is a common mistake. Still the firm option, through the 10:1 Ratio.
+            { "Drum Bus Heavy Control", -1.0f, 2, 5, 0, 6.0f,
+              "Firm control for drums that are too uneven, through a high Ratio. The slow Attack still lets the start of each hit through. Listen for pumping, and use a slower Release or a lower Ratio if it is too obvious." },
+            // audio-plugins#439: Attack 30 ms (was 3 ms): backing vocal compression is gentle and slow, and 2:1 is this compressor's lowest Ratio.
+            { "Vocal Group Glue", 0.0f, 0, 5, 1, 3.0f,
+              "Blends a group of backing vocals so they sit together, gently and slowly. The meter should move a few decibels. Raise Threshold if they sound flat." },
         };
         return presets;
     }

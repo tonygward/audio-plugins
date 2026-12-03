@@ -46,15 +46,19 @@ namespace EQ
             {
             std::vector<FactoryPreset> list {
                 { "Flat", { { T::Bell, 100.0f, 0.0f, defaultQ }, { T::Bell, 1000.0f, 0.0f, defaultQ }, { T::Bell, 8000.0f, 0.0f, defaultQ } } },
+                // audio-plugins#442: the 3.2 kHz band is a small cut (was +2 dB) and the 10 kHz shelf +1.5 dB (was +2.5 dB): vocal EQ cuts the
+                // 2.6 to 4 kHz region and goes easy on the highs. Output Gain is re-matched on pink noise.
                 { "Vocal clean-up", { { T::LowCut, 90.0f, 0.0f, defaultQ, 2 },
                                       { T::Bell, 250.0f, -3.0f, 1.2f },
-                                      { T::Bell, 3200.0f, 2.0f, 1.0f },
-                                      { T::HighShelf, 10000.0f, 2.5f, defaultQ } } },
+                                      { T::Bell, 3200.0f, -1.5f, 1.0f },
+                                      { T::HighShelf, 10000.0f, 1.5f, defaultQ } }, 0.5f },
                 { "Low-end tidy", { { T::LowCut, 28.0f, 0.0f, defaultQ, 3 },
                                     { T::LowShelf, 80.0f, 1.5f, defaultQ },
                                     { T::Bell, 200.0f, -2.5f, 1.0f } } },
-                { "Air", { { T::HighShelf, 12000.0f, 4.0f, defaultQ },
-                           { T::Bell, 5000.0f, -1.0f, 2.0f } } },
+                // audio-plugins#442: the 12 kHz shelf is +2.5 dB (was +4 dB), and the tooltip says to compare at the same level.
+                { "Air", { { T::HighShelf, 12000.0f, 2.5f, defaultQ },
+                           { T::Bell, 5000.0f, -1.0f, 2.0f } }, -0.4f,
+                  "A gentle lift of the very top for more air. Compare at the same level: brighter often sounds better only because it is louder." },
                 { "Telephone", { { T::LowCut, 400.0f, 0.0f, defaultQ, 3 },
                                  { T::Bell, 1500.0f, 4.0f, 1.2f },
                                  { T::HighCut, 3200.0f, 0.0f, defaultQ, 3 } }, -3.0f },

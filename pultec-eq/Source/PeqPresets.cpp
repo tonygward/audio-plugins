@@ -49,10 +49,11 @@ namespace Peq
               "If the sound turns dull, lower High Cut." },
 
             // PEQ-04: starting points for the Mid Shaper and the Frequency Filter. Songsmith starting points, named for their use.
+            // audio-plugins#441: High-Mid Boost +2 dB at 3 kHz (was +4 dB), so it stays clear of the region most vocals need cut.
             { "Lead Vocal Presence",          2, 0.0f, 0.0f,   3, 0.0f, 5.0f,   1, 0.0f,
-              "Brings a lead vocal forward with a broad lift around 3 kHz and a little less boxiness around 500 Hz. Listen for the words becoming easier to understand. "
-              "If it sounds harsh or nasal, lower High-Mid Boost. It also makes the sound louder, so compare at the same level.",
-              1,  2, 0.0f,  2, 3.0f,  2, 4.0f,  0, 0 },
+              "Brings a lead vocal forward with a gentle lift around 3 kHz and a little less boxiness around 500 Hz. Listen for the words becoming easier to understand. "
+              "If the voice sounds harsh or whistly, lower High-Mid Boost first. It also makes the sound louder, so compare at the same level.",
+              1,  2, 0.0f,  2, 3.0f,  2, 2.0f,  0, 0 },
             { "Reduce Boxy Mids",             2, 0.0f, 0.0f,   3, 0.0f, 5.0f,   1, 0.0f,
               "Turns down the cardboard-box sound that can build up around 300 to 500 Hz on guitars, drums and vocals. Listen for the sound opening up. "
               "If it sounds thin, lower Mid Dip.",
@@ -83,8 +84,8 @@ namespace Peq
               1,  4, 3.0f,  1, 4.0f,  2, 0.0f,  0, 0 },
             { "Clear Lead Vocal",             2, 0.0f, 0.0f,   3, 0.0f, 5.0f,   1, 0.0f,
               "Takes a little thickness out of a lead vocal at 300 Hz and adds a small lift at 3 kHz so the words come through. Listen for a clearer, closer voice. "
-              "If it sounds harsh, lower High-Mid Boost. It also makes the sound louder, so compare at the same level.",
-              1,  2, 0.0f,  1, 2.0f,  2, 2.5f,  0, 0 },
+              "If the voice sounds harsh or whistly, lower High-Mid Boost first. It also makes the sound louder, so compare at the same level.",
+              1,  2, 0.0f,  1, 2.0f,  2, 1.5f,  0, 0 },   // audio-plugins#441: +1.5 dB at 3 kHz (was +2.5 dB)
             { "More Attack on a Soft-Sounding Part", 2, 0.0f, 0.0f,   3, 0.0f, 5.0f,   1, 0.0f,
               "Helps a dull or soft part cut through: less woolliness at 500 Hz, a small lift at 700 Hz and a lift at 3 kHz for the start of each note. Listen for crisper, more defined notes. "
               "If it sounds sharp or tiring, lower High-Mid Boost. It also makes the sound louder, so compare at the same level.",

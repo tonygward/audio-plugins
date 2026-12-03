@@ -76,6 +76,24 @@ struct PresetTests final : juce::UnitTest
             expect (r.grDb >= 1.5f && r.grDb <= 10.0f, label);
         }
 
+        beginTest ("audio-plugins#438: Bass Guitar is 4:1 with the slowest attack and a quick release, Lead Vocal Control releases faster, Acoustic Guitar says it is the firm option");
+        {
+            expectEquals (f[2].ratio, 0, "4:1");
+            expectEquals (f[2].attack, 1.0f, "Attack 1, the slowest");
+            expectEquals (f[2].release, 6.0f, "Release 6, about 84 ms");
+            expect (juce::String (f[2].hint).contains ("cannot attack as slowly"), "and the tooltip is honest that the attack cannot be as slow as the sources");
+            expectEquals (f[0].release, 6.0f, "Lead Vocal Control: Release 6");
+            expect (f[0].attack == 3.0f && f[0].ratio == 0, "Lead Vocal Control keeps its ratio and attack");
+            expectEquals (f[1].ratio, 0, "Acoustic Guitar keeps its settings");
+            expect (juce::String (f[1].hint).startsWith ("The firm option") && juce::String (f[1].hint).contains ("gentler"), "and points to the gentler ones");
+            for (int i : { 0, 2 })
+            {
+                const auto r = measurePreset (i);
+                expect (r.grDb >= 1.5f && r.grDb <= 10.0f, juce::String (f[(size_t) i].name) + ": peak reduction in the existing range: " + juce::String (r.grDb, 1));
+                expectWithinAbsoluteError (r.outDb, r.inDb, 1.0f, juce::String (f[(size_t) i].name) + ": level matched within 1 dB");
+            }
+        }
+
         beginTest ("host program list is the starting points");
         {
             SongsmithAnalogCompressorProcessor p;

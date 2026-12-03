@@ -432,6 +432,23 @@ public:
             expect (staticReductionDb (referenceLevelDb, preset.threshold, preset.ratio) > 0.5f, juce::String (preset.name) + " does something at the reference level");
             expect (staticReductionDb (referenceLevelDb, preset.threshold, preset.ratio) < 8.0f, juce::String (preset.name) + " is not extreme");
         }
+
+        beginTest ("audio-plugins#439: the drum and vocal starting points use the tutorials' timings; Mix Bus Glue and every name and place are unchanged");
+        {
+            const auto& list = BusComp::Presets::factory();
+            const char* names[] = { "Mix Bus Glue", "Finished Mix Gentle Glue", "Drum Bus Punch", "Drum Bus Heavy Control", "Vocal Group Glue" };
+            expectEquals ((int) list.size(), 5);
+            for (int i = 0; i < 5; ++i)
+                expectEquals (juce::String (list[(size_t) i].name), juce::String (names[i]), "index " + juce::String (i) + " unchanged");
+            expect (list[0].ratio == 0 && list[0].attack == 5 && list[0].release == 0, "Mix Bus Glue is untouched: 2:1, 30 ms, 0.1 s");
+            expect (list[2].ratio == 1 && list[2].attack == 5, "Drum Bus Punch keeps 4:1 and 30 ms");
+            expectEquals (list[2].release, 0, "Drum Bus Punch releases in 0.1 s (was 0.3 s)");
+            expect (list[3].ratio == 2 && list[3].release == 0, "Drum Bus Heavy Control keeps its 10:1 ratio and 0.1 s release");
+            expectEquals (list[3].attack, 5, "Drum Bus Heavy Control attacks in 30 ms (was 10 ms)");
+            expect (! juce::String (list[3].hint).containsIgnoreCase ("fast"), "and its tooltip no longer implies a fast attack");
+            expectEquals (list[4].attack, 5, "Vocal Group Glue attacks in 30 ms (was 3 ms)");
+            expectEquals (list[4].ratio, 0, "at the lowest ratio, 2:1");
+        }
     }
 };
 

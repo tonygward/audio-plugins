@@ -48,12 +48,15 @@ namespace FET
     const std::vector<FactoryPreset>& Presets::factory()
     {
         static const std::vector<FactoryPreset> presets {
-            { "Lead Vocal Control", 1.0f, 3.7f, 3.0f, 5.0f, 0, false,
-              "4:1, about 3-5 dB on loud lines. Raise Input for more control; turn Attack down (counter-clockwise) if consonants dull.", 0 },
+            // audio-plugins#438: Release 6 (about 84 ms, was 5, about 140 ms), as the vocal sources release faster; Output re-matched.
+            { "Lead Vocal Control", 1.0f, 3.9f, 3.0f, 6.0f, 0, false,
+              "4:1 with a quick release, about 3-5 dB on loud lines. Raise Input for more control; turn Attack down (counter-clockwise) if consonants dull.", 0 },
+            // audio-plugins#438: settings kept; the tooltip now says this is the firm option, because 4:1 can sound obvious on acoustic guitar.
             { "Acoustic Guitar", 2.0f, 3.3f, 2.0f, 6.0f, 0, false,
-              "4:1 with a slower attack so each pick comes through. Listen for the strum to sit steady without the attack going soft.", 0 },
-            { "Bass Guitar", 3.0f, 2.4f, 3.0f, 3.0f, 1, false,
-              "8:1 with a moderate release so low notes don't distort. Each note should come out even; if it growls, slow the Release.", 0 },
+              "The firm option: 4:1 with a slower attack so each pick comes through. At this ratio compression can sound obvious on acoustic guitar, so for a gentler result try the Songsmith Compressor's or the Optical Leveller's Acoustic Guitar starting point. Lower Input if you can hear it working.", 0 },
+            // audio-plugins#438: 4:1 (was 8:1), Attack 1 (the slowest, about 0.8 ms) and Release 6 (about 84 ms, was about 390 ms); Input and Output re-matched.
+            { "Bass Guitar", 1.0f, 3.7f, 1.0f, 6.0f, 0, false,
+              "4:1 with the slowest attack this compressor has, so the start of each note comes through, and a quick release so each note lets go before the next. This compressor cannot attack as slowly as bass usually likes, so the very start of a note is still caught a little. Each note should come out even; if it sounds dull, lower Input.", 0 },
             { "Drum Room", 6.0f, 1.4f, 2.0f, 7.0f, 1, false,
               "8:1, slow attack, fastest release: hits punch through and the room swells between them. For more, try All Buttons.", 0 },
             // audio-plugins#402: appended, so the four above keep their places. Sources and interpretation: docs/presets.md.

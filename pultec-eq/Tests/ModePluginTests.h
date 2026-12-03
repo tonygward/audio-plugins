@@ -440,7 +440,7 @@ public:
             expectGreaterThan (definition->responseDb (1000.0), 2.0f, "and lifts 1 kHz");
             auto vocal = responseFor ("Clear Lead Vocal");
             expectLessThan (vocal->responseDb (300.0), -1.0f, "Clear Lead Vocal dips 300 Hz");
-            expectGreaterThan (vocal->responseDb (3000.0), 1.5f, "and lifts 3 kHz");
+            expectGreaterThan (vocal->responseDb (3000.0), 1.0f, "and still lifts 3 kHz, a little (audio-plugins#441 lowered it to +1.5 dB)");
             auto attack = responseFor ("More Attack on a Soft-Sounding Part");
             expectLessThan (attack->responseDb (500.0), -1.0f, "More Attack dips 500 Hz");
             expectGreaterThan (attack->responseDb (3000.0), 2.0f, "and lifts 3 kHz");
