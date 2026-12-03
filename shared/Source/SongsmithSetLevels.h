@@ -4,6 +4,7 @@
 #include <functional>
 #include "SongsmithColours.h"
 #include "SongsmithType.h"
+#include "SongsmithLevelTargetSetup.h"
 
 #if JUCE_WINDOWS
  // Declared here instead of including <windows.h>, whose min and max macros break other code.
@@ -15,6 +16,8 @@ extern "C" __declspec (dllimport) int __stdcall SystemParametersInfoW (unsigned 
 //
 // It fills the whole editor area. While it is open the area behind it is dimmed and takes no clicks, so only the
 // panel can be used. The panel is a subtly see-through dark surface with an accent outline. Stages:
+//   setup     (audio-plugins#435, optional) what to aim for before listening: an instrument or use drop-down, its suggested target,
+//             an editable target and Start Listening. Only a plugin that calls enableSetup() has it.
 //   idle      closed (or showing a one-off notice with a Close button)
 //   listening Finish Listening / Cancel, with the ear showing whether sound is arriving
 //   proposal  Apply / Cancel. Apply writes the plugin's real settings and closes the panel at once: there is no
@@ -194,7 +197,7 @@ namespace Songsmith::UI
     class SetLevelsDialog : public juce::Component
     {
     public:
-        enum class Stage { idle, listening, proposal };
+        enum class Stage { idle, listening, proposal, setup };
 
         static constexpr float dimAlpha = 0.22f;     // the editor behind the panel
         static constexpr float fillAlpha = 0.88f;    // the panel: 12 % see-through
@@ -221,7 +224,12 @@ namespace Songsmith::UI
             message.setMinimumHorizontalScale (1.0f);   // wrap, never squash
             addAndMakeVisible (message);
 
-            action.onClick = [this] { if (stage == Stage::listening) { if (onFinish) onFinish(); } else if (stage == Stage::proposal) { if (onApply) onApply(); } };
+            action.onClick = [this]
+            {
+                if (stage == Stage::listening)      { if (onFinish) onFinish(); }
+                else if (stage == Stage::proposal)  { if (onApply) onApply(); }
+                else if (stage == Stage::setup)     startFromSetup();
+            };
             cancel.onClick = [this] { if (stage == Stage::idle) closeNow(); else if (onCancel) onCancel(); };
             addAndMakeVisible (action);
             addAndMakeVisible (cancel);
@@ -249,8 +257,53 @@ namespace Songsmith::UI
             targetError.setMinimumHorizontalScale (1.0f);
             targetError.setInterceptsMouseClicks (false, false);
             addChildComponent (targetError);
+            addChildComponent (setup);
 
             setStage (Stage::idle);
+        }
+
+        // ---- The optional setup step (audio-plugins#435) ------------------------------------------------------------
+        // The plugin's own table, units and words. Call after enableTarget(), so that what is typed before listening and what can be
+        // changed afterwards use the same units.
+        void enableSetup (LevelTargets::Profile profile)
+        {
+            hasSetup = true;
+            setup.setProfile (std::move (profile));
+            setup.setAccent (accentColour);
+            layoutPanel();
+        }
+
+        bool hasSetupStep() const noexcept { return hasSetup; }
+        LevelTargetSetup& getSetup() noexcept { return setup; }
+
+        // Opens the setup on the target in use (the plugin's default the first time). Nothing is heard and nothing changes yet.
+        void beginSetup()
+        {
+            jassert (hasSetup);
+            if (onSetupOpening)
+                onSetupOpening();   // a plugin that saves the target brings the dialog up to date first (a session restored, an older value)
+            if (hasTarget)
+                setup.startFrom (targetValue);   // the default on first use, then whatever the musician last aimed for
+            else
+                setup.reset();
+            message.setText ({}, juce::dontSendNotification);
+            ear.setState (ListeningEar::State::hidden);
+            showTargetError ({});
+            setStage (Stage::setup);
+            grabKeyboardFocus();   // Escape cancels, Tab reaches the choices
+        }
+
+        // Start Listening: the target chosen here becomes the dialog's own target (still editable once listening has finished), then the
+        // plugin starts. Also used by tests.
+        void startFromSetup()
+        {
+            if (stage != Stage::setup)
+                return;
+            setTargetValue (setup.target());
+            if (onTargetEdited)
+                onTargetEdited (targetValue);   // the plugin keeps (and saves) what the musician aims for, as it does for a typed target
+            if (onStart)
+                onStart();
         }
 
         // ---- The optional editable target -------------------------------------------------------------------------
@@ -397,7 +450,7 @@ namespace Songsmith::UI
 
         void resized() override { layoutPanel(); }
 
-        void setAccent (juce::Colour c) { accentColour = c; ear.setAccent (c); }
+        void setAccent (juce::Colour c) { accentColour = c; ear.setAccent (c); setup.setAccent (c); }
 
         // The panel's parts, for the plugin and its tests.
         juce::Rectangle<int> getPanelBounds() const noexcept { return panelBounds; }
@@ -409,7 +462,7 @@ namespace Songsmith::UI
         juce::Label& getTargetError() noexcept { return targetError; }
         ListeningEar& getEar() noexcept { return ear; }
 
-        std::function<void()> onFinish, onApply, onCancel;
+        std::function<void()> onFinish, onApply, onCancel, onStart, onSetupOpening;
         std::function<void (double)> onTargetEdited;
 
         // The feature's name, shown in the heading and read out for the buttons ("Set Levels"; the Maximiser's is "Set Level").
@@ -427,6 +480,7 @@ namespace Songsmith::UI
         // Wording a plugin may adjust: what Apply changes.
         juce::String applyTooltip = "Apply: use the suggestion. Undo restores the old settings.";
         juce::String finishTooltip = "Finish Listening: stop listening and see the suggestion. Nothing changes until you press Apply.";
+        juce::String startTooltip = "Start Listening: begin listening to the sound passing through. Nothing changes until you press Apply.";
 
     private:
         void commitTargetText() { commitTargetText (targetField.getText()); }
@@ -442,9 +496,12 @@ namespace Songsmith::UI
         {
             stage = s;
             const bool idle = s == Stage::idle;
-            action.setButtonText (s == Stage::proposal ? "Apply" : "Finish Listening");
+            action.setButtonText (s == Stage::proposal ? "Apply" : s == Stage::setup ? "Start Listening" : "Finish Listening");
             action.setTitle (action.getButtonText());
-            action.setTooltip (s == Stage::proposal ? applyTooltip : finishTooltip);
+            action.setTooltip (s == Stage::proposal ? applyTooltip : s == Stage::setup ? startTooltip : finishTooltip);
+            setup.setVisible (s == Stage::setup);
+            ear.setVisible (ear.getState() != ListeningEar::State::hidden);   // it starts visible but empty: hide it outside listening
+            message.setVisible (s != Stage::setup);
             action.setVisible (! idle);
             action.setEnabled (s != Stage::proposal || applyUsable);
             cancel.setButtonText (idle ? "Close" : "Cancel");
@@ -453,10 +510,10 @@ namespace Songsmith::UI
             message.setTooltip (message.getText());
             heading.setText (s == Stage::listening ? featureName + ": listening" : s == Stage::proposal ? featureName + ": proposal" : featureName,
                              juce::dontSendNotification);
+            layoutPanel();   // the setup is taller than the other stages
             const bool open = ! idle || message.getText().isNotEmpty();
             if (open && ! isVisible())
             {
-                layoutPanel();
                 setVisible (true);
                 toFront (false);
             }
@@ -469,8 +526,11 @@ namespace Songsmith::UI
 
         void layoutPanel()
         {
-            const bool errorRow = hasTarget && checkTarget != nullptr;
-            const int height = panelHeightBase + (hasTarget ? targetRowHeight : 0) + (errorRow ? errorRowHeight : 0) + extraMessageHeight;
+            const bool inSetup = stage == Stage::setup && hasSetup;
+            const bool errorRow = hasTarget && checkTarget != nullptr && ! inSetup;
+            const bool targetRow = hasTarget && ! inSetup;   // the setup has its own target box
+            const int height = inSetup ? setupPanelHeight()
+                                       : panelHeightBase + (targetRow ? targetRowHeight : 0) + (errorRow ? errorRowHeight : 0) + extraMessageHeight;
             juce::Rectangle<int> p (0, 0, panelWidth, height);
             p.setPosition (anchor.getRight() - panelWidth, anchor.getY() - height);
             if (anchor.isEmpty())
@@ -480,7 +540,20 @@ namespace Songsmith::UI
 
             auto r = panelBounds.reduced (12, 10);
             heading.setBounds (r.removeFromTop (22));
-            if (hasTarget)
+            targetCaption.setVisible (targetRow);
+            targetField.setVisible (targetRow);
+            if (inSetup)
+            {
+                r.removeFromTop (6);
+                auto buttonsRow = r.removeFromBottom (28);
+                r.removeFromBottom (6);
+                setup.setBounds (r);
+                action.setBounds (buttonsRow.removeFromLeft ((buttonsRow.getWidth() - 8) / 2));
+                buttonsRow.removeFromLeft (8);
+                cancel.setBounds (buttonsRow);
+                return;
+            }
+            if (targetRow)
             {
                 auto row = r.removeFromTop (targetRowHeight);
                 targetCaption.setBounds (row.removeFromLeft (row.getWidth() - 96));
@@ -499,7 +572,11 @@ namespace Songsmith::UI
             cancel.setBounds (buttons);
         }
 
+        int setupPanelHeight() const noexcept { return 10 + 22 + 6 + setup.getPreferredHeight() + 6 + 28 + 10; }
+
         Stage stage = Stage::idle;
+        LevelTargetSetup setup;
+        bool hasSetup = false;
         juce::Rectangle<int> anchor, panelBounds;
         juce::Colour accentColour { 0xff7fb2e5 };
         juce::Label heading, message, targetCaption, targetField, targetError;

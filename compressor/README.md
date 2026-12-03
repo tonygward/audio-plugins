@@ -76,3 +76,9 @@ cmake --build compressor/build --config Release
 *Real screenshots, rendered by the test executable (`CompressorTests --screenshot <file> [--auto-gain]`).*
 
 The signal path is unchanged on purpose: in every Songsmith plugin, Output Trim is applied after Auto Gain and is not measured by it, so a trim set before switching Auto Gain on keeps its effect. Only the editor changed: the knob is disabled and dimmed while Auto Gain is on, and its tooltip says what the earlier setting is still doing. Host automation of Output Trim still works. Test: "audio-plugins#372" in `CompressorTests`. Not yet verified in a DAW.
+
+## Set Levels (audio-plugins#435)
+
+A new **Set Levels** button, on the left of the controls panel's bottom row beside the Model drop-down, finds a Threshold for you. It opens a short setup first: choose an **Instrument or use** (Songsmith EQ's pictures; General, Lead Vocals, Backing Vocals, Acoustic Guitar, Clean Electric Guitar, Distorted Electric Guitar, Bass Guitar, Piano, Keyboards, Strings, Kick Drum, Snare Drum, Drum Overheads or Custom) and it fills in a **Target peak gain reduction**; type your own and the use becomes Custom. Press **Start Listening**, play the loudest section, and finish listening. The plugin replays what it heard through its own engine with your Ratio, Attack, Release, Knee, Mix and Model, and suggests the Threshold. **Apply** writes only Threshold, as one Undo step; Cancel and Escape change nothing. It starts on General at 3 dB. How it measures, and the table, are in [docs/set-levels.md](docs/set-levels.md). Not yet verified in a DAW.
+
+![The Set Levels setup (Snare Drum chosen)](docs/images/comp-435-setup.png)

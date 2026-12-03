@@ -3,6 +3,12 @@
 Every Songsmith plugin, installer and release shares one version number, kept in the `VERSION` file. Each version has one release on the [Releases page](https://github.com/tonygward/audio-plugins/releases), tagged `vX.Y.Z`. Releases from before one shared version keep the tags they had (`v0.2.0` to `v0.4.0`, `compressor-v0.1.0`, `maximizer-v0.1.0`, `studio-v1.0.0`), and the plugin changelogs ([Songsmith EQ](eq/CHANGELOG.md), [Songsmith Maximiser](maximiser/CHANGELOG.md)) hold their earlier entries. Versions 1.1.0 to 1.3.8 came first: the suite was then renumbered to 0.5.0, which is why the numbers below 0.5.0 are higher.
 
 
+## Unreleased
+
+- **Set Levels now asks what you are compressing first in four more plugins.** In the Songsmith Optical Leveller, Bus Compressor and Maximiser, and in the Songsmith Compressor (which gains Set Levels), pressing Set Levels opens a short setup: choose an instrument, bus or purpose from a drop-down with a suggested target and a one-sentence reason, change the number if you like (the choice then says Custom), and press Start Listening. The Optical Leveller and Bus Compressor aim for an average gain reduction, the Compressor for the most gain reduction on the loudest peaks, and the Maximiser for a loudness in LUFS. The numbers are starting points, not rules, and nothing changes until you press Apply. They start on the same target as before, so you do not need to do anything.
+- **Songsmith Compressor: a new Set Levels button.** Play the loudest part of your song and it suggests the Threshold that gives the gain reduction you chose, leaving Ratio, Attack, Release, Knee, Mix and Makeup Gain as they are. Apply is one Undo step, and you do not need to do anything unless you want it.
+- **Songsmith Maximiser: Set Levels tells you what an excerpt can and cannot show.** The loudness it measures is for the part you played, not the whole song, so it now says to check the whole song after applying. When true-peak limiting is on and the ceiling is above -1.0 dB, it mentions that some people choose -1 dB true peak for streaming; you do not have to change it.
+
 ## 0.5.105
 
 - **Songsmith EQ: the preset menu now looks like the other plugins' preset menus.** Its Starting Points and User Presets headings and its items were drawn in a larger, bolder, brighter type than the Analog Compressor's. They now use the same type, muted headings and spacing. The menu works exactly as before, and the same fix covers the EQ's other pop-up menus. You do not need to do anything.

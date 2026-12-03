@@ -201,7 +201,7 @@ SongsmithBusCompressorEditor::SongsmithBusCompressorEditor (SongsmithBusCompress
     setLevelsButton.setTitle ("Set Levels");
     setLevelsButton.setTooltip ("Set Levels: play a typical part of your song and the plugin suggests a Threshold that gives the Target gain reduction on average. "
                                 "Nothing changes until you press Apply, and Undo restores the old setting.");
-    setLevelsButton.onClick = [this] { beginListening(); };
+    setLevelsButton.onClick = [this] { levelsDialog.beginSetup(); };   // audio-plugins#435: the choices first; Start Listening listens
     content.addAndMakeVisible (setLevelsButton);
     targetCaption.setText ("Target", juce::dontSendNotification);
     targetCaption.setFont (juce::Font (font (Type::control, Weight::Medium)));
@@ -237,6 +237,14 @@ SongsmithBusCompressorEditor::SongsmithBusCompressorEditor (SongsmithBusCompress
     levelsDialog.enableTarget ("Target Gain Reduction", targetTip, (double) proc.setLevelsTargetDb.load(),
                                [] (double v) { return Calibration::targetText (v); },
                                [] (const juce::String& t, double& v) { return Calibration::parseTarget (t, v); });
+    levelsDialog.setTargetCheck ([] (const juce::String& t)   // audio-plugins#435: never clamp a typed target quietly
+    {
+        double unused = 0.0;
+        return Songsmith::LevelTargets::parseReduction (t, 1.0, (double) Calibration::minTargetDb, (double) Calibration::maxTargetDb, unused);
+    });
+    levelsDialog.enableSetup (Calibration::levelProfile());
+    levelsDialog.onSetupOpening = [this] { levelsDialog.setTargetValue ((double) proc.setLevelsTargetDb.load()); };
+    levelsDialog.onStart = [this] { beginListening(); };
     levelsDialog.onFinish = [this] { finishListening(); };
     levelsDialog.onApply = [this] { applyProposal(); };
     levelsDialog.onCancel = [this] { cancelLevels(); };

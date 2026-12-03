@@ -162,3 +162,27 @@ Each model has its own faceplate again, and the knobs and the Output section fol
 The shaded spun-metal knob caps from 0.5.90 stay, in each model's own colour (silver, grey or black), with the pointer in the plate's ink. The Output section no longer has a black window behind its meters: they sit in a shallow recess in the same texture, with the meter's scale, numbers and the Gain Reduction label in the plate's ink (4.5:1 contrast or more). Switching model updates everything at once, without reopening the window. Layout, controls, meters, sound and parameters are unchanged. Tests: the audio-plugins#386 and #391 editor tests in `OpticalLevellerTests` (every model at three sizes, and switching while open). Not yet verified in a DAW.
 
 Tests: "audio-plugins#386: Dither ..." (default, older sessions, 16- and 24-bit rounding, presets, Bypass) and "audio-plugins#386: Dither just left of Oversampling ..." (placement, the panel on the plate, the knob caps, at every size and model) in `OpticalLevellerTests`. Not yet verified in a DAW.
+
+## Set Levels asks what you are levelling first (audio-plugins#435)
+
+Set Levels now opens a short setup before it listens, as the Analog Compressor's does. Choose an **Instrument or use** from the drop-down (it uses Songsmith EQ's instrument pictures: General, Lead Vocals, Backing Vocals, Acoustic Guitar, Clean Electric Guitar, Distorted Electric Guitar, Bass Guitar, Piano, Keyboards, Strings, Kick Drum, Snare Drum and Drum Overheads) and it fills in a **Target average gain reduction**, with a one-sentence reason. Type your own number and the use becomes **Custom**; choosing a named use again replaces the number, and choosing Custom keeps it. Then press **Start Listening**, play a typical part of the song, and finish listening as before. It starts on General at -3.0 dB (or the target you last used), as it always did, so nothing changes unless you choose it.
+
+| Use | Average gain reduction |
+|---|---:|
+| General | -3.0 dB |
+| Lead Vocals | -3.0 dB |
+| Backing Vocals | -4.0 dB |
+| Acoustic Guitar | -2.0 dB |
+| Clean Electric Guitar | -3.0 dB |
+| Distorted Electric Guitar | -1.0 dB |
+| Bass Guitar | -3.0 dB |
+| Piano | -2.0 dB |
+| Keyboards | -2.0 dB |
+| Strings | -1.5 dB |
+| Kick Drum | -1.0 dB |
+| Snare Drum | -1.0 dB |
+| Drum Overheads | -1.5 dB |
+
+These are Songsmith starting points chosen for gentle levelling, not manufacturer figures and not rules. Transient sources such as drums are kept low on purpose, because an optical leveller reacts slowly and a faster compressor may suit them better. The target is an **average** over the sound you played (as everywhere in this plugin, -3.0 dB means 3 dB of reduction). **Peak Reduction is not a fixed number of decibels:** the plugin replays what it heard through its own levelling and finds the Peak Reduction that gives your target on that recording. Only Peak Reduction is written, and only when you press Apply (one Undo step); Gain, the mode and Limit Response are untouched. A typed target outside 0 to 24 dB, or text that is not a number, is refused with a message and the old target stays. Not yet verified in a DAW.
+
+![The Set Levels setup](docs/images/opt-435-setup.png)

@@ -14,6 +14,7 @@
 #include "../../shared/Source/SongsmithOversamplingPath.h"
 #include "../../shared/Source/SongsmithConfigRow.h"
 #include "../../shared/Source/SongsmithUserPresets.h"
+#include "../../shared/Source/SongsmithLevelCapture.h"
 
 class SongsmithCompressorAudioProcessor : public juce::AudioProcessor,
                                           private juce::Timer
@@ -75,6 +76,10 @@ public:
                                      { Comp::thresholdId, Comp::ratioId, Comp::attackId, Comp::releaseId, Comp::kneeId, Comp::makeupId,
                                        Comp::autoMakeupId, Comp::mixId, Comp::warmthId, Comp::warmthModelId, Comp::outputTrimId, Comp::autoGainId },
                                      "SongsmithCompressorPreset", [] (const juce::String& n) { return Comp::isFactoryName (n); } };
+
+    // audio-plugins#435: Set Levels listens to the dry input. The audio thread only copies the incoming sound into this (a plain copy into
+    // memory allocated in prepareToPlay); the editor analyses it afterwards. It never changes a parameter.
+    Songsmith::LevelCapture levelCapture;
 
     // UI state, saved with the session (not automatable).
     std::atomic<int> editorWidth { Comp::EditorLayout::defaultWidth };

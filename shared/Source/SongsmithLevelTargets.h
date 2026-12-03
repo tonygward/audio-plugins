@@ -2,6 +2,7 @@
 
 #include <juce_core/juce_core.h>
 #include <cmath>
+#include <functional>
 #include <vector>
 
 // audio-plugins#432: the peak gain reduction a Set Levels dialog aims for, by instrument or use. These are starting points to be
@@ -26,6 +27,31 @@ namespace Songsmith::LevelTargets
         int icon;             // an index into Songsmith::UI::drawInstrumentIcon
         double lowDb, highDb; // the recommended range
         double defaultDb;     // what is put in the target box when this is chosen
+        const char* rationale = nullptr;   // audio-plugins#435: one plain sentence, shown as the tooltip (null: none)
+    };
+
+    // audio-plugins#435: what one plugin's setup step shows, so the Optical Leveller, Bus Compressor, Songsmith Compressor and
+    // Maximiser use the same block as the Analog Compressor with their own table, units and words. A choice's defaultDb is in the
+    // profile's own units and sign (an optical average of 3 dB is -3.0 because that plugin writes a reduction with a minus sign; a
+    // loudness of -14 LUFS is -14), so what the setup shows is exactly what the dialog, the analysis and the plugin's meters use.
+    struct Profile
+    {
+        juce::String choiceCaption { "Instrument or use" };
+        juce::String choiceTooltip { "Choose what you are compressing. The target below changes to match." };
+        juce::String targetCaption { "Target peak gain reduction" };
+        juce::String targetTooltip;
+        juce::String fieldTitle { "Target peak gain reduction in decibels" };
+        juce::String guidance;
+        std::vector<Choice> choices;
+        int defaultIndex = 0;
+        bool showPictures = true;   // false: names only (the Maximiser's purposes have no instrument pictures)
+        int customIndex = -1;   // 0 or more: the list ends with Custom; typing a different target selects it, choosing it keeps the target
+        std::function<juce::String (double)> format;                        // a value to the text shown ("-3.0 dB")
+        std::function<juce::String (const juce::String&, double&)> parse;   // typed text to a value: "" if usable, else what is wrong
+        std::function<juce::String (const Choice&)> describe;               // the sentence under the drop-down
+        std::function<juce::String (const Choice&)> menuText;               // the dimmer text on the right of a menu row
+
+        bool hasCustom() const noexcept { return customIndex >= 0; }
     };
 
     inline const std::vector<Choice>& choices()
@@ -89,5 +115,32 @@ namespace Songsmith::LevelTargets
             return rangeProblem();
         value = std::round (v * 10.0) / 10.0;
         return {};
+    }
+
+    // The Analog Compressor's setup, as a profile: General at 3 dB and the nine uses above, the target a plain positive number of
+    // decibels. Typing never changes the instrument (there is no Custom entry), exactly as audio-plugins#432 shipped.
+    inline const Profile& analogProfile()
+    {
+        static const Profile p = []
+        {
+            Profile q;
+            q.choiceTooltip = "Choose what you are compressing. The recommended peak gain reduction and the target below change to match.";
+            q.targetCaption = "Target peak gain reduction";
+            q.targetTooltip = "The most gain reduction you want on the loudest peaks. Change it to any value from " + number (minTargetDb) + " to "
+                              + number (maxTargetDb) + " dB; the instrument above stays as it is.";
+            q.guidance = "Play the loudest section of the song while it listens. The target is the most gain reduction on the loudest peaks. "
+                         "It is not the output level, and it is not constant compression.";
+            q.choices = choices();
+            q.defaultIndex = defaultIndex();
+            q.format = [] (double v) { return format (v); };
+            q.parse = [] (const juce::String& text, double& v) { return parse (text, v); };
+            q.describe = [] (const Choice& c)
+            {
+                return "Recommended for " + juce::String (c.name).toLowerCase() + ": " + rangeText (c) + " of peak gain reduction.";
+            };
+            q.menuText = [] (const Choice& c) { return rangeText (c); };
+            return q;
+        }();
+        return p;
     }
 }

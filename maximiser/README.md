@@ -182,3 +182,22 @@ Hover over **Songsmith Maximiser** at the top left for a short explanation of wh
 | Before | After |
 |---|---|
 | ![before](docs/images/sui-23-before.png) | ![after](docs/images/sui-23-after.png) |
+
+## Set Levels asks what the song is for first (audio-plugins#435)
+
+Set Levels now opens a short setup before it listens. Choose a **Purpose or genre** from the drop-down and it fills in a **Target loudness** in LUFS. Type your own number and the purpose becomes **Custom**; choosing a named purpose replaces the number, and choosing Custom keeps it. Then press **Start Listening**. It starts on the target you used last (Streaming Reference, -14.0 LUFS, the first time, as before).
+
+| Purpose or genre | Target loudness |
+|---|---:|
+| Streaming Reference | -14.0 LUFS |
+| Acoustic or Folk | -14.0 LUFS |
+| Classical | -18.0 LUFS |
+| Jazz | -16.0 LUFS |
+| Pop or Rock | -10.0 LUFS |
+| Heavy Rock | -9.0 LUFS |
+| Electronic | -8.0 LUFS |
+| Stereo Podcast | -16.0 LUFS |
+
+These are adjustable creative starting points, not requirements of any streaming service. The plugin measures the integrated loudness of the part you played, which is **not the loudness of the whole song**, so play a typical, loud part and check the whole song after you apply. The Output Ceiling and every other setting are untouched; only Threshold is written, and only on Apply. If the target cannot be reached under the Output Ceiling it says so instead of forcing it, and heavy limiting is flagged. When true-peak limiting is on and the ceiling is above -1.0 dB, it mentions that some people choose -1 dB true peak for streaming; with true peak off it never uses the words. Not yet verified in a DAW.
+
+![The Set Levels setup](docs/images/max-435-setup.png)

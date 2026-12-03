@@ -7,6 +7,7 @@
 #include "PluginEditor.h"
 #include "../../shared/Tests/SongsmithControlSheet.h"
 #include "../../shared/Tests/SongsmithUITests.h"
+#include "../../shared/Tests/SongsmithLevelProfileTests.h"
 #include "../../shared/Tests/SongsmithOutputPanelTests.h"
 #include "../../shared/Tests/SongsmithHeaderTests.h"
 #include "../../shared/Tests/SongsmithDiagnosticsTests.h"
@@ -1580,7 +1581,266 @@ public:
     }
 };
 
+//==============================================================================
+// audio-plugins#435: Set Levels for the Songsmith Compressor. The statistic is the Analog Compressor's: the 90th percentile of the
+// deepest gain reduction in each 100 ms window, so a few loud hits count and one stray spike does not.
+class CompressorSetLevelsTests final : public juce::UnitTest
+{
+public:
+    CompressorSetLevelsTests() : juce::UnitTest ("Songsmith Compressor Set Levels (audio-plugins#435)", "Compressor") {}
+
+    using Stage = Songsmith::UI::SetLevelsDialog::Stage;
+    static constexpr double fs = 48000.0;
+
+    // A quiet bed with a loud hit every half second: a part with real peaks.
+    static std::vector<float> programme (float bed, float hit, double seconds, unsigned seed)
+    {
+        const int n = (int) (seconds * fs);
+        auto v = noise (n, 1.0f, seed);
+        for (int i = 0; i < n; ++i)
+        {
+            const double t = (double) i / fs, phase = std::fmod (t, 0.5);
+            v[(size_t) i] *= phase < 0.1 ? hit : bed;
+        }
+        return v;
+    }
+
+    void runTest() override
+    {
+        namespace Cal = Comp::Calibration;
+
+        beginTest ("The solver finds the Threshold that gives the target on the loudest peaks, within the documented tolerance");
+        {
+            const auto x = programme (0.03f, 0.6f, 8.0, 5);
+            const float* in[2] = { x.data(), x.data() };
+            const int n = (int) x.size();
+            Cal::Settings s;
+            s.params.ratio = 4.0f;
+            s.params.kneeDb = 6.0f;
+            s.params.attackMs = 5.0f;
+            s.params.releaseMs = 80.0f;
+            float previous = 1.0f;
+            for (float target : { 1.0f, 3.0f, 5.0f, 8.0f })
+            {
+                const auto r = Cal::analyse (in, 2, n, fs, s, target);
+                expect (r.status == Cal::Status::good, "reachable: " + juce::String (target));
+                expectWithinAbsoluteError (r.reductionDb, target, 0.6f, "measured peak reduction is near " + juce::String (target));
+                const auto check = Cal::replay (in, 2, n, fs, s.params, r.thresholdDb);
+                expectWithinAbsoluteError (check.loudReductionDb, r.reductionDb, 1.0e-4f, "the figure is the engine's own at that Threshold");
+                expect (r.thresholdDb >= SongsmithComp::minThresholdDb && r.thresholdDb <= SongsmithComp::maxThresholdDb);
+                expectLessThan (r.thresholdDb, previous, "a bigger target needs a lower Threshold");
+                previous = r.thresholdDb;
+            }
+        }
+
+        beginTest ("Silence, a short capture, impossible targets and a clipped recording are each said plainly");
+        {
+            const int n = (int) (6.0 * fs);
+            Cal::Settings s;
+            const std::vector<float> silent ((size_t) n, 0.0f);
+            const float* sIn[2] = { silent.data(), silent.data() };
+            expect (Cal::analyse (sIn, 2, n, fs, s, 3.0f).status == Cal::Status::silent);
+            expect (Cal::messageFor (Cal::analyse (sIn, 2, n, fs, s, 3.0f)).containsIgnoreCase ("no sound"));
+
+            const auto x = programme (0.03f, 0.6f, 6.0, 6);
+            const float* in[2] = { x.data(), x.data() };
+            expect (Cal::analyse (in, 2, (int) fs, fs, s, 3.0f).status == Cal::Status::tooShort, "one second is too short");
+            expect (Cal::messageFor (Cal::analyse (in, 2, (int) fs, fs, s, 3.0f)).contains ("3 seconds"));
+
+            const auto faint = programme (0.0002f, 0.002f, 6.0, 7);
+            const float* fIn[2] = { faint.data(), faint.data() };
+            const auto quiet = Cal::analyse (fIn, 2, n, fs, s, 5.0f);
+            expect (quiet.status == Cal::Status::tooQuiet && quiet.usable(), "very quiet sound cannot reach the target");
+            expectEquals (quiet.thresholdDb, SongsmithComp::minThresholdDb, "and the nearest Threshold is the lowest");
+            expect (Cal::messageFor (quiet).containsIgnoreCase ("lowest threshold"));
+
+            std::vector<float> loud ((size_t) n);
+            for (int i = 0; i < n; ++i)
+                loud[(size_t) i] = 0.999f * std::sin (juce::MathConstants<float>::twoPi * 220.0f * (float) i / (float) fs);
+            const float* lIn[2] = { loud.data(), loud.data() };
+            Cal::Settings hard;
+            hard.params.ratio = 20.0f;
+            hard.params.kneeDb = 24.0f;
+            const auto tooLoud = Cal::analyse (lIn, 2, n, fs, hard, 0.5f);
+            expect (tooLoud.status == Cal::Status::tooLoud, "a wide knee at 20:1 already reduces more at the highest Threshold");
+            expectEquals (tooLoud.thresholdDb, SongsmithComp::maxThresholdDb);
+            expect (tooLoud.alreadyClipping && Cal::messageFor (tooLoud).containsIgnoreCase ("full scale"), "and a recording at full scale is flagged");
+            expect (! Cal::analyse (in, 2, n, fs, s, std::numeric_limits<float>::quiet_NaN()).usable(), "a non-finite target is never solved");
+        }
+
+        beginTest ("Set Levels opens the setup, not the listening; General at 3 dB by default; only Start Listening listens");
+        {
+            SongsmithCompressorAudioProcessor p;
+            prepare (p, fs, 512);
+            auto ed = CompressorEditorTests::make (p, Comp::EditorLayout::defaultWidth);
+            auto& dlg = ed->getSetLevelsDialog();
+            expect (dlg.getStage() == Stage::idle && ! dlg.isOpen());
+            ed->getSetLevelsButton().onClick();
+            expect (dlg.getStage() == Stage::setup && dlg.isOpen(), "the button opens the setup");
+            expect (! p.levelCapture.isActive(), "and does not listen");
+            expectEquals (dlg.getSetup().selectedIndex(), 0);
+            expectEquals (dlg.getSetup().target(), 3.0, "General and 3 dB");
+            expectEquals (dlg.getSetup().getField().getText(), juce::String ("3 dB"));
+            dlg.getCancelButton().onClick();
+            expect (! dlg.isOpen());
+            ed->getSetLevelsButton().onClick();
+            dlg.keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
+            expect (! dlg.isOpen(), "Escape closes it");
+
+            ed->getSetLevelsButton().onClick();
+            dlg.getActionButton().onClick();   // Start Listening
+            expect (dlg.getStage() == Stage::listening && p.levelCapture.isActive(), "Start Listening listens");
+            ed->cancelLevels();
+            expect (! p.levelCapture.isActive() && ! dlg.isOpen());
+        }
+
+        beginTest ("Every choice aims for its own target, only Threshold is written, Undo restores it, and nothing changes before Apply");
+        {
+            const auto x = programme (0.03f, 0.6f, 6.0, 8);
+            struct Case { int choice; const char* what; };
+            for (auto c : { Case { 0, "General" }, Case { 11, "Snare Drum" }, Case { 5, "Distorted Electric Guitar" }, Case { 6, "Bass Guitar" } })
+            {
+                SongsmithCompressorAudioProcessor p;
+                prepare (p, fs, 480);
+                setParam (p, Comp::ratioId, 4.0f);
+                setParam (p, Comp::attackId, 6.0f);
+                setParam (p, Comp::releaseId, 90.0f);
+                setParam (p, Comp::kneeId, 8.0f);
+                setParam (p, Comp::makeupId, 2.0f);
+                setParam (p, Comp::mixId, 80.0f);
+                setParam (p, Comp::outputTrimId, -1.5f);
+                const char* untouched[] = { Comp::ratioId, Comp::attackId, Comp::releaseId, Comp::kneeId, Comp::makeupId, Comp::mixId, Comp::outputTrimId,
+                                            Comp::autoMakeupId, Comp::warmthId, Comp::warmthModelId, Comp::autoGainId, Comp::bypassId };
+                std::vector<float> before;
+                for (auto* id : untouched)
+                    before.push_back (getParam (p, id));
+                const float thresholdBefore = getParam (p, Comp::thresholdId);
+
+                auto ed = CompressorEditorTests::make (p, Comp::EditorLayout::defaultWidth);
+                auto& dlg = ed->getSetLevelsDialog();
+                ed->getSetLevelsButton().onClick();
+                dlg.getSetup().choose (c.choice);
+                const double target = dlg.getSetup().target();
+                dlg.getActionButton().onClick();   // Start Listening
+                run (p, { x, x }, 480);
+                ed->finishListening();
+                expect (dlg.getStage() == Stage::proposal, juce::String (c.what) + ": a proposal");
+                expectEquals ((double) ed->getLevelsResult().targetDb, target, juce::String (c.what) + ": aimed for the chosen target");
+                expect (ed->getLevelsResult().status == Comp::Calibration::Status::good);
+                expectWithinAbsoluteError (ed->getLevelsResult().reductionDb, (float) target, 0.6f, juce::String (c.what) + ": within the tolerance");
+                expectWithinAbsoluteError (getParam (p, Comp::thresholdId), thresholdBefore, 1.0e-6f, "nothing changes before Apply");
+
+                const float suggestion = ed->getLevelsResult().thresholdDb;
+                ed->applyProposal();
+                expect (! dlg.isOpen(), "Apply closes the panel");
+                expectWithinAbsoluteError (getParam (p, Comp::thresholdId), suggestion, 0.06f, juce::String (c.what) + ": Threshold is the suggestion");
+                for (size_t i = 0; i < before.size(); ++i)
+                    expectEquals (getParam (p, untouched[i]), before[i], juce::String ("untouched: ") + untouched[i]);
+                p.history.undo();
+                expectWithinAbsoluteError (getParam (p, Comp::thresholdId), thresholdBefore, 1.0e-3f, "Undo restores the Threshold");
+            }
+        }
+
+        beginTest ("A target typed after listening recalculates from the same recording; a bad one is refused and the old target stays");
+        {
+            const auto x = programme (0.03f, 0.6f, 6.0, 9);
+            SongsmithCompressorAudioProcessor p;
+            prepare (p, fs, 480);
+            auto ed = CompressorEditorTests::make (p, Comp::EditorLayout::defaultWidth);
+            auto& dlg = ed->getSetLevelsDialog();
+            ed->getSetLevelsButton().onClick();
+            expect (dlg.getSetup().commitText ("6"), "a custom target before listening");
+            expectEquals (dlg.getSetup().getDropdown().getButtonText(), juce::String ("Custom"), "the use says Custom");
+            dlg.getActionButton().onClick();
+            run (p, { x, x }, 480);
+            ed->finishListening();
+            expectEquals ((double) ed->getLevelsResult().targetDb, 6.0);
+            const float first = ed->getLevelsResult().thresholdDb;
+            expect (dlg.commitTargetText ("2"), "a new target after listening");
+            expectGreaterThan (ed->getLevelsResult().thresholdDb, first, "a smaller target needs a higher Threshold");
+            expect (! dlg.commitTargetText ("100"), "out of range is refused, not clamped");
+            expect (dlg.getTargetError().isVisible());
+            expectEquals (dlg.getTargetField().getText(), Comp::Calibration::targetText (2.0), "and the old target stays");
+            ed->cancelLevels();
+        }
+
+        beginTest ("Make-up is never added twice: Auto Makeup is told so, a fixed Makeup Gain is said to stay put");
+        for (bool autoOn : { true, false })
+        {
+            const auto x = programme (0.03f, 0.6f, 6.0, 10);
+            SongsmithCompressorAudioProcessor p;
+            prepare (p, fs, 480);
+            setParam (p, Comp::autoMakeupId, autoOn ? 1.0f : 0.0f);
+            setParam (p, Comp::makeupId, 3.0f);
+            auto ed = CompressorEditorTests::make (p, Comp::EditorLayout::defaultWidth);
+            ed->getSetLevelsButton().onClick();
+            ed->getSetLevelsDialog().getActionButton().onClick();
+            run (p, { x, x }, 480);
+            ed->finishListening();
+            const auto text = ed->getSetLevelsDialog().getMessage().getText();
+            expect (autoOn ? text.contains ("Auto Makeup keeps the level matched") : text.contains ("Makeup Gain stays where it is"), text);
+            ed->applyProposal();
+            expectEquals (getParam (p, Comp::makeupId), 3.0f, "Makeup Gain is never written");
+        }
+
+        beginTest ("A setting changed while listening, or since, means nothing is applied; Bypass does not stop it listening");
+        {
+            const auto x = programme (0.03f, 0.6f, 6.0, 11);
+            SongsmithCompressorAudioProcessor p;
+            prepare (p, fs, 480);
+            auto ed = CompressorEditorTests::make (p, Comp::EditorLayout::defaultWidth);
+            auto& dlg = ed->getSetLevelsDialog();
+            ed->getSetLevelsButton().onClick();
+            dlg.getActionButton().onClick();
+            run (p, { x, x }, 480);
+            setParam (p, Comp::ratioId, 10.0f);
+            ed->finishListening();
+            expect (dlg.isOpen() && dlg.getStage() == Stage::idle, "a notice, not a proposal");
+            expectEquals (getParam (p, Comp::ratioId), 10.0f);
+            dlg.getCancelButton().onClick();
+
+            const float thresholdBefore = getParam (p, Comp::thresholdId);
+            ed->getSetLevelsButton().onClick();
+            dlg.getActionButton().onClick();
+            run (p, { x, x }, 480);
+            ed->finishListening();
+            expect (dlg.getStage() == Stage::proposal);
+            setParam (p, Comp::kneeId, 2.0f);   // automation after the proposal
+            ed->applyProposal();
+            expectWithinAbsoluteError (getParam (p, Comp::thresholdId), thresholdBefore, 1.0e-6f, "nothing was written over the change");
+            dlg.getCancelButton().onClick();
+
+            setParam (p, Comp::bypassId, 1.0f);
+            ed->getSetLevelsButton().onClick();
+            dlg.getActionButton().onClick();
+            run (p, { x, x }, 480);
+            expect (p.levelCapture.hasHeardSound() && p.levelCapture.getSamples() > 0, "the dry input is captured while bypassed");
+            ed->cancelLevels();
+        }
+
+        beginTest ("The button and the panel stay inside the editor at the smallest, default and largest sizes, and the dialog is not under the knobs");
+        for (int width : { Comp::EditorLayout::minWidth, Comp::EditorLayout::defaultWidth, Comp::EditorLayout::maxWidth })
+        {
+            SongsmithCompressorAudioProcessor p;
+            auto ed = CompressorEditorTests::make (p, width);
+            const auto context = "at width " + juce::String (width);
+            const auto button = ed->getSetLevelsButton().getBounds();
+            expect (dynamic_cast<Songsmith::UI::SetLevelsButton*> (&ed->getSetLevelsButton()) != nullptr, context + ": the shared ear button");
+            expect (ed->getPanel().getLocalBounds().contains (button), context + ": inside the controls panel");
+            expect (! button.intersects (ed->getModelBox().getBounds()) && ! button.intersects (ed->getAutoMakeupButton().getBounds()), context + ": clear of Model and Auto Makeup");
+            expect (button.getX() < ed->getAutoMakeupButton().getX(), context + ": left of Auto Makeup");
+            expectGreaterOrEqual (button.getHeight(), 24, context + ": easy to click");
+            ed->getSetLevelsButton().onClick();
+            const auto panel = ed->getSetLevelsDialog().getPanelBounds();
+            expect (juce::Rectangle<int> (0, 0, Comp::EditorLayout::designWidth, Comp::EditorLayout::contentHeight).contains (panel), context + ": the dialog is inside the editor");
+            expect (ed->getSetLevelsDialog().getSetup().getBottom() <= ed->getSetLevelsDialog().getActionButton().getY(), context + ": choices above Start Listening");
+            ed->getSetLevelsDialog().closeNow();
+        }
+    }
+};
+
 static CompressorPluginTests compressorPluginTests;
+static CompressorSetLevelsTests compressorSetLevelsTests;
 static CompressorStartingPointTests compressorStartingPointTests;
 static CompressorConfigRowTests compressorConfigRowTests;
 static CompressorDisplayTests compressorDisplayTests;
@@ -1593,6 +1853,10 @@ static SongsmithGuidanceTests sharedGuidanceTests { "Compressor" };
 static SongsmithUpdateTests sharedUpdateTests { "Compressor" };
 static SongsmithBeforeAfterTests<SongsmithCompressorAudioProcessor, SongsmithCompressorAudioProcessorEditor> sharedBeforeAfterTests { "Compressor" };
 
+// audio-plugins#435: the table, the setup block and the dialog's setup step, as for every plugin with Set Levels.
+static SongsmithLevelProfileTests setLevelsSetupTests { SongsmithLevelProfileTests::Config {
+    "Compressor", [] { return Comp::Calibration::levelProfile(); }, { { "general", "General", 3.0 }, { "lead-vocals", "Lead Vocals", 5.0 }, { "backing-vocals", "Backing Vocals", 6.0 }, { "acoustic-guitar", "Acoustic Guitar", 3.0 }, { "clean-electric-guitar", "Clean Electric Guitar", 4.0 }, { "distorted-electric-guitar", "Distorted Electric Guitar", 2.0 }, { "bass", "Bass Guitar", 5.0 }, { "piano", "Piano", 3.0 }, { "keyboards", "Keyboards", 3.0 }, { "strings", "Strings", 2.0 }, { "kick-drum", "Kick Drum", 4.0 }, { "snare-drum", "Snare Drum", 5.0 }, { "drum-overheads", "Drum Overheads", 3.0 } }, true, "4.5", 4.5, { "", "lots", "inf", "nan", "1.2.3", "--3", "3 dB dB" }, "100" } };
+
 struct ConsoleRunner final : juce::UnitTestRunner
 {
     void logMessage (const juce::String& m) override { std::printf ("%s\n", m.toRawUTF8()); std::fflush (stdout); }
@@ -1602,6 +1866,8 @@ struct ConsoleRunner final : juce::UnitTestRunner
 // meters to a PNG, so UI changes can be checked without a host.
 // look: 0 Clean, 1 to 4 Black, Blue, Anniversary, Lindell (songsmithstudio#23); --auto-gain switches Auto Gain on (audio-plugins#372)
 static int screenshotPreset = 0;   // --preset N (audio-plugins#402)
+static int screenshotSetup = 0;     // --set-levels-setup [N] (audio-plugins#435): the Set Levels setup open, with use N chosen (0 = General)
+static bool screenshotSetupOpen = false;
 
 static int renderScreenshot (const juce::File& file, float scale, int look = 0, bool autoGain = false)
 {
@@ -1627,6 +1893,11 @@ static int renderScreenshot (const juce::File& file, float scale, int look = 0, 
     run (p, { in, in }, 512);
     editor->updateMeters (0.02);
     editor->syncFromParameters();
+    if (screenshotSetupOpen)
+    {
+        editor->getSetLevelsButton().onClick();
+        editor->getSetLevelsDialog().getSetup().choose (screenshotSetup);
+    }
 
     const auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, scale);
     file.deleteFile();
@@ -1666,6 +1937,12 @@ int main (int argc, char* argv[])
             for (int j = 1; j + 1 < argc; ++j)
                 if (juce::String (argv[j]) == "--preset")
                     screenshotPreset = juce::String (argv[j + 1]).getIntValue();
+            for (int j = 1; j < argc; ++j)
+                if (juce::String (argv[j]) == "--set-levels-setup")
+                {
+                    screenshotSetupOpen = true;
+                    screenshotSetup = j + 1 < argc && juce::String (argv[j + 1]).containsOnly ("0123456789") ? juce::String (argv[j + 1]).getIntValue() : 0;
+                }
             return renderScreenshot (juce::File::getCurrentWorkingDirectory().getChildFile (argv[i + 1]), scale, look, autoGain);
         }
 

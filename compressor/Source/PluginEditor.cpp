@@ -117,6 +117,16 @@ SongsmithCompressorAudioProcessorEditor::SongsmithCompressorAudioProcessorEditor
     modelBox.addItem ("Clean", 1);
     for (int i = 0; i < Songsmith::AnalogModels::numModels; ++i)
         modelBox.addItem (Songsmith::AnalogModels::modelLabelTable[i], i + 2);
+    // audio-plugins#435: Set Levels, beside the Model dropdown at the left of the same row, nearest the Threshold knob it sets.
+    setLevelsButton.setTitle ("Set Levels");
+    setLevelsButton.setTooltip ("Set Levels: choose what you are compressing and a target, play the loudest section of your song, and the plugin suggests a Threshold "
+                                "that gives that much gain reduction on the loudest peaks. Nothing changes until you press Apply, and Undo restores the old setting.");
+    setLevelsButton.onClick = [this]
+    {
+        levelsDialog.setPanelAnchor (content.getLocalArea (&setLevelsButton, setLevelsButton.getLocalBounds()));   // the panel can be dragged
+        levelsDialog.beginSetup();
+    };
+    panel.addAndMakeVisible (setLevelsButton);
     modelBox.setTitle ("Model");
     modelBox.setTextWhenNothingSelected ("Classic");
     modelBox.onChange = [this]
@@ -190,6 +200,34 @@ SongsmithCompressorAudioProcessorEditor::SongsmithCompressorAudioProcessorEditor
     diagnostics->setBeforeAfter (&proc.beforeAfter);   // songsmithstudio#7
     content.addAndMakeVisible (*diagnostics);
     content.addAndMakeVisible (titleHint);   // the plugin name explains the plugin
+
+    // audio-plugins#435: the Set Levels dialog floats over everything while it is open (added last, so it is on top).
+    levelsDialog.setAccent (CompColours::accent);
+    levelsDialog.applyTooltip = "Apply: set Threshold to the suggestion. Undo restores the old setting.";
+    levelsDialog.finishTooltip = "Finish Listening: stop listening and see the suggested Threshold. Nothing changes until you press Apply.";
+    levelsDialog.enableTarget ("Target Peak Gain Reduction",
+                               "Target peak gain reduction: the most gain reduction you want on the loudest peaks, in dB. It is not the average and not the output level. "
+                               "Click the number to type a value, then press Enter. Changing it here recalculates from what you played.",
+                               (double) Comp::Calibration::defaultTargetDb,
+                               [] (double v) { return Comp::Calibration::targetText (v); },
+                               [] (const juce::String& t, double& v)
+                               {
+                                   return Songsmith::LevelTargets::parseReduction (t, 1.0, (double) Comp::Calibration::minTargetDb,
+                                                                                   (double) Comp::Calibration::maxTargetDb, v).isEmpty();
+                               });
+    levelsDialog.setTargetCheck ([] (const juce::String& t)
+    {
+        double unused = 0.0;
+        return Songsmith::LevelTargets::parseReduction (t, 1.0, (double) Comp::Calibration::minTargetDb, (double) Comp::Calibration::maxTargetDb, unused);
+    });
+    levelsDialog.enableSetup (Comp::Calibration::levelProfile());
+    levelsDialog.getSetup().setGuidanceHeight (62);
+    levelsDialog.onStart = [this] { beginListening(); };
+    levelsDialog.onFinish = [this] { finishListening(); };
+    levelsDialog.onApply = [this] { applyProposal(); };
+    levelsDialog.onCancel = [this] { cancelLevels(); };
+    levelsDialog.onTargetEdited = [this] (double) { updateLevelsProposal(); };
+    content.addChildComponent (levelsDialog);
 
     // What the audio thread has already measured is old: start the graph from now.
     proc.graphFifo.clear();
@@ -283,6 +321,8 @@ void SongsmithCompressorAudioProcessorEditor::layoutContent()
     const int buttonTop = knobTop + knobH + panelGap;
     autoMakeupButton.setBounds (panelPad + knobColumn * 5 - 10, buttonTop, 112, buttonH);
     Songsmith::UI::Dropdown::place (modelBox, panelPad, buttonTop, buttonH);
+    setLevelsButton.setBounds (modelBox.getRight() + 10, buttonTop, Songsmith::UI::SetLevelsButton::widthToFit ("Set Levels"), buttonH);
+    levelsDialog.setBounds (0, 0, designW, designH);
 
     diagnostics->setBounds (0, designH, designW, Comp::EditorLayout::footerHeight);
 }
@@ -406,8 +446,99 @@ bool SongsmithCompressorAudioProcessorEditor::keyPressed (const juce::KeyPress& 
     return used;
 }
 
+//==============================================================================
+// Set Levels (audio-plugins#435).
+Comp::Calibration::Settings SongsmithCompressorAudioProcessorEditor::currentLevelsSettings() const
+{
+    Comp::Calibration::Settings s;
+    s.params = proc.getEngineParams();
+    return s;
+}
+
+bool SongsmithCompressorAudioProcessorEditor::levelsSettingsUnchanged() const
+{
+    return currentLevelsSettings() == levelsSettings;
+}
+
+void SongsmithCompressorAudioProcessorEditor::beginListening()
+{
+    levelsSettings = currentLevelsSettings();
+    levelsResult = {};
+    proc.levelCapture.start();
+    levelsDialog.beginListening ("Waiting for audio. Start playing your song, then press Finish Listening.");
+}
+
+void SongsmithCompressorAudioProcessorEditor::updateLevelsProposal()
+{
+    if (levelsDialog.getStage() != Songsmith::UI::SetLevelsDialog::Stage::proposal)
+        return;
+    auto& cap = proc.levelCapture;
+    const float* in[2] = { cap.channel (0), cap.channel (1) };
+    levelsResult = Comp::Calibration::analyse (in, cap.getNumChannels(), cap.getSamples(), cap.getSampleRate(), levelsSettings,
+                                               (float) levelsDialog.getTargetValue());
+    levelsDialog.showProposal (Comp::Calibration::messageFor (levelsResult), levelsResult.usable());
+}
+
+void SongsmithCompressorAudioProcessorEditor::finishListening()
+{
+    if (levelsDialog.getStage() != Songsmith::UI::SetLevelsDialog::Stage::listening)
+        return;
+    proc.levelCapture.stop();
+    if (! levelsSettingsUnchanged())
+    {
+        levelsResult = {};
+        levelsDialog.showNotice ("A setting changed while listening, so the result would not fit. Press Set Levels to try again.");
+        return;
+    }
+    levelsDialog.showProposal ({}, false);   // switches to the proposal stage; the analysis fills the message
+    updateLevelsProposal();
+    if (! levelsResult.usable())
+        levelsDialog.showNotice (Comp::Calibration::messageFor (levelsResult));   // silence or too short: nothing to apply
+}
+
+void SongsmithCompressorAudioProcessorEditor::applyProposal()
+{
+    if (levelsDialog.getStage() != Songsmith::UI::SetLevelsDialog::Stage::proposal || ! levelsResult.usable())
+        return;
+    if (! levelsSettingsUnchanged())   // never write over a change the musician or host automation made meanwhile
+    {
+        levelsDialog.showNotice ("A setting changed since listening, so nothing was applied. Press Set Levels to try again.");
+        return;
+    }
+    const auto result = levelsResult;
+    proc.history.runStep ("set levels", [&]
+    {
+        auto* p = proc.apvts.getParameter (Comp::thresholdId);
+        p->beginChangeGesture();
+        p->setValueNotifyingHost (p->convertTo0to1 (result.thresholdDb));
+        p->endChangeGesture();
+    });
+    levelsResult = {};
+    levelsDialog.closeNow();   // Apply is the confirmation: the panel closes at once, and the knob shows the new value
+    syncFromParameters();
+    refreshHistoryButtons();
+}
+
+void SongsmithCompressorAudioProcessorEditor::cancelLevels()
+{
+    proc.levelCapture.stop();
+    levelsResult = {};
+    levelsDialog.closeNow();   // Cancel changes nothing
+}
+
 void SongsmithCompressorAudioProcessorEditor::timerCallback()
 {
+    levelsDialog.tick();
+    if (levelsDialog.getStage() == Songsmith::UI::SetLevelsDialog::Stage::listening)
+    {
+        auto& cap = proc.levelCapture;
+        if (! cap.isActive() && cap.getSamples() > 0)
+            finishListening();   // the buffer filled up: that is enough
+        else
+            levelsDialog.updateListening (cap.hasHeardSound(),
+                                          cap.hasHeardSound() ? "Listening: " + juce::String (cap.getSeconds(), 1) + " seconds. Play the loudest section, then press Finish Listening."
+                                                              : juce::String ("Waiting for audio. Start playing your song, then press Finish Listening."));
+    }
     refreshHistoryButtons();
     const double now = juce::Time::getMillisecondCounterHiRes() * 0.001;
     updateMeters (juce::jlimit (0.0, 0.5, now - lastTimerTime));

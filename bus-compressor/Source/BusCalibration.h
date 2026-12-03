@@ -3,6 +3,7 @@
 #include <juce_core/juce_core.h>
 #include <algorithm>
 #include <cmath>
+#include "../../shared/Source/SongsmithLevelProfiles.h"
 #include "BusEngine.h"
 #include "BusParams.h"
 
@@ -154,6 +155,26 @@ namespace BusComp::Calibration
             return false;
         reductionDb = (double) juce::jlimit (minTargetDb, maxTargetDb, (float) digits.getDoubleValue());
         return true;
+    }
+
+    // audio-plugins#435: the setup before listening. The target is an AVERAGE gain reduction, kept as a positive number of decibels (as
+    // the saved target and the field beside Set Levels are) and written with a minus sign (-2.0 dB is 2 dB of reduction). The Threshold
+    // is solved from the recording with the Ratio, Attack and Release in use; none of them is changed.
+    inline Songsmith::LevelTargets::Profile levelProfile()
+    {
+        namespace LT = Songsmith::LevelTargets;
+        LT::GainReductionWording w;
+        w.kind = "average gain reduction";
+        w.choiceCaption = "Bus or use";
+        w.targetCaption = "Target average gain reduction";
+        w.targetTooltip = "Target average gain reduction: how much Set Levels aims to turn the level down on average over what you play, in dB. "
+                          "-2.0 dB means 2 dB of reduction, gentle glue for a mix. Click the number to type a value; the bus above then says Custom.";
+        w.guidance = "Play a typical part of the song while it listens. The target is the average gain reduction over what you play. "
+                     "The Threshold is then worked out from your recording with the Ratio, Attack and Release you have now.";
+        w.choiceTooltip = "Choose which bus or use you are compressing. The target below changes to match. These are starting points, not rules.";
+        return LT::makeGainReductionProfile (w, 1.0, (double) minTargetDb, (double) maxTargetDb,
+                                             [] (double v) { return targetText (v); },
+                                             LT::busChoices (1.0), 0);
     }
 
     inline juce::String thresholdText (float dial)
