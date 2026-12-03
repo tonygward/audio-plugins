@@ -3,6 +3,7 @@
 #include <juce_core/juce_core.h>
 #include <algorithm>
 #include <cmath>
+#include "../../shared/Source/SongsmithLevelProfiles.h"
 #include "OpticalEngine.h"
 #include "OptParams.h"
 
@@ -153,6 +154,25 @@ namespace Opt::Calibration
             return false;
         reductionDb = (double) juce::jlimit (minTargetDb, maxTargetDb, (float) digits.getDoubleValue());
         return true;
+    }
+
+    // audio-plugins#435: the setup before listening. The target is an AVERAGE gain reduction, written with a minus sign as everywhere
+    // else in this plugin (-3.0 dB is 3 dB of reduction). Peak Reduction is not a fixed dB setting: it is solved from the recording.
+    inline Songsmith::LevelTargets::Profile levelProfile()
+    {
+        namespace LT = Songsmith::LevelTargets;
+        LT::GainReductionWording w;
+        w.kind = "average gain reduction";
+        w.targetCaption = "Target average gain reduction";
+        w.targetTooltip = "Target average gain reduction: how much the leveller should turn the level down on average over what you play, in dB. "
+                          "-3.0 dB means 3 dB of reduction. It is not the peaks and not a fixed amount at every moment. Click the number to type a value; "
+                          "the use above then says Custom.";
+        w.guidance = "Play a typical part of the song while it listens. The target is the average gain reduction over what you play. "
+                     "Peak Reduction is then worked out from your recording; it is not a fixed amount of decibels.";
+        w.choiceTooltip = "Choose what you are levelling. The target below changes to match. These are starting points, not rules.";
+        return LT::makeGainReductionProfile (w, -1.0, (double) minTargetDb, (double) maxTargetDb,
+                                             [] (double v) { return targetText (-v); },
+                                             LT::instrumentChoices (true, -1.0), 0);
     }
 
     inline juce::String messageFor (const Result& r)

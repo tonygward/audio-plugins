@@ -10,6 +10,7 @@
 #include "BrickwallLimiter.h"
 #include "Dither.h"
 #include "Loudness.h"
+#include "../../shared/Source/SongsmithLevelProfiles.h"
 
 // Set Level for the Maximiser (songsmithstudio#18): the musician plays part of the song, types a target loudness in LUFS,
 // and the plugin finds the Threshold that brings the output's integrated loudness to that target.
@@ -72,6 +73,8 @@ namespace Max::SetLevel
         float thresholdDb = 0.0f;               // suggested (or the nearest the range allows)
         float resultLufs = Max::dbFloor;        // measured at the suggested Threshold, through the path in use
         float averageReductionDb = 0.0f;        // at the suggested Threshold
+        float ceilingDb = 0.0f;                 // audio-plugins#435: the Output Ceiling and whether it is a true-peak ceiling, as measured with
+        bool truePeak = false;
         bool usable() const noexcept { return status == Status::good; }
     };
 
@@ -181,6 +184,8 @@ namespace Max::SetLevel
         Result r;
         r.targetLufs = targetLufs;
         r.currentThresholdDb = s.thresholdDb;
+        r.ceilingDb = s.ceilingDb;
+        r.truePeak = s.truePeak;
         r.thresholdDb = s.thresholdDb;
         r.seconds = rate > 0.0 ? (double) n / rate : 0.0;
         numCh = juce::jlimit (1, 2, numCh);
@@ -285,6 +290,20 @@ namespace Max::SetLevel
         return {};
     }
 
+    // audio-plugins#435: the setup before listening. A purpose or genre, not an instrument. The numbers are creative starting points,
+    // not requirements of any streaming service, and an excerpt's loudness is not the loudness of the whole song.
+    inline Songsmith::LevelTargets::Profile levelProfile()
+    {
+        return Songsmith::LevelTargets::makePurposeProfile ([] (double v) { return lufsText (v); },
+                                                            [] (const juce::String& t, double& v)
+                                                            {
+                                                                const auto problem = targetProblem (t);
+                                                                if (problem.isEmpty())
+                                                                    parseTarget (t, v);
+                                                                return problem;
+                                                            });
+    }
+
     inline juce::String messageFor (const Result& r)
     {
         const auto measured = "Measured over the " + juce::String (r.seconds, 1) + " seconds you played: "
@@ -302,6 +321,11 @@ namespace Max::SetLevel
                             + ", with peaks kept under the Output Ceiling. ";
                 if (r.averageReductionDb > heavyLimitingDb)
                     text << "That is heavy limiting (about " << dbText (r.averageReductionDb) << " on average): listen for distortion before you keep it. ";
+                text << "This is the loudness of the part you played, not of the whole song: play the whole song once after applying it to check. ";
+                // A decibel true peak is only a true-peak figure when the limiter is in its true-peak mode; with it off, never say so.
+                if (r.truePeak && r.ceilingDb > -1.0f + 0.05f)
+                    text << "Your Output Ceiling is " << dbText (r.ceilingDb) << " true peak; some people choose " << minus() << "1 dB true peak for streaming. "
+                         << "You do not have to change it. ";
                 return text + "This matches the average loudness of what you played; the level still moves with the music.";
             }
             case Status::louderThanPossible:

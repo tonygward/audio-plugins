@@ -307,17 +307,24 @@ SongsmithOpticalLevellerEditor::SongsmithOpticalLevellerEditor (SongsmithOptical
     setLevelsButton.setTitle ("Set Levels");
     setLevelsButton.setTooltip ("Set Levels: play a typical part of your song, choose how much gain reduction you want on average, and the plugin suggests a Peak Reduction setting. "
                                 "Nothing changes until you press Apply, and Undo restores the old setting.");
-    setLevelsButton.onClick = [this] { beginListening(); };
+    setLevelsButton.onClick = [this] { levelsDialog.beginSetup(); };   // audio-plugins#435: the choices first; Start Listening listens
     content.addAndMakeVisible (setLevelsButton);
     levelsDialog.setAccent (Colours::accent);
     levelsDialog.applyTooltip = "Apply: set Peak Reduction to the suggestion. Undo restores the old setting.";
     levelsDialog.finishTooltip = "Finish Listening: stop listening and see the suggested Peak Reduction. Nothing changes until you press Apply.";
-    levelsDialog.enableTarget ("Target Gain Reduction",
-                               "Target Gain Reduction: how much the leveller should turn the level down on average, in dB. -3.0 dB means 3 dB of reduction. "
+    levelsDialog.enableTarget ("Target Average Gain Reduction",
+                               "Target average gain reduction: how much the leveller should turn the level down on average, in dB. -3.0 dB means 3 dB of reduction. "
                                "It is a goal for the sound you play, not a fixed amount at every moment. It is not a change of volume: Gain is separate. Click the number to type a value.",
                                -(double) Opt::Calibration::defaultTargetDb,
                                [] (double v) { return Opt::Calibration::targetText (-v); },
                                [] (const juce::String& t, double& v) { if (! Opt::Calibration::parseTarget (t, v)) return false; v = -v; return true; });
+    levelsDialog.setTargetCheck ([] (const juce::String& t)   // audio-plugins#435: never clamp a typed target quietly
+    {
+        double unused = 0.0;
+        return Songsmith::LevelTargets::parseReduction (t, -1.0, (double) Opt::Calibration::minTargetDb, (double) Opt::Calibration::maxTargetDb, unused);
+    });
+    levelsDialog.enableSetup (Opt::Calibration::levelProfile());
+    levelsDialog.onStart = [this] { beginListening(); };
     levelsDialog.onFinish = [this] { finishListening(); };
     levelsDialog.onApply = [this] { applyProposal(); };
     levelsDialog.onCancel = [this] { cancelLevels(); };

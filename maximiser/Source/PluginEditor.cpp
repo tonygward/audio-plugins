@@ -147,11 +147,11 @@ SongsmithMaximiserAudioProcessorEditor::SongsmithMaximiserAudioProcessorEditor (
     setLevelButton.setTooltip ("Set Levels: play your song, type the loudness you want in LUFS, and the plugin suggests a Threshold that "
                                "brings the output to it, keeping peaks under the Output Ceiling. Nothing changes until you press Apply, "
                                "and Undo restores the old setting.");
-    setLevelButton.onClick = [this] { beginListening(); };
+    setLevelButton.onClick = [this] { levelsDialog.beginSetup(); };   // audio-plugins#435: the choices first; Start Listening listens
     content.addAndMakeVisible (setLevelButton);
     levelsDialog.setFeatureName ("Set Levels");
     levelsDialog.setAccent (MaxColours::accent);
-    levelsDialog.setExtraMessageHeight (28);   // room for the measured, target and result figures, and a caution when needed
+    levelsDialog.setExtraMessageHeight (60);   // room for the measured, target and result figures, and a caution when needed
     levelsDialog.applyTooltip = "Apply: set Threshold to the suggestion. Undo restores the old setting.";
     levelsDialog.finishTooltip = "Finish Listening: stop listening and measure what you played. Nothing changes until you press Apply.";
     levelsDialog.enableTarget ("Target LUFS",
@@ -162,6 +162,10 @@ SongsmithMaximiserAudioProcessorEditor::SongsmithMaximiserAudioProcessorEditor (
                                [] (double v) { return Max::SetLevel::lufsText (v); },
                                [] (const juce::String& t, double& v) { return Max::SetLevel::parseTarget (t, v); });
     levelsDialog.setTargetCheck ([] (const juce::String& t) { return Max::SetLevel::targetProblem (t); });
+    levelsDialog.enableSetup (Max::SetLevel::levelProfile());
+    levelsDialog.getSetup().setGuidanceHeight (68);   // the excerpt-is-not-the-whole-song advice needs a few more lines
+    levelsDialog.onSetupOpening = [this] { levelsDialog.setTargetValue (proc.setLevelTargetLufs.load()); };
+    levelsDialog.onStart = [this] { beginListening(); };
     levelsDialog.onFinish = [this] { finishListening(); };
     levelsDialog.onApply = [this] { applyProposal(); };
     levelsDialog.onCancel = [this] { cancelLevels(); };

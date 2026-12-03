@@ -5,6 +5,8 @@
 #include "CompLookAndFeel.h"
 #include "CompMeter.h"
 #include "DynamicsGraph.h"
+#include "CompCalibration.h"
+#include "../../shared/Source/SongsmithSetLevels.h"
 #include "../../shared/Source/SongsmithDropdown.h"
 #include "../../shared/Source/SongsmithGuidance.h"
 #include "../../shared/Source/SongsmithFloatingPanel.h"
@@ -53,6 +55,13 @@ public:
     Songsmith::UI::FloatingPanel& getPanel() noexcept { return panel; }
     juce::Label& getReductionValue() noexcept     { return outputPanel.getMeters().getReductionValue(); }
     juce::Component& getContent() noexcept        { return content; }
+    // audio-plugins#435: Set Levels, as in the Analog Compressor (a setup first, then listening, then Apply).
+    juce::Button& getSetLevelsButton() noexcept   { return setLevelsButton; }
+    Songsmith::UI::SetLevelsDialog& getSetLevelsDialog() noexcept { return levelsDialog; }
+    const Comp::Calibration::Result& getLevelsResult() const noexcept { return levelsResult; }
+    void finishListening();   // also what the buffer filling up does
+    void applyProposal();
+    void cancelLevels();
     juce::Component& getTitleHint() noexcept      { return titleHint; }
     juce::Rectangle<int> getTitleBounds() const noexcept { return titleBounds; }
     float getContentScale() const noexcept        { return contentScale; }
@@ -74,6 +83,17 @@ private:
     void layoutContent();
     void paintContent (juce::Graphics&);
     void refreshHistoryButtons();
+
+    // Set Levels (audio-plugins#435). Listening only copies sound; the analysis runs on the message thread once the musician presses
+    // Finish Listening, and Threshold is written only by Apply, as one Undo step.
+    void beginListening();
+    void updateLevelsProposal();
+    bool levelsSettingsUnchanged() const;
+    Comp::Calibration::Settings currentLevelsSettings() const;
+    Songsmith::UI::SetLevelsButton setLevelsButton { "Set Levels" };
+    Songsmith::UI::SetLevelsDialog levelsDialog;
+    Comp::Calibration::Result levelsResult;
+    Comp::Calibration::Settings levelsSettings;   // what the proposal was measured with
 
     SongsmithCompressorAudioProcessor& proc;   // not "processor": that would shadow AudioProcessorEditor::processor
     CompLookAndFeel lookAndFeel;

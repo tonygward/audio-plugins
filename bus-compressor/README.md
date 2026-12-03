@@ -109,3 +109,22 @@ cmake --build bus-compressor/build --config Release
 | Before | After |
 |---|---|
 | ![before](docs/images/sui-23-before-mix-bus-glue.png) | ![after](docs/images/editor-mix-bus-glue.png) |
+
+## Set Levels asks which bus you are compressing first (audio-plugins#435)
+
+Set Levels now opens a short setup before it listens. Choose a **Bus or use** from the drop-down (Songsmith EQ's pictures: General, Master Bus, Mix Bus, Drum Bus, Vocal Bus, Guitar Bus, Keyboard Bus and Parallel Drum Compression) and it fills in a **Target average gain reduction**. Type your own number and the bus becomes **Custom**; choosing a named bus replaces the number, and choosing Custom keeps it. Then press **Start Listening**. It starts on the Target you already have (General, -2.0 dB, the first time), and the Target beside the button and the one in the setup are the same number, saved with the session.
+
+| Use | Average gain reduction |
+|---|---:|
+| General | -2.0 dB |
+| Master Bus | -1.0 dB |
+| Mix Bus | -1.5 dB |
+| Drum Bus | -2.0 dB |
+| Vocal Bus | -2.0 dB |
+| Guitar Bus | -1.5 dB |
+| Keyboard Bus | -1.0 dB |
+| Parallel Drum Compression | -6.0 dB |
+
+These are Songsmith starting points, informed by Universal Audio's SSL G Bus manual, which suggests 1 to 2 dB of average reduction for typical mix use. Parallel Drum Compression is a heavy, creative amount: use it only when the compressed drums are blended with the uncompressed drums, outside this plugin. The target is an **average** over the sound you played. The **Threshold** is solved from the recording with the Ratio, Attack and Release you have now; only Threshold is written, and only on Apply. A typed target outside 0 to 20 dB, or text that is not a number, is refused with a message and the old target stays. Not yet verified in a DAW.
+
+![The Set Levels setup](docs/images/bus-435-setup.png)

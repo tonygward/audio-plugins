@@ -27,14 +27,24 @@ namespace Songsmith::UI
         InstrumentDropdown() : juce::TextButton ("Instrument or use")
         {
             setTitle ("Instrument or use");
-            setTooltip ("Choose what you are compressing. The recommended peak gain reduction and the target below change to match.");
+            setTooltip (LevelTargets::analogProfile().choiceTooltip);
             onClick = [this] { showMenu(); };
+        }
+
+        // audio-plugins#435: the table, and the words, come from the plugin's profile. It must outlive this button; LevelTargetSetup owns it.
+        void setProfile (const LevelTargets::Profile* p)
+        {
+            profile = p != nullptr ? p : &LevelTargets::analogProfile();
+            setTitle (profile->choiceCaption);
+            setButtonText (profile->choiceCaption);
+            setTooltip (profile->choiceTooltip);
+            setSelected (juce::jlimit (0, (int) profile->choices.size() - 1, profile->defaultIndex));
         }
 
         void setSelected (int index)
         {
-            selected = juce::jlimit (0, (int) LevelTargets::choices().size() - 1, index);
-            setButtonText (LevelTargets::choices()[(size_t) selected].name);
+            selected = juce::jlimit (0, (int) profile->choices.size() - 1, index);
+            setButtonText (profile->choices[(size_t) selected].name);
             repaint();
         }
 
@@ -46,9 +56,10 @@ namespace Songsmith::UI
             juce::PopupMenu menu;
             // A menu with no look and feel of its own is drawn with JUCE's default fonts (audio-plugins#430).
             menu.setLookAndFeel (&getLookAndFeel());
-            const auto& list = LevelTargets::choices();
+            const auto& list = profile->choices;
             for (size_t i = 0; i < list.size(); ++i)
-                menu.addCustomItem ((int) i + 1, std::make_unique<Item> (list[i], (int) i == selected, getWidth(), accentColour), nullptr);
+                menu.addCustomItem ((int) i + 1, std::make_unique<Item> (list[i], profile->menuText ? profile->menuText (list[i]) : juce::String(),
+                                                                         profile->showPictures, (int) i == selected, getWidth(), accentColour), nullptr);
 
             juce::Component::SafePointer<InstrumentDropdown> safe (this);
             menu.showMenuAsync (juce::PopupMenu::Options().withTargetComponent (this).withMinimumWidth (getWidth()),
@@ -73,11 +84,13 @@ namespace Songsmith::UI
             g.setColour (over || hasKeyboardFocus (false) ? accentColour.withAlpha (0.9f) : Colours::edge);
             g.drawRoundedRectangle (area, 4.0f, 1.0f);
 
-            const auto& c = LevelTargets::choices()[(size_t) selected];
+            const auto& c = profile->choices[(size_t) selected];
             g.setColour (Colours::text);
-            drawInstrumentIcon (g, c.icon, { 9.0f, area.getCentreY() - pictureSize * 0.5f, (float) pictureSize, (float) pictureSize });
+            const float textLeft = profile->showPictures ? (float) pictureColumn + 6.0f : 12.0f;
+            if (profile->showPictures)
+                drawInstrumentIcon (g, c.icon, { 9.0f, area.getCentreY() - pictureSize * 0.5f, (float) pictureSize, (float) pictureSize });
             g.setFont (juce::Font (font (Type::control)));
-            g.drawText (c.name, juce::Rectangle<float> ((float) pictureColumn + 6.0f, 0.0f, area.getWidth() - (float) pictureColumn - 30.0f, area.getHeight()),
+            g.drawText (c.name, juce::Rectangle<float> (textLeft, 0.0f, area.getWidth() - textLeft - 30.0f, area.getHeight()),
                         juce::Justification::centredLeft, true);
 
             // The chevron.
@@ -94,8 +107,8 @@ namespace Songsmith::UI
         // One menu entry: the picture, the name and, dimmer on the right, the recommended range.
         struct Item : juce::PopupMenu::CustomComponent
         {
-            Item (const LevelTargets::Choice& choiceIn, bool tickedIn, int widthIn, juce::Colour accentIn)
-                : choice (choiceIn), ticked (tickedIn), minWidth (widthIn), accentColour (accentIn) {}
+            Item (const LevelTargets::Choice& choiceIn, const juce::String& rightIn, bool picturesIn, bool tickedIn, int widthIn, juce::Colour accentIn)
+                : choice (choiceIn), right (rightIn), pictures (picturesIn), ticked (tickedIn), minWidth (widthIn), accentColour (accentIn) {}
 
             void getIdealSize (int& w, int& h) override { w = juce::jmax (minWidth, 300); h = rowHeight; }
 
@@ -108,20 +121,23 @@ namespace Songsmith::UI
                     g.fillRect (r);
                 }
                 g.setColour (Colours::text);
-                drawInstrumentIcon (g, choice.icon, { 9.0f, (float) r.getCentreY() - pictureSize * 0.5f, (float) pictureSize, (float) pictureSize });
+                if (pictures)
+                    drawInstrumentIcon (g, choice.icon, { 9.0f, (float) r.getCentreY() - pictureSize * 0.5f, (float) pictureSize, (float) pictureSize });
                 g.setFont (juce::Font (font (Type::control, ticked ? Weight::SemiBold : Weight::Regular)));
-                g.drawText (choice.name, r.withTrimmedLeft (pictureColumn + 6).withTrimmedRight (86), juce::Justification::centredLeft, true);
+                g.drawText (choice.name, r.withTrimmedLeft (pictures ? pictureColumn + 6 : 12).withTrimmedRight (86), juce::Justification::centredLeft, true);
                 g.setColour (Colours::textDim);
                 g.setFont (juce::Font (numbers (Type::hint)));
-                g.drawText (LevelTargets::rangeText (choice), r.removeFromRight (82), juce::Justification::centredRight, false);
+                g.drawText (right, r.removeFromRight (82), juce::Justification::centredRight, false);
             }
 
             LevelTargets::Choice choice;
-            bool ticked;
+            juce::String right;
+            bool pictures, ticked;
             int minWidth;
             juce::Colour accentColour;
         };
 
+        const LevelTargets::Profile* profile = &LevelTargets::analogProfile();
         int selected = LevelTargets::defaultIndex();
         juce::Colour accentColour { 0xff7fb2e5 };
     };
@@ -134,26 +150,23 @@ namespace Songsmith::UI
         static constexpr int preferredHeight = dropdownLabelHeight + dropdownHeight + gap + rangeHeight + gap + targetRowHeight + errorHeight
                                                + guidanceHeight;
 
-        LevelTargetSetup()
+        // audio-plugins#435: a profile with a longer guidance (the Maximiser's) asks for more room under the target.
+        void setGuidanceHeight (int h) { guidanceNow = juce::jmax (guidanceHeight, h); resized(); }
+        int getPreferredHeight() const noexcept { return preferredHeight - guidanceHeight + guidanceNow; }
+
+        LevelTargetSetup() : LevelTargetSetup (LevelTargets::analogProfile()) {}
+
+        explicit LevelTargetSetup (LevelTargets::Profile profileIn) : profile (std::move (profileIn))
         {
             setTitle ("Set Levels choices");
             setFocusContainerType (juce::Component::FocusContainerType::focusContainer);
 
             style (instrumentCaption, Type::control, Weight::Medium, Colours::textDim);
-            instrumentCaption.setText ("Instrument or use", juce::dontSendNotification);
             style (range, Type::hint, Weight::Regular, Colours::textDim);
-            range.setTitle ("Recommended peak gain reduction");
             style (targetCaption, Type::control, Weight::Medium, Colours::text);
-            targetCaption.setText ("Target peak gain reduction", juce::dontSendNotification);
-            targetCaption.setTooltip ("The most gain reduction you want on the loudest peaks. Change it to any value from "
-                                      + LevelTargets::number (LevelTargets::minTargetDb) + " to " + LevelTargets::number (LevelTargets::maxTargetDb)
-                                      + " dB; the instrument above stays as it is.");
             style (error, Type::hint, Weight::SemiBold, Colours::text);
             error.setTitle ("Target problem");
             style (guidance, Type::hint, Weight::Regular, Colours::textDim);
-            guidance.setText ("Play the loudest section of the song while it listens. The target is the most gain reduction on the loudest peaks. "
-                              "It is not the output level, and it is not constant compression.",
-                              juce::dontSendNotification);
 
             field.setFont (juce::Font (numbers (Type::control)));
             field.setJustificationType (juce::Justification::centred);
@@ -163,8 +176,6 @@ namespace Songsmith::UI
             field.setColour (juce::Label::textWhenEditingColourId, Colours::text);
             field.setColour (juce::Label::outlineWhenEditingColourId, Colours::edge);
             field.setEditable (false, true, false);   // click or double-click to type, Enter applies, Escape cancels
-            field.setTitle ("Target peak gain reduction in decibels");
-            field.setTooltip (targetCaption.getTooltip());
             field.onTextChange = [this] { commitText (field.getText()); };
 
             dropdown.onSelect = [this] (int index) { choose (index); };
@@ -172,20 +183,32 @@ namespace Songsmith::UI
             for (auto* c : std::initializer_list<juce::Component*> { &instrumentCaption, &dropdown, &range, &targetCaption, &field, &error, &guidance })
                 addAndMakeVisible (c);
             error.setVisible (false);
-            choose (LevelTargets::defaultIndex());
+            applyProfile();
         }
 
-        // Picks an instrument or use: shows its range and fills the target with its default.
+        // audio-plugins#435: swaps the table and the words (the plugin's own), then starts again on its default choice.
+        void setProfile (LevelTargets::Profile p)
+        {
+            profile = std::move (p);
+            applyProfile();
+        }
+
+        const LevelTargets::Profile& getProfile() const noexcept { return profile; }
+
+        // Picks an instrument or use: shows its target and fills the target box with its default. Custom is the exception: it keeps the
+        // number already there, because nothing the musician typed is overwritten except by choosing a named use.
         void choose (int index)
         {
-            const auto& c = LevelTargets::choices()[(size_t) juce::jlimit (0, (int) LevelTargets::choices().size() - 1, index)];
+            index = juce::jlimit (0, (int) profile.choices.size() - 1, index);
+            const auto& c = profile.choices[(size_t) index];
             dropdown.setSelected (index);
-            range.setText ("Recommended for " + juce::String (c.name).toLowerCase() + ": " + LevelTargets::rangeText (c) + " of peak gain reduction.",
-                           juce::dontSendNotification);
-            range.setTooltip (range.getText());
+            showDescription (c);
             setProblem ({});
-            targetDb = c.defaultDb;
-            field.setText (LevelTargets::format (targetDb), juce::dontSendNotification);
+            if (index != profile.customIndex)
+            {
+                targetDb = c.defaultDb;
+                field.setText (profile.format (targetDb), juce::dontSendNotification);
+            }
             if (onChanged)
                 onChanged();
         }
@@ -195,16 +218,24 @@ namespace Songsmith::UI
         bool commitText (const juce::String& text)
         {
             double v = targetDb;
-            const auto problem = LevelTargets::parse (text, v);
+            const auto problem = profile.parse (text, v);
             if (problem.isNotEmpty())
             {
-                field.setText (LevelTargets::format (targetDb), juce::dontSendNotification);
+                field.setText (profile.format (targetDb), juce::dontSendNotification);
                 setProblem (problem);
                 return false;
             }
             setProblem ({});
             targetDb = v;
-            field.setText (LevelTargets::format (targetDb), juce::dontSendNotification);
+            field.setText (profile.format (targetDb), juce::dontSendNotification);
+            // audio-plugins#435: a number that is not the chosen use's own says Custom, so the drop-down never claims a recommendation the
+            // target no longer follows. The number itself is untouched.
+            if (profile.hasCustom() && dropdown.getSelected() != profile.customIndex
+                && std::abs (v - profile.choices[(size_t) dropdown.getSelected()].defaultDb) > 0.049)
+            {
+                dropdown.setSelected (profile.customIndex);
+                showDescription (profile.choices[(size_t) profile.customIndex]);
+            }
             if (onChanged)
                 onChanged();
             return true;
@@ -212,10 +243,30 @@ namespace Songsmith::UI
 
         double target() const noexcept { return targetDb; }
         int selectedIndex() const noexcept { return dropdown.getSelected(); }
-        const LevelTargets::Choice& selectedChoice() const { return LevelTargets::choices()[(size_t) dropdown.getSelected()]; }
+        const LevelTargets::Choice& selectedChoice() const { return profile.choices[(size_t) dropdown.getSelected()]; }
 
-        // Back to General and 3 dB (each time the dialog opens).
-        void reset() { choose (LevelTargets::defaultIndex()); }
+        // audio-plugins#435: starts from a number the musician already has (the last target used, or the one saved with the session):
+        // the first named use that suggests exactly that number is shown, otherwise Custom. The number is never changed.
+        void startFrom (double value)
+        {
+            int index = profile.hasCustom() ? profile.customIndex : profile.defaultIndex;
+            for (size_t i = 0; i < profile.choices.size(); ++i)
+                if ((int) i != profile.customIndex && std::abs (profile.choices[i].defaultDb - value) < 0.049)
+                {
+                    index = (int) i;
+                    break;
+                }
+            dropdown.setSelected (index);
+            showDescription (profile.choices[(size_t) index]);
+            setProblem ({});
+            targetDb = value;
+            field.setText (profile.format (targetDb), juce::dontSendNotification);
+            if (onChanged)
+                onChanged();
+        }
+
+        // Back to the default choice and its target (each time the dialog opens).
+        void reset() { choose (profile.defaultIndex); }
 
         void resized() override
         {
@@ -251,6 +302,26 @@ namespace Songsmith::UI
             l.setInterceptsMouseClicks (true, false);
         }
 
+        void applyProfile()
+        {
+            instrumentCaption.setText (profile.choiceCaption, juce::dontSendNotification);
+            range.setTitle ("Suggested target");
+            targetCaption.setText (profile.targetCaption, juce::dontSendNotification);
+            targetCaption.setTooltip (profile.targetTooltip);
+            guidance.setText (profile.guidance, juce::dontSendNotification);
+            field.setTitle (profile.fieldTitle);
+            field.setTooltip (profile.targetTooltip);
+            dropdown.setProfile (&profile);
+            choose (profile.defaultIndex);
+        }
+
+        void showDescription (const LevelTargets::Choice& c)
+        {
+            range.setText (profile.describe ? profile.describe (c) : juce::String(), juce::dontSendNotification);
+            range.setTooltip (c.rationale != nullptr ? juce::String (c.rationale) : range.getText());
+            dropdown.setTooltip (profile.choiceTooltip);
+        }
+
         void setProblem (const juce::String& text)
         {
             error.setText (text, juce::dontSendNotification);
@@ -258,6 +329,8 @@ namespace Songsmith::UI
             error.setVisible (text.isNotEmpty());
         }
 
+        int guidanceNow = guidanceHeight;
+        LevelTargets::Profile profile;
         InstrumentDropdown dropdown;
         juce::Label instrumentCaption, range, targetCaption, field, error, guidance;
         double targetDb = LevelTargets::generalTargetDb;

@@ -10,6 +10,7 @@
 #include "../../shared/Tests/SongsmithPresetMenuTests.h"
 #include "../../shared/Tests/SongsmithControlSheet.h"
 #include "../../shared/Tests/SongsmithUITests.h"
+#include "../../shared/Tests/SongsmithLevelProfileTests.h"
 #include "../../shared/Tests/SongsmithHeaderTests.h"
 #include "../../shared/Tests/SongsmithDiagnosticsTests.h"
 #include "../../shared/Tests/SongsmithMeterColumnTests.h"
@@ -1217,7 +1218,10 @@ public:
 
             const float peakBefore = getParam (p, Opt::peakReductionId);
             ed->getSetLevelsButton().onClick();
-            expect (dlg.isOpen() && dlg.getStage() == Stage::listening, "opens, listening");
+            expect (dlg.isOpen() && dlg.getStage() == Stage::setup, "opens the setup first (audio-plugins#435)");
+            expect (! p.levelCapture.isActive(), "and does not listen yet");
+            dlg.getActionButton().onClick();   // Start Listening
+            expect (dlg.isOpen() && dlg.getStage() == Stage::listening, "Start Listening listens");
             expect (dlg.getEar().getState() == Ear::waitingForAudio, "waiting for audio before any sound arrives");
             expect (dlg.getEar().statusText().containsIgnoreCase ("waiting"), "and it says so in words");
 
@@ -1233,6 +1237,7 @@ public:
 
             // A real listening run.
             ed->getSetLevelsButton().onClick();
+            dlg.getActionButton().onClick();   // Start Listening
             auto programmeBlock = noise ((int) (5.0 * fs), 0.5f, 9);
             run (p, { programmeBlock, programmeBlock }, 512);
             dlg.updateListening (p.levelCapture.hasHeardSound(), "x");
@@ -1262,6 +1267,7 @@ public:
 
             // A change made while listening means the result would not fit.
             ed->getSetLevelsButton().onClick();
+            dlg.getActionButton().onClick();   // Start Listening
             run (p, { programmeBlock, programmeBlock }, 512);
             setParam (p, Opt::peakReductionId, 10.0f);
             ed->finishListening();
@@ -1413,6 +1419,121 @@ public:
 };
 static OpticalLevellerPresetMenu402Tests opticalLevellerPresetMenu402Tests;
 
+//==============================================================================
+// audio-plugins#435: the setup before listening, in the Optical Leveller's own terms (an average, written with a minus sign).
+class OpticalSetLevelsSetupTests final : public juce::UnitTest
+{
+public:
+    OpticalSetLevelsSetupTests() : juce::UnitTest ("Optical Leveller Set Levels setup flow (audio-plugins#435)", "OpticalLeveller") {}
+
+    void runTest() override
+    {
+        using Stage = Songsmith::UI::SetLevelsDialog::Stage;
+        const double fs = 48000.0;
+        auto programme = noise ((int) (6.0 * fs), 0.5f, 21);
+
+        beginTest ("Set Levels opens the setup, not the listening; it starts on General at -3.0 dB; Cancel changes nothing");
+        {
+            SongsmithOpticalLevellerProcessor p;
+            prepare (p, fs, 512);
+            auto ed = OpticalLevellerEditorTests::make (p, Opt::EditorLayout::defaultWidth);
+            auto& dlg = ed->getSetLevelsDialog();
+            const float peakBefore = getParam (p, Opt::peakReductionId);
+            ed->getSetLevelsButton().onClick();
+            expect (dlg.getStage() == Stage::setup && ! p.levelCapture.isActive(), "setup, and not listening");
+            expectEquals (dlg.getSetup().selectedIndex(), 0);
+            expectEquals (dlg.getSetup().target(), -3.0);
+            expectEquals (dlg.getSetup().getField().getText(), juce::String ("-3.0 dB"));
+            expectEquals (dlg.getSetup().getDropdown().getButtonText(), juce::String ("General"));
+            dlg.getCancelButton().onClick();
+            expect (! dlg.isOpen());
+            expectWithinAbsoluteError (getParam (p, Opt::peakReductionId), peakBefore, 1.0e-6f, "Cancel changed nothing");
+        }
+
+        beginTest ("Each use aims for its own average, only Peak Reduction is written, Gain is preserved, and Undo restores it");
+        {
+            struct Case { int choice; double db; const char* what; };
+            for (auto c : { Case { 0, 3.0, "General" }, Case { 3, 2.0, "Acoustic Guitar" }, Case { 5, 1.0, "Distorted Electric Guitar" },
+                            Case { 9, 1.5, "Strings" }, Case { 11, 1.0, "Snare Drum" } })
+            {
+                SongsmithOpticalLevellerProcessor p;
+                prepare (p, fs, 512);
+                setParam (p, Opt::gainId, 4.0f);
+                const char* untouched[] = { Opt::gainId, Opt::modeId, Opt::limitResponseId, Opt::bypassId };
+                std::vector<float> before;
+                for (auto* id : untouched)
+                    before.push_back (getParam (p, id));
+                const float peakBefore = getParam (p, Opt::peakReductionId);
+
+                auto ed = OpticalLevellerEditorTests::make (p, Opt::EditorLayout::defaultWidth);
+                auto& dlg = ed->getSetLevelsDialog();
+                ed->getSetLevelsButton().onClick();
+                dlg.getSetup().choose (c.choice);
+                expectEquals (dlg.getSetup().target(), -c.db, juce::String (c.what) + ": the target is written with a minus sign");
+                dlg.getActionButton().onClick();   // Start Listening
+                run (p, { programme, programme }, 512);
+                ed->finishListening();
+                expect (dlg.getStage() == Stage::proposal, juce::String (c.what) + ": a proposal");
+                expectEquals ((double) ed->getLevelsResult().targetDb, c.db, juce::String (c.what) + ": aimed for its average");
+                expect (ed->getLevelsResult().usable());
+                if (ed->getLevelsResult().status == Opt::Calibration::Status::good)
+                    expectWithinAbsoluteError (ed->getLevelsResult().reductionDb, (float) c.db, 0.6f, juce::String (c.what) + ": within the documented tolerance");
+                expectWithinAbsoluteError (getParam (p, Opt::peakReductionId), peakBefore, 1.0e-6f, "nothing changes before Apply");
+
+                ed->getSetLevelsDialog().getActionButton().onClick();   // Apply
+                for (size_t i = 0; i < before.size(); ++i)
+                    expectEquals (getParam (p, untouched[i]), before[i], juce::String ("untouched: ") + untouched[i]);
+                p.history.undo();
+                expectWithinAbsoluteError (getParam (p, Opt::peakReductionId), peakBefore, 1.0e-3f, "Undo restores Peak Reduction");
+            }
+        }
+
+        beginTest ("A typed target says Custom and is the one used; a bad one is refused before and after listening, and never clamped");
+        {
+            SongsmithOpticalLevellerProcessor p;
+            prepare (p, fs, 512);
+            auto ed = OpticalLevellerEditorTests::make (p, Opt::EditorLayout::defaultWidth);
+            auto& dlg = ed->getSetLevelsDialog();
+            ed->getSetLevelsButton().onClick();
+            expect (dlg.getSetup().commitText ("-4.5"));
+            expectEquals (dlg.getSetup().getDropdown().getButtonText(), juce::String ("Custom"));
+            expect (! dlg.getSetup().commitText ("99"), "out of range is refused in the setup");
+            expectEquals (dlg.getSetup().target(), -4.5, "and the old target stays");
+            dlg.getActionButton().onClick();
+            run (p, { programme, programme }, 512);
+            ed->finishListening();
+            expectEquals ((double) ed->getLevelsResult().targetDb, 4.5);
+            expect (! dlg.commitTargetText ("99"), "out of range is refused after listening too, not clamped");
+            expect (dlg.getTargetError().isVisible());
+            expectEquals (dlg.getTargetField().getText(), Opt::Calibration::targetText (4.5), "the old target stays");
+            ed->cancelLevels();
+
+            ed->getSetLevelsButton().onClick();
+            expectEquals (dlg.getSetup().target(), -4.5, "the next setup starts from the target last used");
+            expectEquals (dlg.getSetup().getDropdown().getButtonText(), juce::String ("Custom"));
+            dlg.getCancelButton().onClick();
+        }
+
+        beginTest ("The setup fits inside the editor at the smallest, default and largest sizes");
+        for (int width : { Opt::EditorLayout::minWidth, Opt::EditorLayout::defaultWidth, Opt::EditorLayout::maxWidth })
+        {
+            SongsmithOpticalLevellerProcessor p;
+            auto ed = OpticalLevellerEditorTests::make (p, width);
+            ed->getSetLevelsButton().onClick();
+            auto& dlg = ed->getSetLevelsDialog();
+            const auto context = "at width " + juce::String (width);
+            expect (juce::Rectangle<int> (0, 0, Opt::EditorLayout::designWidth, Opt::EditorLayout::contentHeight).contains (dlg.getPanelBounds()), context + ": inside the editor");
+            expect (dlg.getSetup().getBottom() <= dlg.getActionButton().getY(), context + ": choices above Start Listening");
+            dlg.closeNow();
+        }
+    }
+};
+static OpticalSetLevelsSetupTests opticalSetLevelsSetupTests;
+
+// audio-plugins#435: the table, the setup block and the dialog's setup step, as for every plugin with Set Levels.
+static SongsmithLevelProfileTests setLevelsSetupTests { SongsmithLevelProfileTests::Config {
+    "Optical Leveller", [] { return Opt::Calibration::levelProfile(); }, { { "general", "General", -3.0 }, { "lead-vocals", "Lead Vocals", -3.0 }, { "backing-vocals", "Backing Vocals", -4.0 }, { "acoustic-guitar", "Acoustic Guitar", -2.0 }, { "clean-electric-guitar", "Clean Electric Guitar", -3.0 }, { "distorted-electric-guitar", "Distorted Electric Guitar", -1.0 }, { "bass", "Bass Guitar", -3.0 }, { "piano", "Piano", -2.0 }, { "keyboards", "Keyboards", -2.0 }, { "strings", "Strings", -1.5 }, { "kick-drum", "Kick Drum", -1.0 }, { "snare-drum", "Snare Drum", -1.0 }, { "drum-overheads", "Drum Overheads", -1.5 } }, true, "2.5", -2.5, { "", "lots", "inf", "nan", "1.2.3", "--3", "3 dB dB" }, "100" } };
+
 struct ConsoleRunner final : juce::UnitTestRunner
 {
     void logMessage (const juce::String& m) override { std::printf ("%s\n", m.toRawUTF8()); std::fflush (stdout); }
@@ -1446,6 +1567,18 @@ static int renderScreenshot (const juce::File& file, float scale, bool limit, in
         editor->advanceMeter (0.5f);
         if (setLevelsStage > 1)
             editor->finishListening();
+    }
+
+
+    {   // audio-plugins#435: the Set Levels setup, beside the main screenshot (General, then Custom typed in).
+        editor->getSetLevelsButton().onClick();
+        const auto setupImage = editor->createComponentSnapshot (editor->getLocalBounds(), true, scale);
+        const auto setupFile = file.getSiblingFile (file.getFileNameWithoutExtension() + "-set-levels-setup.png");
+        setupFile.deleteFile();
+        juce::FileOutputStream setupOut (setupFile);
+        if (setupOut.openedOk() && juce::PNGImageFormat().writeImageToStream (setupImage, setupOut))
+            std::printf ("Wrote %s\n", setupFile.getFullPathName().toRawUTF8());
+        editor->getSetLevelsDialog().closeNow();
     }
 
     const auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, scale);

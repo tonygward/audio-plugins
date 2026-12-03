@@ -9,6 +9,7 @@
 #include "../../shared/Tests/SongsmithPresetMenuTests.h"
 #include "../../shared/Tests/SongsmithControlSheet.h"
 #include "../../shared/Tests/SongsmithUITests.h"
+#include "../../shared/Tests/SongsmithLevelProfileTests.h"
 #include "../../shared/Tests/SongsmithHeaderTests.h"
 #include "../../shared/Tests/SongsmithDiagnosticsTests.h"
 #include "../../shared/Tests/SongsmithMeterColumnTests.h"
@@ -904,6 +905,8 @@ public:
             auto ed = make (p, BusComp::EditorLayout::defaultWidth);
             const auto thresholdBefore = getParam (p, BusComp::thresholdId);
             ed->getSetLevelsButton().onClick();   // as a click does
+            expect (ed->getSetLevelsDialog().getStage() == Songsmith::UI::SetLevelsDialog::Stage::setup, "the setup first (audio-plugins#435)");
+            ed->getSetLevelsDialog().getActionButton().onClick();   // Start Listening
             expect (ed->getSetLevelsDialog().getStage() == Songsmith::UI::SetLevelsDialog::Stage::listening, "listening");
 
             const auto music = noise ((int) (4.0 * fs), 0.25f, 77);
@@ -920,6 +923,7 @@ public:
             expectWithinAbsoluteError (getParam (p, BusComp::thresholdId), thresholdBefore, 1.0e-4f, "Undo restores the old Threshold");
 
             ed->getSetLevelsButton().onClick();   // as a click does
+            ed->getSetLevelsDialog().getActionButton().onClick();   // Start Listening
             run (p, { music, music }, 480);
             ed->cancelLevels();
             expectWithinAbsoluteError (getParam (p, BusComp::thresholdId), thresholdBefore, 1.0e-4f, "Cancel changes nothing");
@@ -1188,6 +1192,120 @@ public:
 };
 static BusCompressorPresetMenu402Tests busCompressorPresetMenu402Tests;
 
+//==============================================================================
+// audio-plugins#435: the setup before listening, in the Bus Compressor's own terms (an average, saved with the session).
+class BusSetLevelsSetupTests final : public juce::UnitTest
+{
+public:
+    BusSetLevelsSetupTests() : juce::UnitTest ("Bus Compressor Set Levels setup flow (audio-plugins#435)", "BusCompressor") {}
+
+    void runTest() override
+    {
+        using Stage = Songsmith::UI::SetLevelsDialog::Stage;
+        const double fs = 48000.0;
+        const auto programme = noise ((int) (5.0 * fs), 0.25f, 31);
+
+        beginTest ("Set Levels opens the setup, not the listening; it starts on the saved target, General at 2.0 dB by default");
+        {
+            SongsmithBusCompressorProcessor p;
+            prepare (p, fs, 480);
+            auto ed = BusCompressorEditorTests::make (p, BusComp::EditorLayout::defaultWidth);
+            auto& dlg = ed->getSetLevelsDialog();
+            ed->getSetLevelsButton().onClick();
+            expect (dlg.getStage() == Stage::setup && ! p.levelCapture.isActive(), "setup, and not listening");
+            expectEquals (dlg.getSetup().target(), 2.0);
+            expectEquals (dlg.getSetup().getField().getText(), juce::String ("-2.0 dB"));
+            expectEquals (dlg.getSetup().getDropdown().getButtonText(), juce::String ("General"));
+            dlg.getCancelButton().onClick();
+            expect (! dlg.isOpen());
+
+            p.setLevelsTargetDb.store (3.5f);   // a target saved with an older session, or typed beside the button
+            ed->getSetLevelsButton().onClick();
+            expectEquals (dlg.getSetup().target(), 3.5, "it starts from the saved target");
+            expectEquals (dlg.getSetup().getDropdown().getButtonText(), juce::String ("Custom"));
+            dlg.getCancelButton().onClick();
+        }
+
+        beginTest ("Each bus aims for its own average, only Threshold is written, the target is saved, and Undo restores it");
+        {
+            struct Case { int choice; double db; const char* what; };
+            for (auto c : { Case { 0, 2.0, "General" }, Case { 1, 1.0, "Master Bus" }, Case { 3, 2.0, "Drum Bus" }, Case { 5, 1.5, "Guitar Bus" }, Case { 7, 6.0, "Parallel Drum Compression" } })
+            {
+                SongsmithBusCompressorProcessor p;
+                prepare (p, fs, 480);
+                setParam (p, BusComp::makeupId, 2.0f);
+                const char* untouched[] = { BusComp::ratioId, BusComp::attackId, BusComp::releaseId, BusComp::makeupId, BusComp::bypassId };
+                std::vector<float> before;
+                for (auto* id : untouched)
+                    before.push_back (getParam (p, id));
+                const float thresholdBefore = getParam (p, BusComp::thresholdId);
+
+                auto ed = BusCompressorEditorTests::make (p, BusComp::EditorLayout::defaultWidth);
+                auto& dlg = ed->getSetLevelsDialog();
+                ed->getSetLevelsButton().onClick();
+                dlg.getSetup().choose (c.choice);
+                expectEquals (dlg.getSetup().target(), c.db, juce::String (c.what) + ": the bus's own average");
+                dlg.getActionButton().onClick();   // Start Listening
+                expectEquals ((double) p.setLevelsTargetDb.load(), c.db, juce::String (c.what) + ": saved with the session");
+                expectEquals (ed->getTargetField().getText(), BusComp::Calibration::targetText (c.db), "and shown beside the button");
+                run (p, { programme, programme }, 480);
+                ed->finishListening();
+                expect (dlg.getStage() == Stage::proposal, juce::String (c.what) + ": a proposal");
+                expectEquals ((double) ed->getLevelsResult().targetDb, c.db, juce::String (c.what) + ": aimed for its average");
+                expect (ed->getLevelsResult().usable());
+                if (ed->getLevelsResult().status == BusComp::Calibration::Status::good)
+                    expectWithinAbsoluteError (ed->getLevelsResult().reductionDb, (float) c.db, 0.6f, juce::String (c.what) + ": within the documented tolerance");
+                expectWithinAbsoluteError (getParam (p, BusComp::thresholdId), thresholdBefore, 1.0e-4f, "nothing changes before Apply");
+
+                ed->applyProposal();
+                for (size_t i = 0; i < before.size(); ++i)
+                    expectEquals (getParam (p, untouched[i]), before[i], juce::String ("untouched: ") + untouched[i]);
+                p.history.undo();
+                expectWithinAbsoluteError (getParam (p, BusComp::thresholdId), thresholdBefore, 1.0e-4f, "Undo restores Threshold");
+            }
+        }
+
+        beginTest ("A typed target says Custom, is refused when out of range before and after listening, and the old target stays");
+        {
+            SongsmithBusCompressorProcessor p;
+            prepare (p, fs, 480);
+            auto ed = BusCompressorEditorTests::make (p, BusComp::EditorLayout::defaultWidth);
+            auto& dlg = ed->getSetLevelsDialog();
+            ed->getSetLevelsButton().onClick();
+            expect (dlg.getSetup().commitText ("-2.5"));
+            expectEquals (dlg.getSetup().target(), 2.5);
+            expectEquals (dlg.getSetup().getDropdown().getButtonText(), juce::String ("Custom"));
+            expect (! dlg.getSetup().commitText ("99"));
+            expectEquals (dlg.getSetup().target(), 2.5);
+            dlg.getActionButton().onClick();
+            run (p, { programme, programme }, 480);
+            ed->finishListening();
+            expect (! dlg.commitTargetText ("99"), "out of range is refused after listening too, not clamped");
+            expect (dlg.getTargetError().isVisible());
+            expectEquals ((double) p.setLevelsTargetDb.load(), 2.5, "the old target stays");
+            ed->cancelLevels();
+        }
+
+        beginTest ("The setup fits inside the editor at the smallest, default and largest sizes");
+        for (int width : { BusComp::EditorLayout::minWidth, BusComp::EditorLayout::defaultWidth, BusComp::EditorLayout::maxWidth })
+        {
+            SongsmithBusCompressorProcessor p;
+            auto ed = BusCompressorEditorTests::make (p, width);
+            ed->getSetLevelsButton().onClick();
+            auto& dlg = ed->getSetLevelsDialog();
+            const auto context = "at width " + juce::String (width);
+            expect (juce::Rectangle<int> (0, 0, BusComp::EditorLayout::designWidth, BusComp::EditorLayout::contentHeight).contains (dlg.getPanelBounds()), context + ": inside the editor");
+            expect (dlg.getSetup().getBottom() <= dlg.getActionButton().getY(), context + ": choices above Start Listening");
+            dlg.closeNow();
+        }
+    }
+};
+static BusSetLevelsSetupTests busSetLevelsSetupTests;
+
+// audio-plugins#435: the table, the setup block and the dialog's setup step, as for every plugin with Set Levels.
+static SongsmithLevelProfileTests setLevelsSetupTests { SongsmithLevelProfileTests::Config {
+    "Bus Compressor", [] { return BusComp::Calibration::levelProfile(); }, { { "general", "General", 2.0 }, { "master-bus", "Master Bus", 1.0 }, { "mix-bus", "Mix Bus", 1.5 }, { "drum-bus", "Drum Bus", 2.0 }, { "vocal-bus", "Vocal Bus", 2.0 }, { "guitar-bus", "Guitar Bus", 1.5 }, { "keyboard-bus", "Keyboard Bus", 1.0 }, { "parallel-drums", "Parallel Drum Compression", 6.0 } }, true, "3.5", 3.5, { "", "lots", "inf", "nan", "1.2.3", "--3", "3 dB dB" }, "100" } };
+
 struct ConsoleRunner final : juce::UnitTestRunner
 {
     void logMessage (const juce::String& m) override { std::printf ("%s\n", m.toRawUTF8()); std::fflush (stdout); }
@@ -1211,6 +1329,18 @@ static int renderScreenshot (const juce::File& file, float scale, int preset)
     }
     run (p, { in, in }, 512);
     editor->advanceMeter (0.5f);
+
+
+    {   // audio-plugins#435: the Set Levels setup, beside the main screenshot (General, then Custom typed in).
+        editor->getSetLevelsButton().onClick();
+        const auto setupImage = editor->createComponentSnapshot (editor->getLocalBounds(), true, scale);
+        const auto setupFile = file.getSiblingFile (file.getFileNameWithoutExtension() + "-set-levels-setup.png");
+        setupFile.deleteFile();
+        juce::FileOutputStream setupOut (setupFile);
+        if (setupOut.openedOk() && juce::PNGImageFormat().writeImageToStream (setupImage, setupOut))
+            std::printf ("Wrote %s\n", setupFile.getFullPathName().toRawUTF8());
+        editor->getSetLevelsDialog().closeNow();
+    }
 
     const auto image = editor->createComponentSnapshot (editor->getLocalBounds(), true, scale);
     file.deleteFile();

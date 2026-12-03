@@ -143,6 +143,7 @@ bool SongsmithCompressorAudioProcessor::isBusesLayoutSupported (const BusesLayou
 void SongsmithCompressorAudioProcessor::prepareToPlay (double sampleRate, int samplesPerBlock)
 {
     beforeAfter.prepare (sampleRate);
+    levelCapture.prepare (sampleRate, juce::jmax (1, getTotalNumInputChannels()));   // audio-plugins#435: allocated here, never in processBlock
     // Larger host blocks are processed in chunks of this size, so nothing is allocated later.
     dryBuffer.setSize (2, juce::jmax (512, samplesPerBlock), false, true, false);
     dryBuffer.clear();
@@ -196,6 +197,7 @@ void SongsmithCompressorAudioProcessor::processBlock (juce::AudioBuffer<float>& 
     const int numCh = juce::jmin (numIn, SongsmithComp::Engine::maxChannels);
     const int total = buffer.getNumSamples();
     const int chunk = juce::jmax (1, dryBuffer.getNumSamples());
+    levelCapture.push (buffer.getArrayOfReadPointers(), numCh, total);   // audio-plugins#435: Set Levels listens to the dry input; a plain copy
 
     bypassMix.setTargetValue (bypassParam->get() ? 1.0f : 0.0f);
     engine.setParams (getEngineParams());

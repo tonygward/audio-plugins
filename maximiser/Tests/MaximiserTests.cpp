@@ -12,6 +12,7 @@
 #include "../../shared/Tests/SongsmithPresetMenuTests.h"
 #include "../../shared/Tests/SongsmithControlSheet.h"
 #include "../../shared/Tests/SongsmithUITests.h"
+#include "../../shared/Tests/SongsmithLevelProfileTests.h"
 #include "../../shared/Tests/SongsmithHeaderTests.h"
 #include "../../shared/Tests/SongsmithDiagnosticsTests.h"
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
@@ -2515,9 +2516,8 @@ public:
     // Listens to 'in' through the editor, as the musician would, and waits for the measurement.
     static void listen (Ed& ed, SongsmithMaximiserAudioProcessor& p, const std::vector<std::vector<float>>& in)
     {
-        ed.getSetLevelButton().onClick();   // as a click does (triggerClick is asynchronous)
-        if (ed.getSetLevelDialog().getStage() != Stage::listening)
-            ed.beginListening();
+        ed.getSetLevelButton().onClick();   // as a click does (triggerClick is asynchronous): the setup opens first (audio-plugins#435)
+        ed.getSetLevelDialog().getActionButton().onClick();   // Start Listening
         run (p, in, { 512 });
         ed.finishListening();
         ed.waitForSetLevelAnalysis();
@@ -2761,6 +2761,94 @@ public:
             Songsmith::UI::Wording::expectTextFits (*this, *ed, ed->getLookAndFeel(), "Maximiser Set Level at " + juce::String (width));
             ed->cancelLevels();
         }
+        beginTest ("audio-plugins#435: each purpose aims for its own loudness, only Threshold is written, and Undo restores it");
+        {
+            struct Case { int choice; double lufs; bool custom; };
+            for (auto c : { Case { 0, -14.0, false }, Case { 2, -18.0, false }, Case { 4, -10.0, false }, Case { -1, -12.0, true } })
+            {
+                SongsmithMaximiserAudioProcessor p;
+                setParam (p, Max::ceilingId, -1.0f);
+                setParam (p, Max::peakModeId, 1.0f);
+                prepare (p, fs, 512);
+                const char* untouched[] = { Max::ceilingId, Max::peakModeId, Max::releaseId, Max::bypassId };
+                std::vector<float> before;
+                for (auto* id : untouched)
+                    before.push_back (p.apvts.getRawParameterValue (id)->load());
+                const float thresholdBefore = p.getThresholdDb();
+
+                auto ed = openEditor (p);
+                auto& dialog = ed->getSetLevelDialog();
+                ed->getSetLevelButton().onClick();
+                expect (dialog.getStage() == Stage::setup && ! p.levelCapture.isActive(), "the setup first, not listening");
+                if (c.custom)
+                {
+                    expect (dialog.getSetup().commitText ("-12"));
+                    expectEquals (dialog.getSetup().getDropdown().getButtonText(), juce::String ("Custom"));
+                }
+                else
+                {
+                    dialog.getSetup().choose (c.choice);
+                }
+                expectEquals (dialog.getSetup().target(), c.lufs);
+                dialog.getActionButton().onClick();   // Start Listening
+                run (p, song, { 512 });
+                ed->finishListening();
+                ed->waitForSetLevelAnalysis();
+                expectEquals (ed->getSetLevelResult().targetLufs, c.lufs, "aimed for the chosen loudness");
+                expectEquals (p.setLevelTargetLufs.load(), c.lufs, "and the target is kept for next time");
+                expect (ed->getSetLevelResult().usable(), dialog.getMessage().getText());
+                expect (std::abs (ed->getSetLevelResult().resultLufs - (float) c.lufs) < 0.4f, "within the documented tolerance");
+                expectEquals (p.getThresholdDb(), thresholdBefore, "nothing changes before Apply");
+
+                ed->applyProposal();
+                for (size_t i = 0; i < before.size(); ++i)
+                    expectEquals (p.apvts.getRawParameterValue (untouched[i])->load(), before[i], juce::String ("untouched: ") + untouched[i]);
+                expect (p.getThresholdDb() != thresholdBefore, "Threshold was written");
+                p.history.undo();
+                expectEquals (p.getThresholdDb(), thresholdBefore, "Undo restores Threshold");
+            }
+        }
+
+        beginTest ("audio-plugins#435: the result says an excerpt is not the whole song, and mentions true peak only when it is true-peak limiting");
+        {
+            Max::SetLevel::Result r;
+            r.status = Max::SetLevel::Status::good;
+            r.seconds = 8.0;
+            r.targetLufs = -14.0;
+            r.inputLufs = -26.0f;
+            r.currentLufs = -26.0f;
+            r.resultLufs = -14.0f;
+            r.currentThresholdDb = 0.0f;
+            r.thresholdDb = -9.0f;
+            for (bool truePeak : { true, false })
+                for (float ceiling : { -0.3f, -1.0f })
+                {
+                    r.truePeak = truePeak;
+                    r.ceilingDb = ceiling;
+                    const auto text = Max::SetLevel::messageFor (r);
+                    expect (text.contains ("not of the whole song") && text.contains ("check"), "the excerpt caveat: " + text);
+                    expect (text.contains ("some people") == (truePeak && ceiling > -1.0f), "the true-peak note appears only for a true-peak ceiling above -1: " + text);
+                    if (! truePeak)
+                        expect (! text.containsIgnoreCase ("true peak"), "never mislabels a sample-peak ceiling as true peak: " + text);
+                }
+        }
+
+        beginTest ("audio-plugins#435: the setup fits inside the window at every size, and Cancel changes nothing");
+        for (int width : { Max::EditorLayout::minWidth, Max::EditorLayout::defaultWidth, Max::EditorLayout::maxWidth })
+        {
+            SongsmithMaximiserAudioProcessor p;
+            prepare (p, fs, 512);
+            auto ed = openEditor (p);
+            ed->setSize (width, Max::EditorLayout::heightFor (width));
+            ed->getSetLevelButton().onClick();
+            auto& dialog = ed->getSetLevelDialog();
+            expect (ed->getContent().getLocalBounds().contains (dialog.getPanelBounds()), "the setup panel is inside the window");
+            expect (dialog.getSetup().getBottom() <= dialog.getActionButton().getY(), "choices above Start Listening");
+            Songsmith::UI::Wording::expectTextFits (*this, *ed, ed->getLookAndFeel(), "Maximiser setup at " + juce::String (width));
+            dialog.getCancelButton().onClick();
+            ed->cancelLevels();
+            expect (! dialog.isOpen() && p.getThresholdDb() == 0.0f);
+        }
     }
 };
 static SetLevelTests setLevelTests;
@@ -2787,6 +2875,10 @@ public:
     }
 };
 static MaximiserPresetMenu402Tests maximiserPresetMenu402Tests;
+
+// audio-plugins#435: the table, the setup block and the dialog's setup step, as for every plugin with Set Levels.
+static SongsmithLevelProfileTests setLevelsSetupTests { SongsmithLevelProfileTests::Config {
+    "Maximiser", [] { return Max::SetLevel::levelProfile(); }, { { "streaming-reference", "Streaming Reference", -14.0 }, { "acoustic-folk", "Acoustic or Folk", -14.0 }, { "classical", "Classical", -18.0 }, { "jazz", "Jazz", -16.0 }, { "pop-rock", "Pop or Rock", -10.0 }, { "heavy-rock", "Heavy Rock", -9.0 }, { "electronic", "Electronic", -8.0 }, { "stereo-podcast", "Stereo Podcast", -16.0 } }, false, "-12", -12, { "", "lots", "inf", "nan", "1.2.3", "5", "-1-4" }, "-60" } };
 
 struct ConsoleRunner final : juce::UnitTestRunner
 {
@@ -2819,6 +2911,17 @@ static int renderScreenshot (const juce::File& file, float scale)
     if (! out.openedOk() || ! juce::PNGImageFormat().writeImageToStream (image, out))
         return 1;
     std::printf ("Wrote %s\n", file.getFullPathName().toRawUTF8());
+
+{   // audio-plugins#435: the Set Levels setup, beside the main screenshot (General, then Custom typed in).
+        editor->getSetLevelButton().onClick();
+        const auto setupImage = editor->createComponentSnapshot (editor->getLocalBounds(), true, scale);
+        const auto setupFile = file.getSiblingFile (file.getFileNameWithoutExtension() + "-set-levels-setup.png");
+        setupFile.deleteFile();
+        juce::FileOutputStream setupOut (setupFile);
+        if (setupOut.openedOk() && juce::PNGImageFormat().writeImageToStream (setupImage, setupOut))
+            std::printf ("Wrote %s\n", setupFile.getFullPathName().toRawUTF8());
+        editor->getSetLevelDialog().closeNow();
+    }
 
     {   // songsmithstudio#18: the Set Level panel with a proposal, beside the main screenshot.
         editor->beginListening();
