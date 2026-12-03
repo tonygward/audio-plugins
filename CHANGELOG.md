@@ -3,11 +3,10 @@
 Every Songsmith plugin, installer and release shares one version number, kept in the `VERSION` file. Each version has one release on the [Releases page](https://github.com/tonygward/audio-plugins/releases), tagged `vX.Y.Z`. Releases from before one shared version keep the tags they had (`v0.2.0` to `v0.4.0`, `compressor-v0.1.0`, `maximizer-v0.1.0`, `studio-v1.0.0`), and the plugin changelogs ([Songsmith EQ](eq/CHANGELOG.md), [Songsmith Maximiser](maximiser/CHANGELOG.md)) hold their earlier entries. Versions 1.1.0 to 1.3.8 came first: the suite was then renumbered to 0.5.0, which is why the numbers below 0.5.0 are higher.
 
 
-## Unreleased
+## 0.5.107
 
 - **Starting points checked against the tutorials: gentler vocal and acoustic guitar settings, drum bus timings, and a few tooltips.** The names and places in every preset menu are unchanged, and your own presets and saved sessions are untouched: only what a factory starting point does when you load it has changed. Songsmith EQ: *Vocals - Quick Clean-up* now cuts 3.2 kHz a little and lifts the top gently, and *General - Add Air* lifts less. Songsmith Compressor: *Acoustic Guitar* works harder (about 6 dB on a steady tone) the way the tutorial describes, *Drum Bus Glue* is 3:1, and *Lead Vocal Control* now says it is the lighter option. Analog Compressor: *Bass Guitar* is 4:1 with a quick release, and *Lead Vocal Control* releases faster; *Acoustic Guitar* says it is the firm option. Bus Compressor: *Drum Bus Punch* releases faster, and *Drum Bus Heavy Control* and *Vocal Group Glue* attack more slowly. Passive EQ: the two lead vocal starting points lift 3 kHz less. Analog Desk: *Lead Vocal Presence and Control* no longer lifts 4 kHz and compresses harder, *Acoustic Guitar Clarity* uses gentle steady compression, *Mix Bus Gentle Glue* releases faster, and *Bass Guitar Solid Low End* no longer cuts the top. If a starting point sounds different from before, that is why; you do not need to do anything.
 - **Songsmith Optical Leveller: Limit Response is now a Sensitivity knob.** The black value box that read "Flat" looked like text you could not change. It is now a small knob, named Sensitivity, under Peak Reduction, with Flat at the left end, the value beside it, and a printed scale. It does exactly what Limit Response did: nothing about the sound, the settings or your saved sessions has changed, and double-clicking still returns it to Flat. It greys out when Solid State is selected, because that model ignores it. You do not need to do anything.
-
 
 ## 0.5.106
 
