@@ -459,6 +459,83 @@ public:
             expectEquals (getParam (p, "gate_on"), 0.0f, "the next starting point starts from the plain strip");
         }
 
+        beginTest ("audio-plugins#440: the tutorial review's changes to the starting points, each loading in one Undo step, leaving Bypass alone, keeping its level and surviving a saved session");
+        {
+            const auto& list = Desk::Presets::factory();
+            const auto value = [&] (int preset, const char* id, float fallback = -9999.0f)
+            {
+                for (const auto& s : list[(size_t) preset].settings)
+                    if (juce::String (s.first) == id)
+                        return s.second;
+                return fallback;
+            };
+            const auto has = [&] (int preset, const char* id) { return value (preset, id) != -9999.0f; };
+            expectEquals (juce::String (list[0].name), juce::String ("Lead Vocal Presence and Control"));
+            expectEquals (juce::String (list[3].name), juce::String ("Bass Guitar Solid Low End"));
+            expectEquals (juce::String (list[4].name), juce::String ("Acoustic Guitar Clarity"));
+            expectEquals (juce::String (list[6].name), juce::String ("Mix Bus Gentle Glue"));
+
+            expect (value (0, "hmf_gain", 0.0f) <= 0.0f, "the lead vocal has no High-Mid boost (it was +2.5 dB at 4 kHz)");
+            expectEquals (value (0, "hf_gain"), 2.0f, "and the 12 kHz air stays");
+            expect (value (0, "comp_ratio") == 4.0f && value (0, "comp_release") == 0.1f, "4:1 and a 0.1 s release");
+            expect (juce::String (list[0].hint).contains ("several decibels") && ! juce::String (list[0].hint).contains ("a few decibels"), "the tooltip says several decibels");
+            expect (value (4, "high_pass") == 50.0f && value (4, "lmf_frequency") == 200.0f, "acoustic guitar: 50 Hz high-pass, Low-Mid at 200 Hz");
+            expect (value (4, "comp_ratio") == 1.3f && value (4, "comp_release") == 0.1f && value (4, "comp_threshold") <= -30.0f, "and gentle, always-on compression");
+            expectEquals (value (6, "comp_release"), 0.1f, "Mix Bus Gentle Glue releases in 0.1 s");
+            expect (! has (3, "low_pass"), "the bass keeps its upper harmonics: no low-pass");
+            expectEquals (value (3, "comp_release"), 0.1f, "and releases in 0.1 s");
+
+            // The equaliser alone, at a quiet level: neither vocal starting point lifts 2.5 to 4.5 kHz.
+            for (int preset : { 0, 8 })
+                for (float hz : { 2500.0f, 3500.0f, 4500.0f })
+                {
+                    SongsmithAnalogDeskProcessor p;
+                    prepare (p, 48000.0, 480);
+                    p.setCurrentProgram (preset);
+                    setParam (p, Desk::dynamicsOnId, 0.0f);
+                    setParam (p, Desk::compMakeupId, 0.0f);
+                    std::vector<float> tone (48000);
+                    for (size_t k = 0; k < tone.size(); ++k)
+                        tone[k] = 0.01f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * hz * (double) k / 48000.0);
+                    const auto out = run (p, { tone, tone }, 480);
+                    const float gainDb = 20.0f * std::log10 (rms (out[0], 24000) / rms (tone, 24000));
+                    expectLessThan (gainDb, 0.5f, juce::String (list[(size_t) preset].name) + " at " + juce::String (hz, 0) + " Hz: " + juce::String (gainDb, 2) + " dB");
+                }
+
+            for (int preset : { 0, 3, 4, 6 })
+            {
+                SongsmithAnalogDeskProcessor p;
+                prepare (p, 48000.0, 480);
+                setParam (p, Desk::bypassId, 1.0f);
+                p.history.clear();
+                p.history.runStep ("preset load", [&] { p.presets.loadFactory (preset); });
+                expect (p.history.canUndo(), juce::String (list[(size_t) preset].name) + ": one Undo step");
+                expectEquals (getParam (p, Desk::bypassId), 1.0f, juce::String (list[(size_t) preset].name) + ": Bypass is left alone");
+                setParam (p, Desk::bypassId, 0.0f);
+
+                juce::MemoryBlock saved;
+                p.getStateInformation (saved);
+                SongsmithAnalogDeskProcessor q;
+                prepare (q, 48000.0, 480);
+                q.setStateInformation (saved.getData(), (int) saved.getSize());
+                for (const auto& s : list[(size_t) preset].settings)
+                    expectWithinAbsoluteError (getParam (q, s.first), getParam (p, s.first), 1.0e-4f, juce::String (list[(size_t) preset].name) + ": " + s.first + " survives a saved session");
+
+                // A steady 1 kHz tone at -18 dBFS RMS comes out about as loud as it went in.
+                SongsmithAnalogDeskProcessor r;
+                prepare (r, 48000.0, 480);
+                r.presets.loadFactory (preset);
+                const int n = 48000 * 3;
+                std::vector<float> tone ((size_t) n);
+                for (int k = 0; k < n; ++k)
+                    tone[(size_t) k] = 0.12589f * 1.41421f * (float) std::sin (2.0 * juce::MathConstants<double>::pi * 1000.0 * k / 48000.0);
+                const auto out = run (r, { tone, tone }, 480);
+                const float diffDb = 20.0f * std::log10 (rms (out[0], (size_t) (n - 48000)) / rms (tone, (size_t) (n - 48000)));
+                logMessage ("  " + juce::String (list[(size_t) preset].name) + ": output " + juce::String (diffDb, 2) + " dB against the input at -18 dBFS RMS");
+                expectLessThan (std::abs (diffDb), 2.0f, juce::String (list[(size_t) preset].name) + ": level matched within 2 dB on the fixture");
+            }
+        }
+
         beginTest ("Your presets: saved to their own folder, loaded back, and a starting point's name is refused");
         {
             auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("desk-presets-test-" + juce::String (juce::Random::getSystemRandom().nextInt64()));

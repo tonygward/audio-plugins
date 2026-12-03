@@ -38,6 +38,33 @@ private:
     juce::AudioProcessorValueTreeState::SliderAttachment attachment;
 };
 
+// audio-plugins#434: Sensitivity, the LA-2A's rear Limit Response control as a compact knob under Peak Reduction: its name, a knob with a
+// printed scale (Flat at the left, 100 at the right), and a readout. The scale is the control's own amount, not a frequency: the control
+// moves a zero and a pole in the side chain together (docs/engine.md), so no single frequency describes it. Flat is the left stop.
+class OptSensitivityKnob : public juce::Component
+{
+public:
+    static constexpr int titleWidth = 76, readoutWidth = 52, knobSize = 38;
+
+    OptSensitivityKnob (juce::AudioProcessorValueTreeState& state, const char* paramId);
+
+    void paint (juce::Graphics&) override;
+    void resized() override;
+
+    juce::Label title;
+    juce::Slider slider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox };
+    juce::Label valueLabel;   // the readout; a click types a value, as the other knobs' readouts do
+    juce::String getValueText() { return slider.getTextFromValue (slider.getValue()); }
+    bool applyTypedText (const juce::String& text);
+
+    // The printed scale's marks, as fractions of the control's range, and where the knob sits in this component. Tests read them.
+    static const std::vector<float>& scaleFractions() { static const std::vector<float> f { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f }; return f; }
+    juce::Rectangle<int> getKnobBounds() const { return slider.getBounds(); }
+
+private:
+    juce::AudioProcessorValueTreeState::SliderAttachment attachment;
+};
+
 // The Compress and Limit buttons: the label, plus a small picture of what the mode does to the sound. The picture is a
 // concept, not a measurement: input level along the bottom, output level up the side. Compress bends gently above the
 // threshold; Limit flattens much more. (Both are the leveller's own smooth optical action: neither is a hard ceiling.)
@@ -84,8 +111,9 @@ public:
 
     // Set Levels (songsmithstudio#19)
     juce::Button& getSetLevelsButton() noexcept { return setLevelsButton; }
-    juce::Slider& getLimitResponseSlider() noexcept { return limitResponseSlider; }   // audio-plugins#421
-    juce::Label& getLimitResponseLabel() noexcept { return limitResponseLabel; }
+    juce::Slider& getLimitResponseSlider() noexcept { return sensitivityKnob.slider; }   // audio-plugins#421, shown as Sensitivity since audio-plugins#434
+    juce::Label& getLimitResponseLabel() noexcept { return sensitivityKnob.title; }
+    OptSensitivityKnob& getSensitivityKnob() noexcept { return sensitivityKnob; }
     Songsmith::UI::SetLevelsDialog& getSetLevelsDialog() noexcept { return levelsDialog; }
     const Opt::Calibration::Result& getLevelsResult() const noexcept { return levelsResult; }
     void beginListening();
@@ -181,9 +209,7 @@ private:
     juce::ComboBox ditherBox;
     std::unique_ptr<juce::AudioProcessorValueTreeState::ComboBoxAttachment> ditherAttachment;
     // audio-plugins#421: the LA-2A's rear Limit response control, under Peak Reduction, the knob whose side chain it shapes.
-    juce::Label limitResponseLabel;
-    juce::Slider limitResponseSlider { juce::Slider::LinearBar, juce::Slider::TextBoxLeft };
-    std::unique_ptr<juce::AudioProcessorValueTreeState::SliderAttachment> limitResponseAttachment;
+    OptSensitivityKnob sensitivityKnob;   // audio-plugins#434: a knob, shown as "Sensitivity" (the parameter is still Limit Response)
     juce::TooltipWindow tooltips { this, 600 };
 
     // Latency and the optional Processing Load readout, in the strip below the controls.

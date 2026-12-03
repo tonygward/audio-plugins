@@ -1177,31 +1177,69 @@ public:
             expect (juce::Rectangle<int> (0, 0, ed->getWidth(), ed->getHeight()).contains (button), "inside the editor");
         }
 
-        beginTest ("Limit Response sits under Peak Reduction, named in full, readable, and changes only its own parameter (audio-plugins#421)");
+        beginTest ("Sensitivity (the Limit Response parameter) is a knob under Peak Reduction, named in full, readable, and changes only its own parameter (audio-plugins#434)");
         for (int width : { Opt::EditorLayout::minWidth, Opt::EditorLayout::defaultWidth, 1920 })
         {
             SongsmithOpticalLevellerProcessor p;
             prepare (p, 48000.0, 512);
             auto ed = make (p, width);
-            const auto bar = ed->getLimitResponseSlider().getBounds();
-            const auto label = ed->getLimitResponseLabel().getBounds();
+            auto& knob = ed->getSensitivityKnob();
+            const auto area = knob.getBounds();
             const auto peak = ed->getPeakReductionKnob().getBounds();
             const auto context = "at width " + juce::String (width);
-            expectEquals (ed->getLimitResponseLabel().getText(), juce::String ("Limit Response"), context + ": the name is spelled out");
-            expect (bar.getY() >= peak.getBottom() - 10 && label.getY() >= peak.getBottom() - 10, context + ": below Peak Reduction and its value readout");
-            expect (label.getX() >= peak.getX() - 1 && bar.getRight() <= peak.getRight() + 1, context + ": within Peak Reduction's column");
-            expect (label.getRight() <= bar.getX(), context + ": the name sits left of the bar");
-            expect (! bar.intersects (ed->getGainKnob().getBounds()) && ! bar.intersects (ed->getSetLevelsButton().getBounds()), context + ": clear of Gain and Set Levels");
-            expectGreaterOrEqual (bar.getHeight(), 24, context + ": easy to grab");
-            expect (juce::Rectangle<int> (0, 0, Opt::EditorLayout::designWidth, Opt::EditorLayout::contentHeight).contains (bar), context + ": inside the faceplate");
-            expect (ed->getLimitResponseSlider().getTextFromValue (0.0) == "Flat", context + ": flat reads as Flat");
+            expectEquals (knob.title.getText(), juce::String ("Sensitivity"), context + ": the name is spelled out, with no abbreviation");
+            expect (knob.slider.getSliderStyle() == juce::Slider::RotaryHorizontalVerticalDrag, context + ": a rotary knob, not a bar");
+            expect (area.getY() >= peak.getBottom() - 10, context + ": below Peak Reduction and its value readout");
+            expect (area.getX() >= peak.getX() - 1 && area.getRight() <= peak.getRight() + 1, context + ": within Peak Reduction's column");
+            expect (knob.title.getRight() <= knob.slider.getX() && knob.slider.getRight() <= knob.valueLabel.getX(), context + ": name, knob, then readout, left to right");
+            expect (! area.intersects (ed->getGainKnob().getBounds()) && ! area.intersects (ed->getSetLevelsButton().getBounds()), context + ": clear of Gain and Set Levels");
+            expectGreaterOrEqual (knob.slider.getHeight(), 36, context + ": a knob big enough to grab");
+            expect (juce::Rectangle<int> (0, 0, Opt::EditorLayout::designWidth, Opt::EditorLayout::contentHeight).contains (area), context + ": inside the faceplate");
+            expect (juce::Rectangle<int> (0, 0, area.getWidth(), area.getHeight()).contains (knob.slider.getBounds().expanded (8, 8)), context + ": the printed scale fits inside it");
+            expectGreaterOrEqual (knob.title.getFont().getHeight(), Songsmith::UI::Type::smallestControl - 1.0f, context + ": text is not smaller than the suite's smallest");
+            expect (ed->getLimitResponseSlider().getTextFromValue (0.0) == "Flat", context + ": Flat reads as Flat");
             expect (ed->getLimitResponseSlider().getTextFromValue (40.0) == "40 %", context + ": 40 reads as 40 %");
+            expectEquals (knob.valueLabel.getText(), juce::String ("Flat"), context + ": the readout says Flat at the start");
 
             const float peakBefore = getParam (p, Opt::peakReductionId), gainBefore = getParam (p, Opt::gainId);
             ed->getLimitResponseSlider().setValue (55.0, juce::sendNotificationSync);
-            expectWithinAbsoluteError (getParam (p, Opt::limitResponseId), 55.0f, 0.01f, context + ": the bar sets Limit Response");
+            expectWithinAbsoluteError (getParam (p, Opt::limitResponseId), 55.0f, 0.01f, context + ": the knob sets the parameter");
+            expectEquals (knob.valueLabel.getText(), juce::String ("55 %"), context + ": the readout follows");
             expectEquals (getParam (p, Opt::peakReductionId), peakBefore, context + ": Peak Reduction untouched");
             expectEquals (getParam (p, Opt::gainId), gainBefore, context + ": Gain untouched");
+        }
+
+        beginTest ("Sensitivity: Flat by default, double-click returns it to Flat, typing works, automation reaches the knob, and Solid State greys it out (audio-plugins#434)");
+        {
+            SongsmithOpticalLevellerProcessor p;
+            prepare (p, 48000.0, 512);
+            auto ed = make (p, Opt::EditorLayout::defaultWidth);
+            auto& knob = ed->getSensitivityKnob();
+            expectEquals (getParam (p, Opt::limitResponseId), 0.0f, "Flat in a new session");
+            expect (knob.slider.isEnabled() && knob.isEnabled(), "enabled for Silver");
+
+            setParam (p, Opt::limitResponseId, 70.0f);   // host automation, a restored session
+            expectWithinAbsoluteError ((float) knob.slider.getValue(), 70.0f, 0.01f, "the knob follows the parameter");
+            knob.slider.mouseDoubleClick (juce::MouseEvent (juce::Desktop::getInstance().getMainMouseSource(), { 5.0f, 5.0f }, juce::ModifierKeys(), 0.0f, 0.0f, 0.0f, 0.0f, 0.0f,
+                                                            &knob.slider, &knob.slider, juce::Time::getCurrentTime(), { 5.0f, 5.0f }, juce::Time::getCurrentTime(), 2, false));
+            expectWithinAbsoluteError (getParam (p, Opt::limitResponseId), 0.0f, 0.01f, "double-click returns it to Flat");
+
+            expect (knob.applyTypedText ("40"), "a typed number is taken");
+            expectWithinAbsoluteError (getParam (p, Opt::limitResponseId), 40.0f, 0.01f);
+            expect (knob.applyTypedText ("flat") && getParam (p, Opt::limitResponseId) == 0.0f, "so is the word Flat");
+            expect (! knob.applyTypedText ("loud"), "words that are not a number are refused");
+            expect (knob.applyTypedText ("250") && getParam (p, Opt::limitResponseId) == 100.0f, "a number over 100 stops at 100, the end of the knob");
+
+            // Solid State ignores it: the knob is greyed out and says so, and the value is kept for the other models.
+            setParam (p, Opt::limitResponseId, 35.0f);
+            setParam (p, Opt::modelId, (float) (int) SongsmithOptical::Model::solidState);
+            expect (! knob.slider.isEnabled() && ! knob.valueLabel.isEnabled(), "greyed out for Solid State");
+            expect (knob.slider.getTooltip().contains ("Solid State ignores it"), "and its tooltip says why");
+            expectWithinAbsoluteError (getParam (p, Opt::limitResponseId), 35.0f, 0.01f, "its value is kept");
+            setParam (p, Opt::modelId, 1.0f);   // Grey
+            expect (knob.slider.isEnabled(), "back on for Grey");
+            for (const char* needle : { "high frequencies", "sibilance", "Flat", "classic optical compressor" })
+                expect (knob.slider.getTooltip().contains (needle), juce::String ("the tooltip mentions ") + needle);
         }
 
         beginTest ("Set Levels: listening, the ear, Apply, Cancel and Undo");

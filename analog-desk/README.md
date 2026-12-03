@@ -92,3 +92,16 @@ Layout, parameters, presets and sound are unchanged. Each switch has a small lin
 | ![Before](docs/images/desk-431-before.png) | ![After](docs/images/desk-431-after.png) |
 
 Not yet verified in a DAW.
+
+## Starting points checked against the tutorials (audio-plugins#440)
+
+Every index, name and group is unchanged, so saved sessions, host program numbers and your own presets are unaffected: only what loading a starting point does has changed, and Bypass is still left alone. Make-up Gain was re-matched on a steady 1 kHz tone at -18 dBFS RMS (each is within 2 dB of the input).
+
+| Starting point | What changed |
+|---|---|
+| Lead Vocal Presence and Control | The High-Mid boost (+2.5 dB at 4 kHz, where a voice is often cut) is gone, because even moving it up to 6.5 kHz still lifted 2.5 to 4.5 kHz by about 1 dB; the 12 kHz air stays. The compressor is 4:1 with a 0.1 s release (was 3:1 and 0.2 s), and the tooltip says "several decibels". Neither vocal starting point now lifts the 2.5 to 4.5 kHz region (tested). |
+| Acoustic Guitar Clarity | High-pass 50 Hz (was 80), Low-Mid at 200 Hz (was 250), and gentle always-on compression: 1.3:1 at 0.1 s with a low threshold (was 2:1 at 0.4 s). |
+| Mix Bus Gentle Glue | Release 0.1 s (was 0.3 s). |
+| Bass Guitar Solid Low End | The 8 kHz low-pass is gone, so the upper harmonics that help a bass be heard on small speakers stay; release 0.1 s (was 0.3 s). |
+
+Kick Drum Punch and Snare Crack and Control already agreed with the tutorials and are untouched. Not yet verified by ear: listen to each on real material, level-matched, in a DAW.

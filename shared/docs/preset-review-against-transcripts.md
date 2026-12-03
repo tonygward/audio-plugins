@@ -94,6 +94,17 @@ He has not used this kind of equaliser, so no starting point can follow him dire
 
 A −1 dB true-peak ceiling and judging level with Set Levels match him. The original three starting points use 3–10 ms releases from the L1 manual, where he uses 30–100 ms. Dynamic Song Mastering (#402) and MAX-10 (the 100 ms default release) already cover his setting. No issue.
 
+## What was changed (audio-plugins#434 to #442, one build)
+
+Each change keeps every starting point's index, name and group, so saved sessions, host program numbers and user presets are unaffected; only what loading a starting point does changes. Nothing has been auditioned yet.
+
+- **Songsmith EQ (#442):** Quick Clean-up now cuts 3.2 kHz by 1.5 dB and lifts the 10 kHz shelf by 1.5 dB; Add Air is +2.5 dB at 12 kHz with a "compare at the same level" tooltip. *Lead Vocal's* 120 Hz high-pass is **not** changed: the ticket asks for it only if the owner agrees.
+- **Songsmith Compressor (#437):** Acoustic Guitar threshold -42 dB (about 6 dB of reduction on the test tone, ratio and times unchanged); Lead Vocal Control's tooltip no longer promises "a few decibels" and points to Firm Vocal Control (the minimum change; the settings are kept); Drum Bus Glue is 3:1 at -14 dB.
+- **Analog Compressor (#438):** Bass Guitar is 4:1, Attack 1, Release 6; Lead Vocal Control releases at Release 6; Acoustic Guitar keeps its settings and its tooltip says it is the firm option (the smaller change, option a).
+- **Bus Compressor (#439):** Drum Bus Punch releases in 0.1 s; Drum Bus Heavy Control attacks in 30 ms; Vocal Group Glue attacks in 30 ms.
+- **Passive EQ (#441):** Lead Vocal Presence is +2 dB at 3 kHz and Clear Lead Vocal +1.5 dB, with tooltips that say to lower High-Mid Boost first.
+- **Analog Desk (#440):** Lead Vocal Presence and Control loses its 4 kHz boost (keeping the 12 kHz air), at 4:1 and 0.1 s, and its tooltip says "several decibels"; Acoustic Guitar Clarity, Mix Bus Gentle Glue and Bass Guitar Solid Low End as the ticket asks (the bass low-pass is removed).
+
 ## Issues
 
 Opened from this review. Each one changes only existing starting points' values or tooltips, keeps every index and name, and needs a listening check before release.

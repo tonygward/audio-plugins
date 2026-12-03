@@ -235,9 +235,9 @@ The menu is only a view. Every preset keeps its index, name and settings, so old
 | Index | Stored name | Now | Reason |
 |---|---|---|---|
 | 0 | Flat | Hidden | A new EQ is already flat. |
-| 1 | Vocal clean-up | Vocals - Quick Clean-up | Different from Lead Vocal: a simple three-move tidy. Kept. |
+| 1 | Vocal clean-up | Vocals - Quick Clean-up | Different from Lead Vocal: a simple three-move tidy. Kept. Since audio-plugins#442 the 3.2 kHz band is a -1.5 dB cut (was +2 dB) and the 10 kHz shelf +1.5 dB (was +2.5 dB). |
 | 2 | Low-end tidy | General - Low-End Tidy | General purpose; not tied to one instrument. |
-| 3 | Air | General - Add Air | General purpose. |
+| 3 | Air | General - Add Air | General purpose. Since audio-plugins#442 the 12 kHz shelf is +2.5 dB (was +4 dB), and the tooltip says to compare at the same level. |
 | 4 | Telephone | Effects - Telephone | A creative effect, not a mixing move. |
 | 5 | Kick punch | Drums - Kick | The only kick preset, so it takes the plain name. |
 | 6 | Bright acoustic | Guitars - Acoustic Guitar (Bright) | Genuinely different from Acoustic Guitar: no dynamic band, a 9 kHz shelf. Kept as a variation. |
@@ -259,4 +259,4 @@ When a session is opened, the preset is found by its **index**, then shown under
 
 ## Checked again (December 2026)
 
-The citations above were spot-checked against the transcripts and match: vocal 200 Hz and 2.6 kHz, bass 120–150 Hz and 50 Hz, drum bus 360 Hz and 3 kHz, acoustic guitar 40–50 Hz, 150 Hz, 500 Hz and 8 kHz, and backing vocals 200 Hz. Two older starting points that have no source go against them. **Vocals - Quick Clean-up** boosts 3.2 kHz by +2 dB with a +2.5 dB 10 kHz shelf, and **General - Add Air** adds +4 dB at 12 kHz, where Joe cuts around 2.6 and 4 kHz and warns against overdoing the highs. Follow-up: [EQ-45](https://github.com/tonygward/audio-plugins/issues/442). Full review: [preset-review-against-transcripts.md](../../shared/docs/preset-review-against-transcripts.md).
+The citations above were spot-checked against the transcripts and match: vocal 200 Hz and 2.6 kHz, bass 120–150 Hz and 50 Hz, drum bus 360 Hz and 3 kHz, acoustic guitar 40–50 Hz, 150 Hz, 500 Hz and 8 kHz, and backing vocals 200 Hz. Two older starting points that have no source go against them. **Vocals - Quick Clean-up** boosts 3.2 kHz by +2 dB with a +2.5 dB 10 kHz shelf, and **General - Add Air** adds +4 dB at 12 kHz, where Joe cuts around 2.6 and 4 kHz and warns against overdoing the highs. Changed in audio-plugins#442 (indexes, names and menu labels unchanged, so saved sessions, host program numbers and your own presets are unaffected): Quick Clean-up cuts 3.2 kHz by 1.5 dB and lifts the 10 kHz shelf by 1.5 dB, and Add Air lifts 12 kHz by 2.5 dB, each re-matched on pink noise; Lead Vocal's 120 Hz high-pass is left as it is until the owner agrees to lower it. Follow-up: [EQ-45](https://github.com/tonygward/audio-plugins/issues/442). Full review: [preset-review-against-transcripts.md](../../shared/docs/preset-review-against-transcripts.md).

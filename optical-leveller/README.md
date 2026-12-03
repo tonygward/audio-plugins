@@ -186,3 +186,15 @@ Set Levels now opens a short setup before it listens, as the Analog Compressor's
 These are Songsmith starting points chosen for gentle levelling, not manufacturer figures and not rules. Transient sources such as drums are kept low on purpose, because an optical leveller reacts slowly and a faster compressor may suit them better. The target is an **average** over the sound you played (as everywhere in this plugin, -3.0 dB means 3 dB of reduction). **Peak Reduction is not a fixed number of decibels:** the plugin replays what it heard through its own levelling and finds the Peak Reduction that gives your target on that recording. Only Peak Reduction is written, and only when you press Apply (one Undo step); Gain, the mode and Limit Response are untouched. A typed target outside 0 to 24 dB, or text that is not a number, is refused with a message and the old target stays. Not yet verified in a DAW.
 
 ![The Set Levels setup](docs/images/opt-435-setup.png)
+
+## Sensitivity is now a knob (audio-plugins#434)
+
+Limit Response, under Peak Reduction, was a black box that read "Flat" and did not look adjustable. It is now a small knob named **Sensitivity**, with its value beside it and a printed scale: Flat at the left end, 100 at the right. Double-click the knob to return it to Flat, or click the number to type a value (a number from 0 to 100, or the word Flat). It is greyed out when **Solid State** is selected, because that model ignores it, and it keeps its value for the other models.
+
+The scale shows the control's own amount, not a frequency. The control moves a zero and a pole in the side chain together (see [docs/engine.md](docs/engine.md)), so no single frequency describes it, and a frequency scale would be wrong. Nothing about the sound changed: the parameter, its range, automation, presets and saved sessions are exactly as before. (The parameter is still called Limit Response in your recording program's automation list; only the name on the plugin's own face changed.) The faceplate is 26 units taller to make room.
+
+| Before | After | Solid State |
+|---|---|---|
+| ![Before](docs/images/opt-434-before.png) | ![After](docs/images/opt-434-after.png) | ![Solid State](docs/images/opt-434-solid-state.png) |
+
+Not yet verified in a DAW.

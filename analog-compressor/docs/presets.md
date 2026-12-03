@@ -19,9 +19,9 @@ These are conservative settings for common sources. Each one is level-matched: a
 
 | Starting point | Input | Output | Attack | Release | Ratio | Listening cue |
 |---|---|---|---|---|---|---|
-| Lead Vocal Control | +1 dB | +3.7 dB | 3 (234 µs) | 5 (~140 ms) | 4:1 | About 3-5 dB on loud lines. Raise Input for more control. Turn Attack down (counter-clockwise) if the consonants go dull. |
-| Acoustic Guitar | +2 dB | +3.3 dB | 2 (~430 µs) | 6 (~84 ms) | 4:1 | A slower attack lets each pick come through. Listen for the strum to sit steady without the attack going soft. |
-| Bass Guitar | +3 dB | +2.4 dB | 3 (234 µs) | 3 (~390 ms) | 8:1 | A moderate release keeps low notes from distorting. Each note should come out even. If it growls, slow the Release. |
+| Lead Vocal Control | +1 dB | +3.9 dB | 3 (234 µs) | 6 (~84 ms) | 4:1 | About 3-5 dB on loud lines (audio-plugins#438: Release 6, was 5). Raise Input for more control. Turn Attack down (counter-clockwise) if the consonants go dull. |
+| Acoustic Guitar | +2 dB | +3.3 dB | 2 (~430 µs) | 6 (~84 ms) | 4:1 | The firm option (audio-plugins#438: settings kept, tooltip changed). 4:1 can sound obvious on acoustic guitar; the Songsmith Compressor's and Optical Leveller's Acoustic Guitar starting points are gentler. |
+| Bass Guitar | +1 dB | +3.7 dB | 1 (~0.8 ms, the slowest) | 6 (~84 ms) | 4:1 | audio-plugins#438: 4:1, the slowest attack this compressor has and a quick release, as the sources use (4:1, about 50 ms attack, quick release; this compressor cannot attack that slowly, and the tooltip says so). Input and Output re-matched (was 8:1, Attack 3, Release 3). |
 | Drum Room | +6 dB | +1.4 dB | 2 (~430 µs) | 7 (50 ms) | 8:1 | Slow attack, fastest release: the hits punch through and the room swells between them. For more, try **All**. |
 
 Hover over the **Preset** menu to read the listening cue for the loaded starting point.
@@ -47,4 +47,4 @@ Added: **Vocal Peaks Before Levelling** (catches peaks before an Optical Levelle
 
 ## Checked against the tutorials (December 2026)
 
-The four original starting points were compared with the transcripts in [preset-review-against-transcripts.md](../../shared/docs/preset-review-against-transcripts.md). Lead Vocal Control is close; its release is slower than the sources. **Acoustic Guitar** (4:1 FET on acoustic guitar) and **Bass Guitar** (8:1, about 390 ms release) go against the sources, which use gentle compression on acoustic guitar and 4:1 with a quick release on bass. Drum Room has no source. Follow-up: [ACOMP-23](https://github.com/tonygward/audio-plugins/issues/438).
+The four original starting points were compared with the transcripts in [preset-review-against-transcripts.md](../../shared/docs/preset-review-against-transcripts.md). Lead Vocal Control is close; its release is slower than the sources. **Acoustic Guitar** (4:1 FET on acoustic guitar) and **Bass Guitar** (8:1, about 390 ms release) go against the sources, which use gentle compression on acoustic guitar and 4:1 with a quick release on bass. Drum Room has no source. **Changed (audio-plugins#438), keeping every index and name, so saved sessions, host program numbers and your own presets are unaffected:** Bass Guitar is 4:1, Attack 1, Release 6, level-matched within 1 dB with 4.7 dB of peak reduction; Lead Vocal Control releases at Release 6 and is level-matched; Acoustic Guitar keeps its settings (option a) and its tooltip now says it is the firm option and points to gentler starting points. Not yet verified by ear. Follow-up: [ACOMP-23](https://github.com/tonygward/audio-plugins/issues/438).

@@ -526,6 +526,32 @@ public:
             }
         }
 
+        beginTest ("audio-plugins#441: the two lead vocal starting points lift 3 kHz gently, and their tooltips say what to lower first");
+        {
+            const auto& list = Peq::Presets::factory();
+            int found = 0;
+            for (int i = 0; i < (int) list.size(); ++i)
+            {
+                const juce::String name (list[(size_t) i].name);
+                if (name != "Lead Vocal Presence" && name != "Clear Lead Vocal")
+                    continue;
+                ++found;
+                SongsmithPassiveEQProcessor p;
+                p.setCurrentProgram (i);
+                SongsmithPassive::Engine e;
+                e.prepare (48000.0);
+                e.setParams (p.getEngineParams());
+                const float at3k = e.responseDb (3000.0);
+                logMessage ("  " + name + ": " + juce::String (at3k, 2) + " dB at 3 kHz");
+                expectLessThan (at3k, name == "Lead Vocal Presence" ? 2.5f : 1.8f, name + " lifts no more than about " + (name == "Lead Vocal Presence" ? "+2" : "+1.5") + " dB at 3 kHz");
+                expectGreaterThan (at3k, 0.5f, name + " is still a lift");
+                expect (juce::String (list[(size_t) i].hint).contains ("harsh or whistly") && juce::String (list[(size_t) i].hint).contains ("lower High-Mid Boost first"),
+                        name + ": the tooltip says what to listen for and what to do");
+                expectEquals (list[(size_t) i].mode, 1, name + " stays a Mid Shaper starting point");
+            }
+            expectEquals (found, 2, "both keep their names");
+        }
+
         beginTest ("Your own presets: save, list, reload, replace, and refuse the starting points' names and damaged files");
         {
             const auto root = juce::File::getSpecialLocation (juce::File::tempDirectory).getChildFile ("peq-preset-test-" + juce::String (juce::Random::getSystemRandom().nextInt()));

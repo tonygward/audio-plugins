@@ -16,9 +16,9 @@ Make-up Gain matches the reduction at a peak level of -12 dBFS, so the starting 
 |---|---|---|---|---|---|---|
 | Mix Bus Glue | +2 | 2:1 | 30 ms | 0.1 s | +2.0 dB | about 2 dB of reduction, the second-hand Gilder starting point |
 | Finished Mix Gentle Glue | +4 | 2:1 | 30 ms | Auto | +1.0 dB | barely moves, for a mix that is already finished |
-| Drum Bus Punch | 0 | 4:1 | 30 ms | 0.3 s | +4.5 dB | a slow attack lets each hit through before the compressor acts |
-| Drum Bus Heavy Control | -1 | 10:1 | 10 ms | 0.1 s | +6.0 dB | firm control of very uneven drums |
-| Vocal Group Glue | 0 | 2:1 | 3 ms | 0.3 s | +3.0 dB | blends backing vocals |
+| Drum Bus Punch | 0 | 4:1 | 30 ms | 0.1 s | +4.5 dB | a slow attack lets each hit through before the compressor acts |
+| Drum Bus Heavy Control | -1 | 10:1 | 30 ms | 0.1 s | +6.0 dB | firm control of very uneven drums |
+| Vocal Group Glue | 0 | 2:1 | 30 ms | 0.3 s | +3.0 dB | blends backing vocals |
 
 ## What the tests check
 
@@ -48,4 +48,5 @@ The transcripts were read; the full review is in [preset-review-against-transcri
 - **Drum Bus Punch:** the ratio and attack match his drum bus settings, but he releases at 20–100 ms (*2022-09-26*, [1:34](https://www.youtube.com/watch?v=4qObpGd_oso&t=94s); *2026-09-15*, about 100 ms), not 0.3 s.
 - **Drum Bus Heavy Control:** the 10 ms attack has no source, and he calls a fast drum-bus attack the common mistake (*2013-08-15*, [1:03](https://www.youtube.com/watch?v=aqMhSEgD9cM&t=63s)).
 - **Vocal Group Glue:** no source. His backing vocal compression is gentle and slow (30 ms and 50 ms); the 3 ms attack goes the other way.
+- **Changed (audio-plugins#439), keeping every index and name, so saved sessions, host program numbers and your own presets are unaffected:** Drum Bus Punch releases in 0.1 s (was 0.3 s); Drum Bus Heavy Control attacks in 30 ms (was 10 ms) and stays the firm option through 10:1; Vocal Group Glue attacks in 30 ms (was 3 ms). Make-up Gain is unchanged: it depends on Threshold and Ratio, not on timing, and the level test at -12 dBFS still passes for every starting point. Not yet verified by ear.
 - Follow-up: [BUS-03](https://github.com/tonygward/audio-plugins/issues/439).
