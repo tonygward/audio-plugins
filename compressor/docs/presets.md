@@ -23,3 +23,12 @@ Tests: `Factory presets` in `Tests/CompressorTests.cpp` check the names are uniq
 Added: **Bass Guitar**, **Firm Vocal Control**, **Vocal Finishing**, **Backing Vocal Smoothing** and **Electric Guitar Bus Smoothing**, each level-checked within 2 dB by `CompressorStartingPointTests`. The Compressor also gained your own presets (Save, Save As, Delete). Every earlier starting point keeps its name, settings and place, so saved sessions, host program numbers and your own preset files are unaffected. The sources (video, timestamp, settings and how they were interpreted) are in [starting-points-402.md](../../shared/docs/starting-points-402.md).
 
 - [ ] Not yet verified by ear: listen to each new starting point on real material, level-matched, in a DAW.
+
+## Checked against the tutorials (December 2026)
+
+The four original starting points were compared with the transcripts in [preset-review-against-transcripts.md](../../shared/docs/preset-review-against-transcripts.md).
+
+- **Acoustic Guitar:** the ratio and times match the source. The method does not: the source sets the threshold all the way down and then raises the ratio, and reaches about 6.5 dB of reduction ([4:50](https://www.youtube.com/watch?v=d7vHaydnTuQ&t=290s)). Here the threshold is −30 dB with a 12 dB knee (about 3 dB on the test tone, static estimate), and the tooltip says to lower the threshold until the meter moves a little.
+- **Lead Vocal Control:** the tooltip's "a few decibels … is usually plenty" goes against every vocal source, which asks for 5–10 dB or more. Firm Vocal Control (#402) follows the sources.
+- **Drum Bus Glue:** 2:1, 30 ms and 100 ms is his mix bus setting. His drum bus settings are 3:1 to 4:1.
+- Follow-up: [COMP-05](https://github.com/tonygward/audio-plugins/issues/437).

@@ -44,3 +44,7 @@ Hover over the **Preset** menu to read the listening cue for the loaded starting
 Added: **Vocal Peaks Before Levelling** (catches peaks before an Optical Leveller does the levelling) and **Kick Drum Ring Control**. The menu now uses the suite layout. Every earlier starting point keeps its name, settings and place, so saved sessions, host program numbers and your own preset files are unaffected. The sources (video, timestamp, settings and how they were interpreted) are in [starting-points-402.md](../../shared/docs/starting-points-402.md).
 
 - [ ] Not yet verified by ear: listen to each new starting point on real material, level-matched, in a DAW.
+
+## Checked against the tutorials (December 2026)
+
+The four original starting points were compared with the transcripts in [preset-review-against-transcripts.md](../../shared/docs/preset-review-against-transcripts.md). Lead Vocal Control is close; its release is slower than the sources. **Acoustic Guitar** (4:1 FET on acoustic guitar) and **Bass Guitar** (8:1, about 390 ms release) go against the sources, which use gentle compression on acoustic guitar and 4:1 with a quick release on bass. Drum Room has no source. Follow-up: [ACOMP-23](https://github.com/tonygward/audio-plugins/issues/438).

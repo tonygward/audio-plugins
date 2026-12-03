@@ -256,3 +256,7 @@ Mid Tom and High Tom have the **same curve**, on purpose. The source tracks (*Go
 ### Older sessions
 
 When a session is opened, the preset is found by its **index**, then shown under its current label. A session saved as "Kick punch" now shows "Drums - Kick". A session saved as "Five-zone start" or "Rack tom" shows that name and recalls the same bands, with "(not in the menu)" beside it in the menu.
+
+## Checked again (December 2026)
+
+The citations above were spot-checked against the transcripts and match: vocal 200 Hz and 2.6 kHz, bass 120–150 Hz and 50 Hz, drum bus 360 Hz and 3 kHz, acoustic guitar 40–50 Hz, 150 Hz, 500 Hz and 8 kHz, and backing vocals 200 Hz. Two older starting points that have no source go against them. **Vocals - Quick Clean-up** boosts 3.2 kHz by +2 dB with a +2.5 dB 10 kHz shelf, and **General - Add Air** adds +4 dB at 12 kHz, where Joe cuts around 2.6 and 4 kHz and warns against overdoing the highs. Follow-up: [EQ-45](https://github.com/tonygward/audio-plugins/issues/442). Full review: [preset-review-against-transcripts.md](../../shared/docs/preset-review-against-transcripts.md).

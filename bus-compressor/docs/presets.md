@@ -31,7 +31,7 @@ Make-up Gain matches the reduction at a peak level of -12 dBFS, so the starting 
 
 - [ ] Load the plugin in a real host (VST3 in a DAW, Audio Unit in Logic Pro) and check that it opens, resizes, saves and reloads a session, and responds to automation.
 - [ ] Listen on a mix bus and a drum bus with the plugin switched in and out at the same listening level, and write short listening notes here. Timing and gain reduction are measured by automated tests; the listening is not done.
-- [ ] Watch Joe Gilder's bus-compression tutorials and record any change to a starting point here, with the source.
+- [x] Watch Joe Gilder's bus-compression tutorials and record any change to a starting point here, with the source. Done in December 2026: see below.
 - [ ] Check the step values and ranges in [engine.md](engine.md) against the manual of the SSL unit you want to follow, and decide whether a sidechain filter or Auto release behaviour should change.
 
 ## Starting points and the preset menu (audio-plugins#402)
@@ -39,3 +39,13 @@ Make-up Gain matches the reduction at a peak level of -12 dBFS, so the starting 
 No starting point was added: the sources checked offered nothing the five existing ones do not already cover. The menu now uses the suite layout. Every earlier starting point keeps its name, settings and place, so saved sessions, host program numbers and your own preset files are unaffected. The sources (video, timestamp, settings and how they were interpreted) are in [starting-points-402.md](../../shared/docs/starting-points-402.md).
 
 - [ ] Not yet verified by ear: listen to each new starting point on real material, level-matched, in a DAW.
+
+## Checked against the tutorials (December 2026)
+
+The transcripts were read; the full review is in [preset-review-against-transcripts.md](../../shared/docs/preset-review-against-transcripts.md).
+
+- **Mix Bus Glue is confirmed first-hand.** 2:1, 30 ms attack, 100 ms release and 1–3 dB of reduction is the setting Joe Gilder gives in five of his own videos (2014-06-19, 2015-08-19, 2016-11-28, 2017-03-20, 2018-07-26; links in the review). It replaces the second-hand summary listed under *Sources used*.
+- **Drum Bus Punch:** the ratio and attack match his drum bus settings, but he releases at 20–100 ms (*2022-09-26*, [1:34](https://www.youtube.com/watch?v=4qObpGd_oso&t=94s); *2026-09-15*, about 100 ms), not 0.3 s.
+- **Drum Bus Heavy Control:** the 10 ms attack has no source, and he calls a fast drum-bus attack the common mistake (*2013-08-15*, [1:03](https://www.youtube.com/watch?v=aqMhSEgD9cM&t=63s)).
+- **Vocal Group Glue:** no source. His backing vocal compression is gentle and slow (30 ms and 50 ms); the 3 ms attack goes the other way.
+- Follow-up: [BUS-03](https://github.com/tonygward/audio-plugins/issues/439).

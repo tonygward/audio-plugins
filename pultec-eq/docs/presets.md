@@ -73,7 +73,7 @@ The starting points are grouped by what they are used for, under headings that c
 
 - [ ] Load the plugin in a real host (VST3 in a DAW, Audio Unit in Logic Pro) and check that it opens, resizes, saves and reloads a session, and responds to automation.
 - [ ] Listen to each starting point with the plugin switched in and out at the same listening level, and write short listening notes here. There is no output level control, so every boost makes the sound louder: match the level first.
-- [ ] Review Joe Gilder's tone-shaping tutorials and record any change to a starting point here, with the source.
+- [x] Review Joe Gilder's tone-shaping tutorials and record any change to a starting point here, with the source. Done in December 2026: see below.
 - [ ] Decide whether a modelled valve or transformer colour is wanted. It is not modelled now.
 
 ## Starting points and the preset menu (audio-plugins#402)
@@ -81,3 +81,10 @@ The starting points are grouped by what they are used for, under headings that c
 Added: **Electric Guitar Bus Warmth** (Mid Shaper, +2 dB at 300 Hz). The group "Guitar" is now "Guitars", as in Songsmith EQ, and the groups are submenus. Every earlier starting point keeps its name, settings and place, so saved sessions, host program numbers and your own preset files are unaffected. The sources (video, timestamp, settings and how they were interpreted) are in [starting-points-402.md](../../shared/docs/starting-points-402.md).
 
 - [ ] Not yet verified by ear: listen to each new starting point on real material, level-matched, in a DAW.
+
+## Checked against the tutorials (December 2026)
+
+The transcripts were read; the full review is in [preset-review-against-transcripts.md](../../shared/docs/preset-review-against-transcripts.md).
+
+- **No tutorial of his to follow.** In his only video on this kind of equaliser he says he has not used one ("I've not used them", *2017-10-11, Passive EQ*, [1:02](https://www.youtube.com/watch?v=1HBDttxeF54&t=62s)). The low-end starting points keep the published sources above.
+- **Lead Vocal Presence** (+4 dB at 3 kHz) and **Clear Lead Vocal** (+2.5 dB at 3 kHz) boost the region his vocal EQ videos cut "on just about every vocal" (2.6 kHz, *2024-05-29*, [10:38](https://www.youtube.com/watch?v=RmtvuuChhmM&t=638s)). A broad lift is common practice, so the follow-up looks at the amount and the tooltip warning: [PEQ-09](https://github.com/tonygward/audio-plugins/issues/441).
