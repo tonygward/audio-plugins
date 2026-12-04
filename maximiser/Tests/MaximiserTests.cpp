@@ -18,6 +18,7 @@
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
 #include "../../shared/Tests/SongsmithUpdateTests.h"
 #include "../../shared/Tests/SongsmithBeforeAfterTests.h"
+#include "../../shared/Tests/SongsmithKnobTests.h"
 #include "SongsmithWording.h"
 #include "MaxParams.h"
 
@@ -2858,6 +2859,8 @@ static SongsmithDiagnosticsTests sharedDiagnosticsTests { "Maximiser" };
 static SongsmithGuidanceTests sharedGuidanceTests { "Maximiser" };
 static SongsmithUpdateTests sharedUpdateTests { "Maximiser" };
 static SongsmithBeforeAfterTests<SongsmithMaximiserAudioProcessor, SongsmithMaximiserAudioProcessorEditor> sharedBeforeAfterTests { "Maximiser" };
+static SongsmithKnobTests<SongsmithMaximiserAudioProcessor, SongsmithMaximiserAudioProcessorEditor> sharedKnobTests { "Maximiser" };   // audio-plugins#445, #447
+static SongsmithValueReadoutTests sharedValueReadoutTests { "Maximiser" };
 
 
 //==============================================================================

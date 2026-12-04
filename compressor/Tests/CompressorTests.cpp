@@ -14,6 +14,7 @@
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
 #include "../../shared/Tests/SongsmithUpdateTests.h"
 #include "../../shared/Tests/SongsmithBeforeAfterTests.h"
+#include "../../shared/Tests/SongsmithKnobTests.h"
 #include "../../shared/Tests/SongsmithConfigRowTests.h"
 #include "../../shared/Tests/SongsmithPresetMenuTests.h"
 #include "SongsmithWording.h"
@@ -1879,6 +1880,8 @@ static SongsmithDiagnosticsTests sharedDiagnosticsTests { "Compressor" };
 static SongsmithGuidanceTests sharedGuidanceTests { "Compressor" };
 static SongsmithUpdateTests sharedUpdateTests { "Compressor" };
 static SongsmithBeforeAfterTests<SongsmithCompressorAudioProcessor, SongsmithCompressorAudioProcessorEditor> sharedBeforeAfterTests { "Compressor" };
+static SongsmithKnobTests<SongsmithCompressorAudioProcessor, SongsmithCompressorAudioProcessorEditor> sharedKnobTests { "Compressor" };   // audio-plugins#445, #447
+static SongsmithValueReadoutTests sharedValueReadoutTests { "Compressor" };
 
 // audio-plugins#435: the table, the setup block and the dialog's setup step, as for every plugin with Set Levels.
 static SongsmithLevelProfileTests setLevelsSetupTests { SongsmithLevelProfileTests::Config {
@@ -1895,6 +1898,7 @@ struct ConsoleRunner final : juce::UnitTestRunner
 static int screenshotPreset = 0;   // --preset N (audio-plugins#402)
 static int screenshotSetup = 0;     // --set-levels-setup [N] (audio-plugins#435): the Set Levels setup open, with use N chosen (0 = General)
 static bool screenshotSetupOpen = false;
+static bool screenshotEditValue = false;   // --edit-value (audio-plugins#445): the Threshold readout open for typing
 
 static int renderScreenshot (const juce::File& file, float scale, int look = 0, bool autoGain = false)
 {
@@ -1920,6 +1924,9 @@ static int renderScreenshot (const juce::File& file, float scale, int look = 0, 
     run (p, { in, in }, 512);
     editor->updateMeters (0.02);
     editor->syncFromParameters();
+    if (screenshotEditValue)
+        if (auto* readout = Songsmith::UI::Testing::readoutFor (editor->getThresholdSlider()))
+            readout->showEditor();
     if (screenshotSetupOpen)
     {
         editor->getSetLevelsButton().onClick();
@@ -1964,6 +1971,8 @@ int main (int argc, char* argv[])
             for (int j = 1; j + 1 < argc; ++j)
                 if (juce::String (argv[j]) == "--preset")
                     screenshotPreset = juce::String (argv[j + 1]).getIntValue();
+            for (int j = 1; j < argc; ++j)
+                screenshotEditValue = screenshotEditValue || juce::String (argv[j]) == "--edit-value";
             for (int j = 1; j < argc; ++j)
                 if (juce::String (argv[j]) == "--set-levels-setup")
                 {

@@ -35,6 +35,9 @@ private:
     juce::Colour accent;
     Formatter formatter;
     juce::AudioProcessorValueTreeState::SliderAttachment attachment;
+
+public:
+    Songsmith::UI::KnobValueField valueField;   // audio-plugins#445: the value, a plain label; double-click to type one ("2.5k" and "2.5 kHz" are 2500 Hz)
 };
 
 // A switch tied to one parameter.

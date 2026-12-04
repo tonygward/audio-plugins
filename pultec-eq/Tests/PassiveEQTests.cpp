@@ -15,6 +15,7 @@
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
 #include "../../shared/Tests/SongsmithUpdateTests.h"
 #include "../../shared/Tests/SongsmithBeforeAfterTests.h"
+#include "../../shared/Tests/SongsmithKnobTests.h"
 #include "../../shared/Tests/SongsmithConfigRowTests.h"
 #include "SongsmithWording.h"
 
@@ -1432,6 +1433,8 @@ static SongsmithDiagnosticsTests sharedDiagnosticsTests { "PassiveEQ" };
 static SongsmithGuidanceTests sharedGuidanceTests { "PassiveEQ" };
 static SongsmithUpdateTests sharedUpdateTests { "PassiveEQ" };
 static SongsmithBeforeAfterTests<SongsmithPassiveEQProcessor, SongsmithPassiveEQEditor> sharedBeforeAfterTests { "PassiveEQ" };
+static SongsmithKnobTests<SongsmithPassiveEQProcessor, SongsmithPassiveEQEditor> sharedKnobTests { "PassiveEQ" };   // audio-plugins#445, #447
+static SongsmithValueReadoutTests sharedValueReadoutTests { "PassiveEQ" };
 
 struct ConsoleRunner final : juce::UnitTestRunner
 {

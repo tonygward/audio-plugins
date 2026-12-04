@@ -25,17 +25,19 @@ public:
     void resized() override;
 
     juce::Slider slider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox };
-    // songsmithstudio#19: the number under the knob is a field you can click and type into. It sets the same parameter as the knob.
-    juce::Label valueLabel;
     juce::String getValueText() const { return formatter ((float) slider.getValue()); }
     // Reads typed text such as "-3", "+1.5 dB" or "40.5" and returns the value clamped to the knob's range; false if there are no digits.
-    bool applyTypedText (const juce::String& text);
+    bool applyTypedText (const juce::String& text) { return valueLabel.commitText (text); }
 
 private:
     juce::String name;
     std::vector<std::pair<float, juce::String>> marks;
     Formatter formatter;
     juce::AudioProcessorValueTreeState::SliderAttachment attachment;
+
+public:
+    // songsmithstudio#19, audio-plugins#445: the number under the knob is a plain label; double-click it to type a value. It sets the same parameter as the knob.
+    Songsmith::UI::KnobValueField valueLabel;
 };
 
 // audio-plugins#434: Sensitivity, the LA-2A's rear Limit Response control as a compact knob under Peak Reduction: its name, a knob with a
@@ -53,9 +55,8 @@ public:
 
     juce::Label title;
     juce::Slider slider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox };
-    juce::Label valueLabel;   // the readout; a click types a value, as the other knobs' readouts do
     juce::String getValueText() { return slider.getTextFromValue (slider.getValue()); }
-    bool applyTypedText (const juce::String& text);
+    bool applyTypedText (const juce::String& text) { return valueLabel.commitText (text); }
 
     // The printed scale's marks, as fractions of the control's range, and where the knob sits in this component. Tests read them.
     static const std::vector<float>& scaleFractions() { static const std::vector<float> f { 0.0f, 0.25f, 0.5f, 0.75f, 1.0f }; return f; }
@@ -63,6 +64,9 @@ public:
 
 private:
     juce::AudioProcessorValueTreeState::SliderAttachment attachment;
+
+public:
+    Songsmith::UI::KnobValueField valueLabel;   // audio-plugins#445: the readout, a plain label; double-click to type a value, or Flat
 };
 
 // The Compress and Limit buttons: the label, plus a small picture of what the mode does to the sound. The picture is a

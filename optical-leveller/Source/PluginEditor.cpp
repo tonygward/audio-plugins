@@ -137,7 +137,8 @@ void OptModeButton::paintButton (juce::Graphics& g, bool isHighlighted, bool isD
 
 //==============================================================================
 OptSensitivityKnob::OptSensitivityKnob (juce::AudioProcessorValueTreeState& state, const char* paramId)
-    : attachment (state, paramId, slider)
+    : attachment (state, paramId, slider),
+      valueLabel (slider, [this] (float v) { return slider.getTextFromValue ((double) v); }, "Sensitivity")
 {
     title.setText ("Sensitivity", juce::dontSendNotification);
     title.setFont (juce::Font (font (Type::heading, Weight::Medium)));
@@ -151,43 +152,25 @@ OptSensitivityKnob::OptSensitivityKnob (juce::AudioProcessorValueTreeState& stat
     slider.setMouseDragSensitivity (180);
     slider.setDoubleClickReturnValue (true, Opt::defaultLimitResponse);   // Flat
     slider.getProperties().set (Songsmith::UI::LookAndFeelBase::valueArcProperty, false);   // the printed scale shows the value
-    slider.onValueChange = [this] { valueLabel.setText (getValueText(), juce::dontSendNotification); repaint(); };
+    slider.onValueChange = [this] { valueLabel.refresh(); repaint(); };
     addAndMakeVisible (slider);
 
-    valueLabel.setText (getValueText(), juce::dontSendNotification);
-    valueLabel.setFont (juce::Font (numbers (Type::control)));
-    valueLabel.setJustificationType (juce::Justification::centred);
-    valueLabel.setColour (juce::Label::textColourId, Colours::text);
-    valueLabel.setColour (juce::Label::backgroundColourId, Colours::recess.withAlpha (0.9f));
-    valueLabel.setColour (juce::Label::backgroundWhenEditingColourId, Colours::recess);
-    valueLabel.setColour (juce::Label::textWhenEditingColourId, Colours::text);
-    valueLabel.setColour (juce::Label::outlineWhenEditingColourId, Songsmith::UI::Colours::edge);
-    valueLabel.setEditable (false, true, false);
-    valueLabel.setTitle ("Sensitivity value");
-    valueLabel.setTooltip ("Sensitivity: click the number to type a value from 0 to 100, or Flat. Escape keeps the old value.");
-    valueLabel.onTextChange = [this]
+    // audio-plugins#445: the readout is the suite's plain label with a compact editor. "Flat" is read as 0; a number is a percentage.
+    valueLabel.setTooltip ("Sensitivity: double-click the number to type a value from 0 to 100, or Flat. Escape keeps the old value.");
+    valueLabel.parse = [] (const juce::String& text, double& v)
     {
-        if (! applyTypedText (valueLabel.getText()))
-            valueLabel.setText (getValueText(), juce::dontSendNotification);
+        if (text.trim().equalsIgnoreCase ("flat"))
+        {
+            v = 0.0;
+            return true;
+        }
+        const auto digits = text.retainCharacters ("0123456789.");
+        if (! digits.containsAnyOf ("0123456789"))
+            return false;
+        v = digits.getDoubleValue();
+        return true;
     };
     addAndMakeVisible (valueLabel);
-}
-
-bool OptSensitivityKnob::applyTypedText (const juce::String& text)
-{
-    if (text.trim().equalsIgnoreCase ("flat"))
-    {
-        slider.setValue (0.0, juce::sendNotificationSync);
-        valueLabel.setText (getValueText(), juce::dontSendNotification);
-        return true;
-    }
-    const auto digits = text.retainCharacters ("0123456789.");
-    if (! digits.containsAnyOf ("0123456789"))
-        return false;
-    const auto range = slider.getRange();
-    slider.setValue (juce::jlimit (range.getStart(), range.getEnd(), digits.getDoubleValue()), juce::sendNotificationSync);
-    valueLabel.setText (getValueText(), juce::dontSendNotification);
-    return true;
 }
 
 void OptSensitivityKnob::resized()
@@ -229,7 +212,7 @@ void OptSensitivityKnob::paint (juce::Graphics& g)
 OptKnob::OptKnob (juce::AudioProcessorValueTreeState& state, const char* paramId, const juce::String& n,
                   std::vector<std::pair<float, juce::String>> scaleMarks, Formatter format)
     : name (n), marks (std::move (scaleMarks)), formatter (std::move (format)),
-      attachment (state, paramId, slider)
+      attachment (state, paramId, slider), valueLabel (slider, formatter, n)
 {
     auto* p = state.getParameter (paramId);
     slider.setDoubleClickReturnValue (true, p->convertFrom0to1 (p->getDefaultValue()));
@@ -238,37 +221,9 @@ OptKnob::OptKnob (juce::AudioProcessorValueTreeState& state, const char* paramId
     slider.setMouseDragSensitivity (220);
     slider.setTitle (name);
     slider.getProperties().set (Songsmith::UI::LookAndFeelBase::valueArcProperty, false);   // the printed scale shows the value
-    slider.onValueChange = [this] { valueLabel.setText (getValueText(), juce::dontSendNotification); repaint(); };
+    slider.onValueChange = [this] { valueLabel.refresh(); repaint(); };
     addAndMakeVisible (slider);
-
-    valueLabel.setText (getValueText(), juce::dontSendNotification);
-    valueLabel.setFont (juce::Font (numbers (Type::control)));
-    valueLabel.setJustificationType (juce::Justification::centred);
-    valueLabel.setColour (juce::Label::textColourId, Colours::text);
-    valueLabel.setColour (juce::Label::backgroundColourId, Colours::recess.withAlpha (0.9f));   // a recessed well: it can be typed into
-    valueLabel.setColour (juce::Label::backgroundWhenEditingColourId, Colours::recess);
-    valueLabel.setColour (juce::Label::textWhenEditingColourId, Colours::text);
-    valueLabel.setColour (juce::Label::outlineWhenEditingColourId, Songsmith::UI::Colours::edge);
-    valueLabel.setEditable (false, true, false);   // a click or double-click types a value; Enter applies it and Escape cancels
-    valueLabel.setTitle (name + " value");
-    valueLabel.setTooltip (name + ": click the number to type an exact value, then press Enter. Escape keeps the old value.");
-    valueLabel.onTextChange = [this]
-    {
-        if (! applyTypedText (valueLabel.getText()))
-            valueLabel.setText (getValueText(), juce::dontSendNotification);   // not a number: keep the old value
-    };
-    addAndMakeVisible (valueLabel);
-}
-
-bool OptKnob::applyTypedText (const juce::String& text)
-{
-    const auto digits = text.retainCharacters ("0123456789.-+");
-    if (! digits.containsAnyOf ("0123456789"))
-        return false;
-    const auto range = slider.getRange();
-    slider.setValue (juce::jlimit (range.getStart(), range.getEnd(), digits.getDoubleValue()), juce::sendNotificationSync);
-    valueLabel.setText (getValueText(), juce::dontSendNotification);   // shows the snapped, clamped value
-    return true;
+    addAndMakeVisible (valueLabel);   // audio-plugins#445: a plain label (it was a recessed box); double-click it to type a value
 }
 
 void OptKnob::resized()
@@ -663,6 +618,9 @@ void SongsmithOpticalLevellerEditor::refreshModel()
     outputPanel.setOnPlate (look.ink, look.inkDim);
     // audio-plugins#434: Sensitivity is printed on the plate in its ink, and is greyed out while Solid State is in use (that model ignores it).
     sensitivityKnob.title.setColour (juce::Label::textColourId, look.ink);
+    // audio-plugins#445: the value labels are plain text on the plate, so they are printed in its ink too.
+    for (auto* label : { &gainKnob.valueLabel, &peakReductionKnob.valueLabel, &sensitivityKnob.valueLabel })
+        label->setColour (juce::Label::textColourId, look.ink);
     sensitivityKnob.setEnabled (modelShown != (int) SongsmithOptical::Model::solidState);
     sensitivityKnob.repaint();
     content.repaint();

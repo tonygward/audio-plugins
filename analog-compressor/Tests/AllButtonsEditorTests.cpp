@@ -13,6 +13,7 @@
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
 #include "../../shared/Tests/SongsmithUpdateTests.h"
 #include "../../shared/Tests/SongsmithBeforeAfterTests.h"
+#include "../../shared/Tests/SongsmithKnobTests.h"
 #include "../../shared/Tests/SongsmithDropdownTests.h"
 #include "SongsmithWording.h"
 #include "FETPresets.h"
@@ -544,4 +545,6 @@ static SongsmithDiagnosticsTests sharedDiagnosticsTests { "FET" };
 static SongsmithGuidanceTests sharedGuidanceTests { "FET" };
 static SongsmithUpdateTests sharedUpdateTests { "FET" };
 static SongsmithBeforeAfterTests<SongsmithAnalogCompressorProcessor, SongsmithAnalogCompressorEditor> sharedBeforeAfterTests { "FET" };
+static SongsmithKnobTests<SongsmithAnalogCompressorProcessor, SongsmithAnalogCompressorEditor> sharedKnobTests { "FET" };   // audio-plugins#445, #447
+static SongsmithValueReadoutTests sharedValueReadoutTests { "FET" };
 static SongsmithDropdownTests<SongsmithAnalogCompressorProcessor, SongsmithAnalogCompressorEditor> sharedDropdownTests { "FET" };

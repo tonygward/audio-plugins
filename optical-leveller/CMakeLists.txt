@@ -96,6 +96,7 @@ if(OPT_BUILD_TESTS)
     target_sources(OpticalLevellerTests PRIVATE Tests/ReferenceTests.cpp Tests/OpticalLevellerTests.cpp Tests/EngineTests.cpp ${OPT_SOURCES})
     target_include_directories(OpticalLevellerTests PRIVATE Source)
     target_compile_definitions(OpticalLevellerTests PRIVATE
+        JUCE_MODAL_LOOPS_PERMITTED=1   # the knob tests run the message loop for a moment, as JUCE's text editor acts on Enter and Escape through it (audio-plugins#445)
         "SONGSMITH_REFERENCE_FILE=\"${CMAKE_CURRENT_SOURCE_DIR}/../shared/reference-measurements/optical-leveller.json\""   # audio-plugins#397
         ${OPT_DEFINITIONS}
         "JucePlugin_Name=\"${OPT_PRODUCT_NAME}\""

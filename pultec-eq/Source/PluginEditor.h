@@ -33,6 +33,9 @@ private:
     std::vector<std::pair<float, juce::String>> marks;
     Formatter formatter;
     juce::AudioProcessorValueTreeState::SliderAttachment attachment;
+
+public:
+    Songsmith::UI::KnobValueField valueField;   // audio-plugins#445: the value, a plain label; double-click to type one
 };
 
 // A row of buttons, one per frequency; the lit one is the choice. A press is one automation gesture.
@@ -94,6 +97,11 @@ private:
     juce::ParameterAttachment attachment;
     int selected = 0;
     bool updating = false;
+
+public:
+    // audio-plugins#445: the chosen frequency, a plain label in the gap under the knob; double-click it to type one ("100", "100 Hz" or "Off").
+    // A stepped knob takes the position whose printed name is nearest.
+    Songsmith::UI::KnobValueField valueField;
 };
 
 class SongsmithPassiveEQEditor : public juce::AudioProcessorEditor, private juce::Timer

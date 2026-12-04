@@ -15,6 +15,7 @@
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
 #include "../../shared/Tests/SongsmithUpdateTests.h"
 #include "../../shared/Tests/SongsmithBeforeAfterTests.h"
+#include "../../shared/Tests/SongsmithKnobTests.h"
 #include "../../shared/Tests/SongsmithConfigRowTests.h"
 #include "SongsmithWording.h"
 
@@ -999,6 +1000,8 @@ static SongsmithMeterColumnTests<SongsmithAnalogDeskProcessor, SongsmithAnalogDe
 static SongsmithGuidanceTests sharedGuidanceTests { "AnalogDeskPlugin" };
 static SongsmithUpdateTests sharedUpdateTests { "AnalogDeskPlugin" };
 static SongsmithBeforeAfterTests<SongsmithAnalogDeskProcessor, SongsmithAnalogDeskEditor> sharedBeforeAfterTests { "AnalogDeskPlugin" };
+static SongsmithKnobTests<SongsmithAnalogDeskProcessor, SongsmithAnalogDeskEditor> sharedKnobTests { "AnalogDeskPlugin" };   // audio-plugins#445, #447
+static SongsmithValueReadoutTests sharedValueReadoutTests { "AnalogDeskPlugin" };
 
 struct ConsoleRunner final : juce::UnitTestRunner
 {

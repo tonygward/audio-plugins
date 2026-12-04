@@ -85,10 +85,26 @@ The slightly bevelled look started on the compressor's knobs. It is subtle: cont
 - **Pressed (mouse down):** the pushed-in look in the off colour, 10 % darker.
 - **Hover:** the colour 8 % brighter. Nothing moves.
 - **Disabled:** flat, the colour at 45 %, the text at 50 %.
-- **Knobs:** a recessed ring (`recess`, darker at the top left, lighter at the bottom right); a cap (a plugin may give its caps its own finish through `drawKnobCap`, as the Optical Leveller's spun-metal caps match its faceplate; audio-plugins#386) 86 % of the radius (74 % when the ring shows a value arc) filled with a radial gradient from `panelLight` 25 % brighter at the top left to `panel` 40 % darker at the bottom right; a thin black outline at 50 %; a pointer in the knob's accent colour from 35 % to 90 % of the cap. Knobs without a printed scale show their value as an arc in the ring, from the centre for ranges that cross zero. Disabled knobs get a grey pointer.
+- **Knobs:** (see Knob finish and typed values, below) a recessed ring (`recess`, darker at the top left, lighter at the bottom right); a cap (a plugin may give its caps its own finish through `drawKnobCap`, as the Optical Leveller's spun-metal caps match its faceplate; audio-plugins#386) 86 % of the radius (74 % when the ring shows a value arc) filled with a radial gradient from `panelLight` 25 % brighter at the top left to `panel` 40 % darker at the bottom right; a thin black outline at 50 %; a pointer in the knob's accent colour from 35 % to 90 % of the cap. Knobs without a printed scale show their value as an arc in the ring, from the centre for ranges that cross zero. Disabled knobs get a grey pointer.
 - **Combo boxes, the EQ's preset name and value fields (wells):** `recess`, 35 % darker at the top over the first 10 px, a `shadow` outline, a `highlight` on the bottom edge, corners 4 px (3 px for slider value boxes). Combo boxes have a thin chevron in `textDim`.
 - **Bar sliders** (the EQ's Output and Scale): a well that fills with the value at 55 %, from zero for ranges that cross it.
 - **Faders** (the maximiser's Threshold and Output Ceiling): a 6 px well as the track, filled in the fader's colour (vertical faders from the top, like the L1's); a raised handle with the button bevel and a line in the fader's colour.
+
+### Knob finish and typed values (audio-plugins#445, #447)
+
+- **One finish for every rotary knob (#447):** the Analog Desk's straight-line finish, drawn by `LookAndFeelBase::drawKnobFinish` and applied to every cap by `drawKnobCap`: fine machining that runs out from the middle like the grain of a turned aluminium knob (never swirls or concentric rings, and not the panel's horizontal grain), a knurled rim and a small hub. The number of lines follows the knob's size, so small knobs stay crisp. A plugin may colour its caps (the Optical Leveller's follow its model's faceplate; an Analog Desk equaliser band tints its own) but the grain is the same everywhere. The shared test `SongsmithKnobTests` checks it for every plugin.
+- **A value is a plain label (#445):** under (or beside) every adjustable numeric knob the value is a plain label that blends into the panel, not a permanently visible box. **Double-click it** and it is replaced, in place, by a small recessed editor with the text selected. **Enter** commits, **Escape** cancels, and losing focus commits a valid value or puts the old one back. The editor sits inside the label's own bounds and is sized to the widest value it can show (sign, digits and unit, plus a little padding), so opening or closing it never moves anything and it is never an oversized box. It is `Songsmith::UI::ValueReadout` (`SongsmithValueReadout.h`); `KnobValueField` binds one to a slider, and the shared look and feel gives every slider's built-in value box the same readout.
+- **What can be typed:** a number with its unit or without it, a negative or decimal one, a real minus sign; a frequency as `2.5k`, `2.5 kHz`, or a bare number in the unit shown; a value shown as a percentage in the same scale; a stepped knob takes its step's own name ("Auto", "Off", "4:1") or the nearest step by the number in it; a plugin may add its own words ("Flat"). Text that is not a value is refused and the old one comes back (never read as zero); a number out of range stops at the end of the range; a typed value is one automation gesture, so Undo, the host and presets stay in step. Read-only meters and selectors that only choose a named option are not knobs and have no readout.
+
+| Before (Optical Leveller, swirled rings, boxed values) | After (the same finish on every knob, plain values) |
+|---|---|
+| ![Optical Leveller before](images/knobs-445-447/optical-before.png) | ![Optical Leveller after](images/knobs-445-447/optical-after.png) |
+
+| Analog Compressor | Songsmith Compressor | Typing a value (double-click, Enter) |
+|---|---|---|
+| ![Analog Compressor](images/knobs-445-447/analog-compressor-after.png) | ![Songsmith Compressor](images/knobs-445-447/compressor-after.png) | ![Editing a value](images/knobs-445-447/compressor-editing-a-value.png) |
+
+The Analog Desk, Bus Compressor, Passive EQ, Maximiser and Songsmith EQ are in [images/knobs-445-447](images/knobs-445-447). These are real renders from the test executables, not mock-ups.
 
 ## Accent colours
 

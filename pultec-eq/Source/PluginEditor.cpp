@@ -88,7 +88,7 @@ namespace
 PeqKnob::PeqKnob (juce::AudioProcessorValueTreeState& state, const char* paramId, const juce::String& l, const juce::String& title,
                   Marks scaleMarks, Formatter format)
     : label (l), marks (std::move (scaleMarks)), formatter (std::move (format)),
-      attachment (state, paramId, slider)
+      attachment (state, paramId, slider), valueField (slider, formatter, title)
 {
     auto* p = state.getParameter (paramId);
     slider.setDoubleClickReturnValue (true, p->convertFrom0to1 (p->getDefaultValue()));
@@ -97,13 +97,16 @@ PeqKnob::PeqKnob (juce::AudioProcessorValueTreeState& state, const char* paramId
     slider.setMouseDragSensitivity (220);
     slider.setTitle (title);
     slider.getProperties().set (Songsmith::UI::LookAndFeelBase::valueArcProperty, false);   // the printed scale shows the value
-    slider.onValueChange = [this] { repaint(); };
+    slider.onValueChange = [this] { valueField.refresh(); repaint(); };
     addAndMakeVisible (slider);
+    addAndMakeVisible (valueField);
 }
 
 void PeqKnob::resized()
 {
     auto r = getLocalBounds();
+    valueField.setBounds (r.removeFromBottom (20).withSizeKeepingCentre (juce::jmin (r.getWidth(), 110), 20));   // where the value was painted
+    r = getLocalBounds();
     r.removeFromTop (22);
     r.removeFromBottom (24);
     const int side = juce::jmin (r.getWidth(), r.getHeight());
@@ -117,9 +120,6 @@ void PeqKnob::paint (juce::Graphics& g)
     g.setColour (Colours::text);
     g.setFont (font (Type::heading, Weight::SemiBold));
     g.drawText (label, r.removeFromTop (20.0f), juce::Justification::centred);
-
-    g.setFont (numbers (Type::control));
-    g.drawText (getValueText(), r.removeFromBottom (20.0f), juce::Justification::centred);
 
     // Printed scale around the knob.
     const auto sb = slider.getBounds().toFloat();
@@ -148,8 +148,10 @@ PeqSteppedKnob::PeqSteppedKnob (juce::AudioProcessorValueTreeState& state, const
                       selected = juce::jlimit (0, juce::jmax (0, scale.size() - 1), juce::roundToInt (v));
                       const juce::ScopedValueSetter<bool> guard (updating, true);
                       slider.setValue ((double) selected, juce::dontSendNotification);
+                      valueField.refresh();
                       repaint();
-                  })
+                  }),
+      valueField (slider, [this] (float v) { return names[juce::jlimit (0, juce::jmax (0, names.size() - 1), juce::roundToInt (v))]; }, title)
 {
     jassert (scale.size() == names.size() && scale.size() > 1);
     slider.setRange (0.0, (double) (scale.size() - 1), 1.0);   // positions only: no continuous frequency
@@ -168,9 +170,11 @@ PeqSteppedKnob::PeqSteppedKnob (juce::AudioProcessorValueTreeState& state, const
     {
         if (! updating)
             attachment.setValueAsPartOfGesture ((float) juce::roundToInt (slider.getValue()));
+        valueField.refresh();
     };
     setTooltip (tooltip);
     addAndMakeVisible (slider);
+    addAndMakeVisible (valueField);
     attachment.sendInitialUpdate();
 }
 
@@ -180,6 +184,7 @@ void PeqSteppedKnob::resized()
     const auto r = getLocalBounds();
     const int side = juce::jmin (r.getWidth(), r.getHeight()) - 2 * 38;
     slider.setBounds (juce::Rectangle<int> (side, side).withCentre (r.getCentre().translated (0, 4)));
+    valueField.setBounds (juce::Rectangle<int> (72, 18).withCentre ({ slider.getBounds().getCentreX(), slider.getBottom() + 9 }));   // where the unit was printed
 }
 
 juce::Rectangle<float> PeqSteppedKnob::getStepBounds (int index) const
@@ -233,10 +238,7 @@ void PeqSteppedKnob::paint (juce::Graphics& g)
         g.setFont (numbers (Type::caption, on ? Weight::SemiBold : Weight::Medium));
         g.drawText (scale[i], getStepBounds (i), juce::Justification::centred);
     }
-    // The unit, in the gap under the knob.
-    g.setColour (Colours::textDim);
-    g.setFont (font (Type::caption, Weight::Medium));
-    g.drawText (unit, juce::Rectangle<float> (60.0f, 14.0f).withCentre ({ c.x, sb.getBottom() + 8.0f }), juce::Justification::centred);
+    // (The chosen frequency, with its unit, is the readout in the gap under the knob.)
 }
 
 //==============================================================================

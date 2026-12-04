@@ -2,6 +2,7 @@
 
 #include "SongsmithType.h"
 #include "SongsmithColours.h"
+#include "SongsmithValueReadout.h"
 
 namespace Songsmith::UI
 {
@@ -261,9 +262,10 @@ namespace Songsmith::UI
                         juce::jmax (2.0f, radius * 0.07f));
         }
 
-        // A knob's cap: dark, lit from the top left, with a thin dark outline. audio-plugins#386: a plugin may draw its own
-        // finish (the Optical Leveller's caps match its faceplate); the ring, the value arc and the pointer stay shared.
-        virtual void drawKnobCap (juce::Graphics& g, juce::Rectangle<float> cap, juce::Slider&)
+        // A knob's cap: dark, lit from the top left, with a thin dark outline, and (audio-plugins#447) the suite's one straight-line finish.
+        // audio-plugins#386: a plugin may colour its own cap (the Optical Leveller's match its faceplate) but draws the same finish; the
+        // ring, the value arc and the pointer stay shared.
+        virtual void drawKnobCap (juce::Graphics& g, juce::Rectangle<float> cap, juce::Slider& s)
         {
             const auto c = cap.getCentre();
             const float capR = cap.getWidth() * 0.5f;
@@ -272,6 +274,61 @@ namespace Songsmith::UI
             g.fillEllipse (cap);
             g.setColour (juce::Colours::black.withAlpha (0.5f));
             g.drawEllipse (cap, 1.0f);
+            drawKnobFinish (g, cap, s.isEnabled() ? 1.0f : 0.6f);
+        }
+
+        // audio-plugins#447: the finish every rotary knob in the suite shares, taken from the Analog Desk (audio-plugins#431): fine machining that
+        // runs out from the middle like the grain of a turned aluminium knob (straight lines, never swirls or concentric rings; it is not the
+        // horizontal brushed grain of the panel), and a knurled rim. Both are faint and sit under the pointer. The number of lines follows the
+        // knob's size, so a small knob stays crisp and legible instead of filling in.
+        static void drawKnobFinish (juce::Graphics& g, juce::Rectangle<float> cap, float alpha = 1.0f)
+        {
+            const auto c = cap.getCentre();
+            const float capR = cap.getWidth() * 0.5f;
+            const int lines = juce::jlimit (24, 90, 2 * juce::roundToInt (capR * 1.6f));   // 90 at the Analog Desk's size, fewer on small knobs
+            for (int i = 0; i < lines; ++i)
+            {
+                const float a = juce::MathConstants<float>::twoPi * (float) i / (float) lines;
+                g.setColour ((i % 2 == 0 ? juce::Colours::white : juce::Colours::black).withAlpha ((i % 2 == 0 ? 0.05f : 0.09f) * alpha));
+                g.drawLine ({ c.getPointOnCircumference (capR * 0.30f, a), c.getPointOnCircumference (capR * 0.88f, a) }, 0.6f);
+            }
+            const int ticks = juce::jlimit (16, 48, juce::roundToInt (capR * 1.6f));
+            for (int i = 0; i < ticks; ++i)
+            {
+                const float a = juce::MathConstants<float>::twoPi * ((float) i + 0.5f) / (float) ticks;
+                g.setColour (juce::Colours::white.withAlpha (0.16f * alpha));
+                g.drawLine ({ c.getPointOnCircumference (capR * 0.90f, a), c.getPointOnCircumference (capR * 0.99f, a) }, 0.9f);
+                g.setColour (juce::Colours::black.withAlpha (0.30f * alpha));
+                g.drawLine ({ c.getPointOnCircumference (capR * 0.90f, a + 0.03f), c.getPointOnCircumference (capR * 0.99f, a + 0.03f) }, 0.7f);
+            }
+            g.setColour (juce::Colours::black.withAlpha (0.35f * alpha));
+            g.drawEllipse (juce::Rectangle<float> (capR * 0.6f, capR * 0.6f).withCentre (c), 0.8f);   // the hub
+        }
+
+        // audio-plugins#445: every slider's value box is the suite's readout: a plain label that blends into the panel, and, on a double-click,
+        // a compact editor sized to the number it can show (see SongsmithValueReadout.h).
+        juce::Label* createSliderTextBox (juce::Slider& slider) override
+        {
+            auto* l = new ValueReadout();
+            const bool bar = slider.getSliderStyle() == juce::Slider::LinearBar || slider.getSliderStyle() == juce::Slider::LinearBarVertical;
+            l->setKeyboardType (juce::TextInputTarget::decimalKeyboard);
+            l->setColour (juce::Label::textColourId, slider.findColour (juce::Slider::textBoxTextColourId));
+            l->setColour (juce::Label::backgroundColourId, bar ? juce::Colours::transparentBlack : slider.findColour (juce::Slider::textBoxBackgroundColourId));
+            l->setColour (juce::Label::outlineColourId, slider.isRotary() ? juce::Colours::transparentBlack : slider.findColour (juce::Slider::textBoxOutlineColourId));
+            l->setColour (juce::TextEditor::textColourId, slider.findColour (juce::Slider::textBoxTextColourId));
+            l->setColour (juce::TextEditor::backgroundColourId, Colours::recess);
+            l->setColour (juce::TextEditor::outlineColourId, Colours::edge);
+            l->setColour (juce::TextEditor::highlightColourId, slider.findColour (juce::Slider::textBoxHighlightColourId));
+            l->acceptText = [&slider] (const juce::String& t) { return sliderTextLooksUsable (slider, t); };
+            l->expectedTexts = [&slider]
+            {
+                juce::StringArray t;
+                t.add (slider.getTextFromValue (slider.getMinimum()));
+                t.add (slider.getTextFromValue (slider.getMaximum()));
+                t.add (slider.getTextFromValue (slider.getValue()));
+                return t;
+            };
+            return l;
         }
 
         //==============================================================================
@@ -336,7 +393,10 @@ namespace Songsmith::UI
             auto* slider = dynamic_cast<juce::Slider*> (label.getParentComponent());
             const bool bar = slider != nullptr && (slider->getSliderStyle() == juce::Slider::LinearBar
                                                    || slider->getSliderStyle() == juce::Slider::LinearBarVertical);
-            const bool field = slider != nullptr && ! bar && slider->findColour (juce::Slider::textBoxOutlineColourId).getAlpha() > 0;
+            // audio-plugins#445: a rotary knob's value is a plain label that blends into the panel (it opens a small editor when double-clicked); only a
+            // fader's readout is still a recessed well.
+            const bool rotary = slider != nullptr && (slider->isRotary());
+            const bool field = slider != nullptr && ! bar && ! rotary && slider->findColour (juce::Slider::textBoxOutlineColourId).getAlpha() > 0;
             if (label.isBeingEdited() || ! (bar || field))
             {
                 LookAndFeel_V4::drawLabel (g, label);

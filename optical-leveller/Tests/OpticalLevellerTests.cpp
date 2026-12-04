@@ -17,6 +17,7 @@
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
 #include "../../shared/Tests/SongsmithUpdateTests.h"
 #include "../../shared/Tests/SongsmithBeforeAfterTests.h"
+#include "../../shared/Tests/SongsmithKnobTests.h"
 #include "SongsmithWording.h"
 
 namespace
@@ -1439,6 +1440,8 @@ static SongsmithMeterColumnTests<SongsmithOpticalLevellerProcessor, SongsmithOpt
 static SongsmithGuidanceTests sharedGuidanceTests { "OpticalLeveller" };
 static SongsmithUpdateTests sharedUpdateTests { "OpticalLeveller" };
 static SongsmithBeforeAfterTests<SongsmithOpticalLevellerProcessor, SongsmithOpticalLevellerEditor> sharedBeforeAfterTests { "OpticalLeveller" };
+static SongsmithKnobTests<SongsmithOpticalLevellerProcessor, SongsmithOpticalLevellerEditor> sharedKnobTests { "OpticalLeveller" };   // audio-plugins#445, #447
+static SongsmithValueReadoutTests sharedValueReadoutTests { "OpticalLeveller" };
 
 
 //==============================================================================
