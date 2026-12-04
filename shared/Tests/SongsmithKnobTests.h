@@ -42,9 +42,13 @@ namespace Songsmith::UI::Testing
     }
 
     // JUCE's text editor acts on Enter, Escape and losing focus through a queued message, so the queue is run before anything is checked.
-    inline void pump()
+    // With a readout, it waits until that readout's editor has closed (up to about a second), which is the sign that JUCE has acted on the key,
+    // however busy the machine is.
+    inline void pump (ValueReadout* waitFor = nullptr)
     {
         juce::MessageManager::getInstance()->runDispatchLoopUntil (40);
+        for (int i = 0; i < 50 && waitFor != nullptr && waitFor->getCurrentTextEditor() != nullptr; ++i)
+            juce::MessageManager::getInstance()->runDispatchLoopUntil (20);
     }
 
     // Types a value as the musician does: double-click, type, Enter. Returns the editor's bounds while it was open.
@@ -57,7 +61,7 @@ namespace Songsmith::UI::Testing
         const auto bounds = editor->getBounds();
         editor->setText (text, false);
         editor->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
-        pump();
+        pump (&readout);
         return bounds;
     }
 
@@ -206,7 +210,7 @@ public:
             {
                 editor2->setText ("not going to be used", false);
                 editor2->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
-                T::pump();
+                T::pump (readout);
             }
             expect (readout->getCurrentTextEditor() == nullptr, name + ": Escape closes the editor");
             expectWithinAbsoluteError (s->getValue(), beforeBad, 1.0e-9, name + ": and changes nothing");
@@ -248,7 +252,7 @@ public:
                                    name + ": sized to its widest value (" + juce::String (widest, 1) + " px of text), not to the room");
                 expectGreaterOrEqual (b.getWidth(), juce::jmin (ValueReadout::editorMinWidth, readout->getWidth()), name + ": but wide enough to type in");
                 ed->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
-                T::pump();
+                T::pump (readout);
             }
             expect (readout->getBounds() == labelBounds, name + ": closing it moves nothing");
         }
@@ -391,7 +395,7 @@ public:
                 expect (editor->getHighlightedRegion().getLength() == editor->getText().length(), "everything is selected, ready to type over");
                 editor->setText ("-9", false);
                 editor->keyPressed (juce::KeyPress (juce::KeyPress::returnKey));
-                T::pump();
+                T::pump (&f);
             }
             expect (f.getBounds() == label, "nothing moved");
             expectWithinAbsoluteError (s.getValue(), -9.0, 1.0e-9, "Enter commits");
@@ -401,7 +405,7 @@ public:
             {
                 e->setText ("+20", false);
                 e->keyPressed (juce::KeyPress (juce::KeyPress::escapeKey));
-                T::pump();
+                T::pump (&f);
             }
             expectWithinAbsoluteError (s.getValue(), -9.0, 1.0e-9, "Escape cancels");
             expectEquals (f.getText(), dbText (-9.0f));
@@ -411,7 +415,7 @@ public:
             {
                 e->setText ("+5.5", false);
                 e->focusLost (juce::Component::focusChangedDirectly);   // clicking elsewhere
-                T::pump();
+                T::pump (&f);
             }
             expect (f.getCurrentTextEditor() == nullptr, "losing focus closes the editor");
             expectWithinAbsoluteError (s.getValue(), 5.5, 1.0e-9, "and commits a valid value");
@@ -421,7 +425,7 @@ public:
             {
                 e->setText ("rubbish", false);
                 e->focusLost (juce::Component::focusChangedDirectly);
-                T::pump();
+                T::pump (&f);
             }
             expectWithinAbsoluteError (s.getValue(), 5.5, 1.0e-9, "an invalid value is not taken when focus is lost");
             expectEquals (f.getText(), dbText (5.5f), "and the old text is back");
