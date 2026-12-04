@@ -3,6 +3,11 @@
 Every Songsmith plugin, installer and release shares one version number, kept in the `VERSION` file. Each version has one release on the [Releases page](https://github.com/tonygward/audio-plugins/releases), tagged `vX.Y.Z`. Releases from before one shared version keep the tags they had (`v0.2.0` to `v0.4.0`, `compressor-v0.1.0`, `maximizer-v0.1.0`, `studio-v1.0.0`), and the plugin changelogs ([Songsmith EQ](eq/CHANGELOG.md), [Songsmith Maximiser](maximiser/CHANGELOG.md)) hold their earlier entries. Versions 1.1.0 to 1.3.8 came first: the suite was then renumbered to 0.5.0, which is why the numbers below 0.5.0 are higher.
 
 
+## Unreleased
+
+- **Songsmith Analog Compressor: Attack and Release now say which end is slow.** The left end of each scale reads "1 (Slow)" and the right end "7 (Fast)", because both knobs get faster as you turn them clockwise. The numbers in between are unchanged, and so is everything about the sound, your settings and your saved sessions. The tooltips now also give the nominal times at the two ends. You do not need to do anything.
+
+
 ## 0.5.108
 
 - **Every knob in every plugin now shows its value as plain text and lets you type one.** Double-click the number under a knob and a small box opens in place, with the number selected. Type a value (with or without its unit, negative or decimal numbers, `2.5k` for a frequency), then press Enter; Escape cancels, and clicking elsewhere keeps a good value and drops a bad one. A number that is too big or too small stops at the end of the knob's range, and text that is not a number is refused. This now covers the Analog Compressor's Input and Output, the Bus Compressor, the Passive EQ's knobs and its high-pass and low-pass frequencies, the Analog Desk, the Optical Leveller, the Songsmith Compressor, Songsmith EQ, the Maximiser and every Output Trim. The boxes that used to sit behind some of the numbers are gone, so the numbers blend into the panel, and the typing box is compact, sized to the number. Mouse adjustment and double-clicking the knob to reset it work as before. You do not need to do anything.

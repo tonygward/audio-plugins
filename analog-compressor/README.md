@@ -142,3 +142,13 @@ As on the 1176, **Input** and **Output** are two full-size knobs side by side. U
 | ![before](docs/images/acomp-370-before.png) | ![after](docs/images/acomp-370-after.png) | ![Set Levels](docs/images/acomp-370-set-levels.png) |
 
 Real screenshots at 200 %, rendered by the test executable.
+
+## Attack and Release say which end is slow (audio-plugins#446)
+
+Attack and Release are numbered 1 to 7 and both get **faster clockwise**. The two ends of each scale now say so: **1 (Slow)** at the left stop and **7 (Fast)** at the right, with the numbers 2 to 6 left as they were. The nominal times are the same as before: Attack 1 is about 800 microseconds and 7 about 20 microseconds; Release 1 is about 1.1 seconds and 7 about 50 ms. The labels are nominal: the model you choose (and Anniversary Edition's Slow Attack) changes the real time a little, but 1 stays the slowest and 7 the fastest in every model and mode (a test checks it). The tooltips say the same. This is a visual change only: no parameter value, range, default, automation, preset or sound changed.
+
+| Before | After |
+|---|---|
+| ![Before](docs/images/acomp-446-before.png) | ![After](docs/images/acomp-446-after.png) |
+
+Not yet verified in a DAW.

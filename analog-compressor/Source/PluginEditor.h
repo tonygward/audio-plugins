@@ -27,6 +27,11 @@ public:
     juce::Slider slider { juce::Slider::RotaryHorizontalVerticalDrag, juce::Slider::NoTextBox };
     juce::String getValueText() const { return formatter ((float) slider.getValue()); }
 
+    // audio-plugins#446: where each printed scale mark's text is drawn, in this component's coordinates (the tests check that none overlaps
+    // another or the value, and that all stay inside the knob's own area).
+    const std::vector<std::pair<float, juce::String>>& getMarks() const noexcept { return marks; }
+    juce::Rectangle<float> getMarkBounds (size_t index) const;
+
 private:
     juce::String name;
     std::vector<std::pair<float, juce::String>> marks;
