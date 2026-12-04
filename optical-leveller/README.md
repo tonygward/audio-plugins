@@ -189,7 +189,7 @@ These are Songsmith starting points chosen for gentle levelling, not manufacture
 
 ## Sensitivity is now a knob (audio-plugins#434)
 
-Limit Response, under Peak Reduction, was a black box that read "Flat" and did not look adjustable. It is now a small knob named **Sensitivity**, with its value beside it and a printed scale: Flat at the left end, 100 at the right. Double-click the knob to return it to Flat, or click the number to type a value (a number from 0 to 100, or the word Flat). It is greyed out when **Solid State** is selected, because that model ignores it, and it keeps its value for the other models.
+Limit Response, under Peak Reduction, was a black box that read "Flat" and did not look adjustable. It is now a small knob named **Sensitivity**, with its value beside it and a printed scale: Flat at the left end, 100 at the right. Double-click the knob to return it to Flat, or double-click the number to type a value (a number from 0 to 100, or the word Flat). It is greyed out when **Solid State** is selected, because that model ignores it, and it keeps its value for the other models.
 
 The scale shows the control's own amount, not a frequency. The control moves a zero and a pole in the side chain together (see [docs/engine.md](docs/engine.md)), so no single frequency describes it, and a frequency scale would be wrong. Nothing about the sound changed: the parameter, its range, automation, presets and saved sessions are exactly as before. (The parameter is still called Limit Response in your recording program's automation list; only the name on the plugin's own face changed.) The faceplate is 26 units taller to make room.
 

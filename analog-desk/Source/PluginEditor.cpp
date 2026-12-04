@@ -94,7 +94,7 @@ namespace
 //==============================================================================
 DeskKnob::DeskKnob (juce::AudioProcessorValueTreeState& state, const char* paramId, const juce::String& name, const juce::String& title,
                     Formatter format)
-    : shownName (name), formatter (std::move (format)), attachment (state, paramId, slider)
+    : shownName (name), formatter (std::move (format)), attachment (state, paramId, slider), valueField (slider, formatter, title)
 {
     auto* p = state.getParameter (paramId);
     slider.setDoubleClickReturnValue (true, p->convertFrom0to1 (p->getDefaultValue()));
@@ -102,13 +102,16 @@ DeskKnob::DeskKnob (juce::AudioProcessorValueTreeState& state, const char* param
                                 juce::degreesToRadians (135.0f) + juce::MathConstants<float>::twoPi, true);
     slider.setMouseDragSensitivity (220);
     slider.setTitle (title);
-    slider.onValueChange = [this] { repaint(); };
+    slider.onValueChange = [this] { valueField.refresh(); repaint(); };
     addAndMakeVisible (slider);
+    addAndMakeVisible (valueField);
 }
 
 void DeskKnob::resized()
 {
     auto r = getLocalBounds();
+    valueField.setBounds (r.removeFromBottom (22).withSizeKeepingCentre (juce::jmin (r.getWidth(), 96), 22));   // where the value was painted
+    r = getLocalBounds();
     r.removeFromTop (20);
     r.removeFromBottom (22);
     const int side = juce::jmin (r.getWidth() - 20, r.getHeight());
@@ -122,8 +125,6 @@ void DeskKnob::paint (juce::Graphics& g)
     g.setFont (font (Type::control, Weight::SemiBold));
     g.drawText (shownName, r.removeFromTop (20.0f), juce::Justification::centred);
 
-    g.setFont (numbers (Type::control));
-    g.drawText (getValueText(), r.removeFromBottom (22.0f), juce::Justification::centred);
 }
 
 //==============================================================================

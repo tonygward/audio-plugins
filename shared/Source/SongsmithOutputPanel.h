@@ -101,6 +101,10 @@ namespace Songsmith::UI
             addAndMakeVisible (autoGain);
         }
 
+        // audio-plugins#445: the trim's value box is made when the knob is, before the editor's look and feel is in place; when the panel
+        // joins the editor the knob asks for it again, so its value box is the suite's readout like every other knob's.
+        void parentHierarchyChanged() override { trim.sendLookAndFeelChange(); }
+
         bool hasReduction() const noexcept { return meters.hasReduction(); }
         MeterColumn& getMeters() noexcept { return meters; }
         juce::Slider& getTrim() noexcept { return trim; }

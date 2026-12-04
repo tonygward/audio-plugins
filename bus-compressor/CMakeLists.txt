@@ -96,6 +96,7 @@ if(BUS_BUILD_TESTS)
     target_sources(BusCompressorTests PRIVATE Tests/ReferenceTests.cpp Tests/BusCompressorTests.cpp Tests/EngineTests.cpp ${BUS_SOURCES})
     target_include_directories(BusCompressorTests PRIVATE Source)
     target_compile_definitions(BusCompressorTests PRIVATE
+        JUCE_MODAL_LOOPS_PERMITTED=1   # the knob tests run the message loop for a moment, as JUCE's text editor acts on Enter and Escape through it (audio-plugins#445)
         "SONGSMITH_REFERENCE_FILE=\"${CMAKE_CURRENT_SOURCE_DIR}/../shared/reference-measurements/bus-compressor.json\""   # audio-plugins#397
         ${BUS_DEFINITIONS}
         "JucePlugin_Name=\"${BUS_PRODUCT_NAME}\""

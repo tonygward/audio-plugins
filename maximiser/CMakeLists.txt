@@ -97,6 +97,7 @@ if(MAX_BUILD_TESTS)
     target_sources(MaximiserTests PRIVATE Tests/ReferenceTests.cpp Tests/MaximiserTests.cpp ${MAX_SOURCES})
     target_include_directories(MaximiserTests PRIVATE Source)
     target_compile_definitions(MaximiserTests PRIVATE
+        JUCE_MODAL_LOOPS_PERMITTED=1   # the knob tests run the message loop for a moment, as JUCE's text editor acts on Enter and Escape through it (audio-plugins#445)
         "SONGSMITH_REFERENCE_FILE=\"${CMAKE_CURRENT_SOURCE_DIR}/../shared/reference-measurements/maximiser.json\""   # audio-plugins#397
         ${MAX_DEFINITIONS}
         "JucePlugin_Name=\"${MAX_PRODUCT_NAME}\""

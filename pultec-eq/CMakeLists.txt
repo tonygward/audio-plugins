@@ -97,6 +97,7 @@ if(PEQ_BUILD_TESTS)
     target_sources(PassiveEQTests PRIVATE Tests/ReferenceTests.cpp Tests/PassiveEQTests.cpp Tests/EngineTests.cpp Tests/CircuitTests.cpp ${PEQ_SOURCES})
     target_include_directories(PassiveEQTests PRIVATE Source)
     target_compile_definitions(PassiveEQTests PRIVATE
+        JUCE_MODAL_LOOPS_PERMITTED=1   # the knob tests run the message loop for a moment, as JUCE's text editor acts on Enter and Escape through it (audio-plugins#445)
         "SONGSMITH_REFERENCE_FILE=\"${CMAKE_CURRENT_SOURCE_DIR}/../shared/reference-measurements/passive-eq.json\""   # audio-plugins#397
         ${PEQ_DEFINITIONS}
         "JucePlugin_Name=\"${PEQ_PRODUCT_NAME}\""

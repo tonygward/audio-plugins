@@ -86,6 +86,7 @@ SongsmithMaximiserAudioProcessorEditor::SongsmithMaximiserAudioProcessorEditor (
             juce::ignoreUnused (isThreshold);
         };
         content.addAndMakeVisible (s);
+        s.sendLookAndFeelChange();   // audio-plugins#445: its value box was made before the editor's look and feel reached it; ask again, so it is the suite's readout
     };
     setupFader (thresholdSlider, MaxColours::threshold, Max::thresholdId, true);
     setupFader (ceilingSlider, MaxColours::ceiling, Max::ceilingId, false);
@@ -110,6 +111,7 @@ SongsmithMaximiserAudioProcessorEditor::SongsmithMaximiserAudioProcessorEditor (
     releaseSlider.valueFromTextFunction = [] (const juce::String& text) { return text.retainCharacters ("0123456789.").getDoubleValue(); };
     releaseSlider.updateText();
     content.addAndMakeVisible (releaseSlider);
+    releaseSlider.sendLookAndFeelChange();   // audio-plugins#445: as the faders above
 
     autoReleaseButton.setClickingTogglesState (true);
     autoReleaseButton.setTooltip ("Auto Release: fast recovery after short peaks, slower and steadier on dense material");

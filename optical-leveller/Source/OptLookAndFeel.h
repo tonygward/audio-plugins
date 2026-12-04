@@ -83,8 +83,8 @@ namespace Opt::UI
         int getModel() const noexcept { return modelIndex; }
         const ModelLook& getLook() const noexcept { return look; }
 
-        // audio-plugins#386, #391: the knob caps are spun metal in the faceplate's own colour: lit from the top left, fine
-        // concentric machining rings, a bevelled rim. Silver caps on Silver, grey on Grey, black on Solid State.
+        // audio-plugins#386, #391: the knob caps are metal in the faceplate's own colour: lit from the top left, the suite's fine
+        // straight-line machining (audio-plugins#447), a bevelled rim. Silver caps on Silver, grey on Grey, black on Solid State.
         void drawKnobCap (juce::Graphics& g, juce::Rectangle<float> cap, juce::Slider& s) override
         {
             const auto c = cap.getCentre();
@@ -102,14 +102,9 @@ namespace Opt::UI
                                                      look.plateBottom.darker (0.18f), c.x + r * 0.6f, c.y + r * 0.8f, true));
             g.fillEllipse (face);
 
-            // Concentric machining rings, lighter and darker in turn, so the cap reads as metal.
+            // audio-plugins#447: the suite's straight-line finish (shared with every other plugin) in place of the concentric rings.
             const float fr = face.getWidth() * 0.5f;
-            for (float k = 0.18f; k < 0.98f; k += 0.075f)
-            {
-                const bool light = ((int) (k * 100.0f) / 7) % 2 == 0;
-                g.setColour ((light ? juce::Colours::white : juce::Colours::black).withAlpha ((light ? 0.07f : 0.06f) * alpha));
-                g.drawEllipse (juce::Rectangle<float> (fr * 2.0f * k, fr * 2.0f * k).withCentre (c), 0.7f);
-            }
+            drawKnobFinish (g, cap, alpha);
             // A sheen across the top left, as metal catches the light.
             g.setGradientFill (juce::ColourGradient (juce::Colours::white.withAlpha (0.22f * alpha), c.x - fr * 0.5f, c.y - fr * 0.6f,
                                                      juce::Colours::transparentWhite, c.x + fr * 0.2f, c.y + fr * 0.2f, true));

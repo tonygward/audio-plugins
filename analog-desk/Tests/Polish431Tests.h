@@ -111,7 +111,23 @@ public:
                             ++n;
                 return n;
             };
-            expect (differs (draw (plain, true), draw (plain, false)) > 300, "fine machining and a knurled rim are drawn");
+            // audio-plugins#447: the finish is the suite's shared one, drawn by the base class, so the Desk's cap is the same as everyone's.
+            expectEquals (differs (draw (plain, true), draw (plain, false)), 0, "the Desk's cap is the suite's shared one");
+            {
+                juce::Image blank (juce::Image::ARGB, 80, 80, true);
+                const juce::Colour grey (0xff808080);
+                {
+                    juce::Graphics g (blank);
+                    g.fillAll (grey);
+                    Songsmith::UI::LookAndFeelBase::drawKnobFinish (g, { 4.0f, 4.0f, 72.0f, 72.0f });
+                }
+                int drawn = 0;
+                for (int y = 0; y < 80; ++y)
+                    for (int x = 0; x < 80; ++x)
+                        if (blank.getPixelAt (x, y) != grey)
+                            ++drawn;
+                expect (drawn > 300, "fine machining and a knurled rim are drawn");
+            }
             expect (differs (draw (plain, false), draw (band, false)) > 300, "the band's colour is drawn on top");
             const auto img = draw (band, false);
             int redness = -255;   // the most red anywhere down the top of the cap, where the ring and the rim are

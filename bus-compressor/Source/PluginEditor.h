@@ -34,6 +34,9 @@ private:
     Formatter formatter;
     float dialSize = 0.58f;
     juce::AudioProcessorValueTreeState::SliderAttachment attachment;
+
+public:
+    Songsmith::UI::KnobValueField valueField;   // audio-plugins#445: the value, a plain label; double-click to type one (a stepped knob takes the nearest step)
 };
 
 class SongsmithBusCompressorEditor : public juce::AudioProcessorEditor, private juce::Timer

@@ -93,7 +93,7 @@ namespace
 FETKnob::FETKnob (juce::AudioProcessorValueTreeState& state, const char* paramId, const juce::String& n,
                   std::vector<std::pair<float, juce::String>> scaleMarks, Formatter format)
     : name (n), marks (std::move (scaleMarks)), formatter (std::move (format)),
-      attachment (state, paramId, slider)
+      attachment (state, paramId, slider), valueField (slider, formatter, n)
 {
     auto* p = state.getParameter (paramId);
     slider.setDoubleClickReturnValue (true, p->convertFrom0to1 (p->getDefaultValue()));
@@ -102,13 +102,16 @@ FETKnob::FETKnob (juce::AudioProcessorValueTreeState& state, const char* paramId
     slider.setMouseDragSensitivity (220);
     slider.setTitle (name);
     slider.getProperties().set (Songsmith::UI::LookAndFeelBase::valueArcProperty, false);   // the printed scale shows the value
-    slider.onValueChange = [this] { repaint(); };
+    slider.onValueChange = [this] { valueField.refresh(); repaint(); };
     addAndMakeVisible (slider);
+    addAndMakeVisible (valueField);
 }
 
 void FETKnob::resized()
 {
     auto r = getLocalBounds();
+    valueField.setBounds (r.removeFromBottom (20).withSizeKeepingCentre (juce::jmin (r.getWidth(), 110), 20));   // where the value was painted
+    r = getLocalBounds();
     r.removeFromTop (22);
     r.removeFromBottom (24);
     const int side = juce::jmin (r.getWidth(), r.getHeight());
@@ -122,9 +125,6 @@ void FETKnob::paint (juce::Graphics& g)
     g.setColour (Colours::text);
     g.setFont (font (Type::heading, Weight::SemiBold));
     g.drawText (name, r.removeFromTop (20.0f), juce::Justification::centred);
-
-    g.setFont (numbers (Type::control));
-    g.drawText (getValueText(), r.removeFromBottom (20.0f), juce::Justification::centred);
 
     // Printed scale around the knob.
     const auto sb = slider.getBounds().toFloat();

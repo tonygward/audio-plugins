@@ -32,6 +32,9 @@ private:
     std::vector<std::pair<float, juce::String>> marks;
     Formatter formatter;
     juce::AudioProcessorValueTreeState::SliderAttachment attachment;
+
+public:
+    Songsmith::UI::KnobValueField valueField;   // audio-plugins#445: the value, a plain label; double-click to type one
 };
 
 // ACOMP-16: Ignore Below as a horizontal slider. Row one: the name at the left, an editable live readout at the

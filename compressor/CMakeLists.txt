@@ -96,6 +96,7 @@ if(COMP_BUILD_TESTS)
     target_sources(CompressorTests PRIVATE Tests/CompressorTests.cpp Tests/EngineTests.cpp ${COMP_SOURCES})
     target_include_directories(CompressorTests PRIVATE Source)
     target_compile_definitions(CompressorTests PRIVATE
+        JUCE_MODAL_LOOPS_PERMITTED=1   # the knob tests run the message loop for a moment, as JUCE's text editor acts on Enter and Escape through it (audio-plugins#445)
         ${COMP_DEFINITIONS}
         "JucePlugin_Name=\"${COMP_PRODUCT_NAME}\""
         "JucePlugin_Manufacturer=\"${COMP_COMPANY_NAME}\""

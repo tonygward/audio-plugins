@@ -100,33 +100,12 @@ namespace Desk::UI
             }
         }
 
-        // A little tactile detail on every cap: fine machining that runs out from the middle like the grain of a turned aluminium knob (it is not
-        // the horizontal brushed grain of the panel), and a knurled rim. Both are faint and sit under the pointer, which stays plain.
+        // audio-plugins#431, #447: the tactile finish (radial machining, knurled rim, hub) is the suite's shared one, drawn by the base class; the Desk
+        // adds only an equaliser band's colour.
         void drawKnobCap (juce::Graphics& g, juce::Rectangle<float> cap, juce::Slider& s) override
         {
             LookAndFeelBase::drawKnobCap (g, cap, s);
-            const auto c = cap.getCentre();
             const float capR = cap.getWidth() * 0.5f;
-
-            // Fine radial machining: 90 hairlines, alternately lit and shaded, from a small hub to the rim.
-            for (int i = 0; i < 90; ++i)
-            {
-                const float a = juce::MathConstants<float>::twoPi * (float) i / 90.0f;
-                g.setColour ((i % 2 == 0 ? juce::Colours::white : juce::Colours::black).withAlpha (i % 2 == 0 ? 0.05f : 0.09f));
-                g.drawLine ({ c.getPointOnCircumference (capR * 0.30f, a), c.getPointOnCircumference (capR * 0.88f, a) }, 0.6f);
-            }
-            // The knurled rim: short ticks round the edge.
-            for (int i = 0; i < 48; ++i)
-            {
-                const float a = juce::MathConstants<float>::twoPi * ((float) i + 0.5f) / 48.0f;
-                g.setColour (juce::Colours::white.withAlpha (0.16f));
-                g.drawLine ({ c.getPointOnCircumference (capR * 0.90f, a), c.getPointOnCircumference (capR * 0.99f, a) }, 0.9f);
-                g.setColour (juce::Colours::black.withAlpha (0.30f));
-                g.drawLine ({ c.getPointOnCircumference (capR * 0.90f, a + 0.03f), c.getPointOnCircumference (capR * 0.99f, a + 0.03f) }, 0.7f);
-            }
-            // The hub.
-            g.setColour (juce::Colours::black.withAlpha (0.35f));
-            g.drawEllipse (juce::Rectangle<float> (capR * 0.6f, capR * 0.6f).withCentre (c), 0.8f);
 
             // The band's colour: a faint tint over the face and a ring inside the rim, so a band's three knobs read as a group at any setting.
             if ((bool) s.getProperties().getWithDefault (bandRimProperty, false))

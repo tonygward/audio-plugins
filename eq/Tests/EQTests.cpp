@@ -22,6 +22,7 @@
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
 #include "../../shared/Tests/SongsmithUpdateTests.h"
 #include "../../shared/Tests/SongsmithBeforeAfterTests.h"
+#include "../../shared/Tests/SongsmithKnobTests.h"
 #include "../../shared/Tests/SongsmithDropdownTests.h"
 #include "../../shared/Tests/SongsmithConfigRowTests.h"
 #include "SongsmithWording.h"
@@ -6666,6 +6667,8 @@ static SongsmithDiagnosticsTests sharedDiagnosticsTests { "EQ" };
 static SongsmithGuidanceTests sharedGuidanceTests { "EQ" };
 static SongsmithUpdateTests sharedUpdateTests { "EQ" };
 static SongsmithBeforeAfterTests<SongsmithEQAudioProcessor, SongsmithEQAudioProcessorEditor> sharedBeforeAfterTests { "EQ" };
+static SongsmithKnobTests<SongsmithEQAudioProcessor, SongsmithEQAudioProcessorEditor> sharedKnobTests { "EQ" };   // audio-plugins#445, #447
+static SongsmithValueReadoutTests sharedValueReadoutTests { "EQ" };
 static SongsmithDropdownTests<SongsmithEQAudioProcessor, SongsmithEQAudioProcessorEditor> sharedDropdownTests { "EQ" };
 static DiagnosticsTests diagnosticsTests;
 static RenameTests renameTests;

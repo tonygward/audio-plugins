@@ -16,6 +16,7 @@
 #include "../../shared/Tests/SongsmithGuidanceTests.h"
 #include "../../shared/Tests/SongsmithUpdateTests.h"
 #include "../../shared/Tests/SongsmithBeforeAfterTests.h"
+#include "../../shared/Tests/SongsmithKnobTests.h"
 #include "SongsmithWording.h"
 
 namespace
@@ -1174,6 +1175,8 @@ static SongsmithMeterColumnTests<SongsmithBusCompressorProcessor, SongsmithBusCo
 static SongsmithGuidanceTests sharedGuidanceTests { "BusCompressor" };
 static SongsmithUpdateTests sharedUpdateTests { "BusCompressor" };
 static SongsmithBeforeAfterTests<SongsmithBusCompressorProcessor, SongsmithBusCompressorEditor> sharedBeforeAfterTests { "BusCompressor" };
+static SongsmithKnobTests<SongsmithBusCompressorProcessor, SongsmithBusCompressorEditor> sharedKnobTests { "BusCompressor" };   // audio-plugins#445, #447
+static SongsmithValueReadoutTests sharedValueReadoutTests { "BusCompressor" };
 
 
 //==============================================================================
