@@ -17,11 +17,13 @@ namespace
         return juce::String (seconds, 2) + " s";
     }
 
+    // audio-plugins#446: Attack and Release are numbered 1 to 7 and both get FASTER clockwise, so the two ends say so: "1 (Slow)" at the
+    // left stop and "7 (Fast)" at the right. The numbers between stay as they were.
     std::vector<std::pair<float, juce::String>> knobMarks()
     {
         std::vector<std::pair<float, juce::String>> m;
         for (int i = 1; i <= 7; ++i)
-            m.push_back ({ (float) i, juce::String (i) });
+            m.push_back ({ (float) i, i == 1 ? juce::String ("1 (Slow)") : i == 7 ? juce::String ("7 (Fast)") : juce::String (i) });
         return m;
     }
 
@@ -133,15 +135,29 @@ void FETKnob::paint (juce::Graphics& g)
     const auto params = slider.getRotaryParameters();
     const auto range = slider.getNormalisableRange();
     g.setFont (numbers (Type::caption, Weight::Medium));
-    for (const auto& [value, label] : marks)
+    for (size_t i = 0; i < marks.size(); ++i)
     {
-        const float pos = (float) range.convertTo0to1 (value);
+        const float pos = (float) range.convertTo0to1 (marks[i].first);
         const float angle = params.startAngleRadians + pos * (params.endAngleRadians - params.startAngleRadians);
         g.setColour (Colours::textDim);
         g.drawLine ({ c.getPointOnCircumference (radius + 2.0f, angle), c.getPointOnCircumference (radius + 6.0f, angle) }, 1.2f);
-        const auto t = c.getPointOnCircumference (radius + 18.0f, angle);
-        g.drawText (label, juce::Rectangle<float> (24.0f, 14.0f).withCentre (t), juce::Justification::centred);
+        g.drawText (marks[i].second, getMarkBounds (i), juce::Justification::centred);
     }
+}
+
+// The text of a scale mark sits just outside its tick, centred on it, exactly as wide as its text, so a longer one ("1 (Slow)") is never squeezed.
+juce::Rectangle<float> FETKnob::getMarkBounds (size_t index) const
+{
+    const auto sb = slider.getBounds().toFloat();
+    const auto c = sb.getCentre();
+    const float radius = sb.getWidth() * 0.5f;
+    const auto params = slider.getRotaryParameters();
+    const float pos = (float) slider.getNormalisableRange().convertTo0to1 (marks[index].first);
+    const float angle = params.startAngleRadians + pos * (params.endAngleRadians - params.startAngleRadians);
+    juce::GlyphArrangement glyphs;
+    glyphs.addLineOfText (numbers (Type::caption, Weight::Medium), marks[index].second, 0.0f, 0.0f);
+    const float width = std::ceil (glyphs.getBoundingBox (0, -1, false).getWidth()) + 2.0f;
+    return juce::Rectangle<float> (width, 14.0f).withCentre (c.getPointOnCircumference (radius + 18.0f, angle));
 }
 
 //==============================================================================
@@ -816,13 +832,15 @@ void SongsmithAnalogCompressorEditor::advanceMeter (float seconds)
 juce::String SongsmithAnalogCompressorEditor::attackTooltip()
 {
     return "Attack: how quickly compression starts when the sound gets louder. Turn clockwise to make it faster "
-           "(higher numbers, shorter times). Double-click for the default.";
+           "(higher numbers, shorter times): 1 is the slowest, about 800 microseconds, and 7 is the fastest, about 20 microseconds. "
+           "The model you choose changes the real time a little. Double-click for the default.";
 }
 
 juce::String SongsmithAnalogCompressorEditor::releaseTooltip()
 {
     return "Release: how quickly compression lets go when the sound gets quieter. Turn clockwise to make it faster "
-           "(higher numbers, shorter times). Double-click for the default.";
+           "(higher numbers, shorter times): 1 is the slowest, about 1.1 seconds, and 7 is the fastest, about 50 ms. "
+           "The model you choose changes the real time a little. Double-click for the default.";
 }
 
 juce::String SongsmithAnalogCompressorEditor::levelsMessageFor (const Calibration::Result& r, float targetDb)

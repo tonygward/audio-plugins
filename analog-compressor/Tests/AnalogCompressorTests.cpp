@@ -1535,6 +1535,8 @@ static CalibrationTests calibrationTests;
 static CalibrationEditorTests calibrationEditorTests;
 #include "LevelTargetTests.h"   // audio-plugins#432
 static LevelTargetTests levelTargetTests;
+#include "KnobLabelTests.h"   // audio-plugins#446
+static KnobLabelTests knobLabelTests;
 
 // ACOMP-10: switchable models.
 #include "ModelTests.h"
