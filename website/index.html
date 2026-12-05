@@ -1,0 +1,804 @@
+<!doctype html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Songsmith Plugins</title>
+<meta name="description" content="Songsmith Plugins: an EQ, two compressors and a maximiser for musicians who record and mix their own music. Clear controls, plain words, Windows and macOS.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Sora:wght@400;500;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns=%27http://www.w3.org/2000/svg%27 viewBox=%270 0 64 64%27%3E%3Cpath d=%27M47 15c-5-5-22-6-27 2-4 7 4 11 12 14 9 3 17 7 13 15-4 8-22 8-29 2%27 fill=%27none%27 stroke=%27%23f2c94c%27 stroke-width=%278%27 stroke-linecap=%27round%27/%3E%3C/svg%3E">
+<style>
+/* Layout: a studio console at night. One wide "graph" hero, then each plugin as its own lit channel, alternating sides. Dark by design, like the editors themselves. */
+:root {
+  /* Colour: the plugins' own neutrals, plus each plugin's accent */
+  --ground: #16171b;
+  --panel: #1e2024;
+  --panel-hi: #2b2d32;
+  --recess: #121417;
+  --edge: #30343b;
+  --text: #e7e6e3;
+  --dim: #9a9b97;
+  --yellow: #f2c94c;
+  --amber: #e8a33d;
+  --teal: #3ddbc4;
+  --violet: #a07cf0;
+  --blue: #5b8def;
+  --ink-on-accent: #1a1608;
+
+  /* Type */
+  --display: "Sora", "Inter", system-ui, sans-serif;
+  --body: "Inter", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --mono: "IBM Plex Mono", ui-monospace, "Cascadia Mono", Consolas, monospace;
+
+  --step--1: 0.8125rem;
+  --step-0: 1rem;
+  --step-1: 1.1875rem;
+  --step-2: 1.5rem;
+  --step-3: clamp(1.75rem, 1.3rem + 1.6vw, 2.25rem);
+  --step-4: clamp(2.25rem, 1.4rem + 3.6vw, 4rem);
+
+  --wrap: 1180px;
+  --radius: 10px;
+  color-scheme: dark;
+}
+
+* { box-sizing: border-box; }
+body { margin: 0; }
+img { max-width: 100%; }
+html { scroll-behavior: smooth; }
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+body {
+  background: var(--ground);
+  color: var(--text);
+  font-family: var(--body);
+  font-size: var(--step-0);
+  line-height: 1.6;
+  -webkit-font-smoothing: antialiased;
+}
+body::before {
+  content: ""; position: fixed; inset: 0 0 auto;
+  height: env(safe-area-inset-top, 0px); z-index: 10;
+  background: rgba(22, 23, 27, 0.92);
+}
+a { color: inherit; }
+:focus-visible { outline: 2px solid var(--yellow); outline-offset: 3px; border-radius: 4px; }
+h1, h2, h3 { font-family: var(--display); font-weight: 600; letter-spacing: -0.02em; text-wrap: balance; margin: 0; }
+p { margin: 0; }
+
+.wrap {
+  max-width: var(--wrap); margin: 0 auto;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+
+/* ---------- Header ---------- */
+.site-header {
+  position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20;
+  background: rgba(22, 23, 27, 0.92);
+  backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  border-bottom: 1px solid var(--edge);
+}
+.site-header .wrap { display: flex; align-items: center; gap: 24px; padding-block: 12px; }
+.brand { display: flex; align-items: center; gap: 10px; text-decoration: none; }
+.brand svg { width: 34px; height: 34px; flex: none; }
+.brand-name { font-family: var(--display); font-weight: 600; font-size: 1.125rem; letter-spacing: -0.01em; }
+.brand-name span { font-weight: 400; color: var(--dim); }
+.nav { display: flex; gap: 22px; margin-left: auto; align-items: center; }
+.nav a { text-decoration: none; color: var(--dim); font-size: 0.9375rem; font-weight: 500; }
+.nav a:hover { color: var(--text); }
+.nav .btn { color: var(--ink-on-accent); }
+@media (max-width: 760px) { .nav a:not(.btn) { display: none; } }
+
+/* ---------- Buttons (raised, lit from top left, like the editors) ---------- */
+.btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  padding: 11px 18px; border-radius: 8px;
+  font-weight: 600; font-size: 0.9375rem; text-decoration: none; line-height: 1.2;
+  border: 1px solid rgba(0,0,0,0.5);
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.18), 0 1px 2px rgba(0,0,0,0.5);
+  transition: transform 0.12s ease, filter 0.12s ease;
+}
+.btn:hover { filter: brightness(1.06); }
+.btn:active { transform: translateY(1px); box-shadow: inset 0 1px 3px rgba(0,0,0,0.4); }
+.btn-accent { background: linear-gradient(180deg, #f6d66e, #d8ad31); color: var(--ink-on-accent); }
+.btn-plain { background: linear-gradient(180deg, #34363c, var(--panel-hi)); color: var(--text); }
+.btn small { display: block; font-weight: 500; font-size: 0.75rem; opacity: 0.75; }
+.btn svg { width: 18px; height: 18px; flex: none; }
+.btn-sm { padding: 8px 14px; }
+
+/* ---------- Hero ---------- */
+.hero { padding-block: 64px 0; position: relative; overflow: hidden; }
+.hero::before {
+  content: ""; position: absolute; inset: -20% -10% auto; height: 80%;
+  background: radial-gradient(60% 60% at 30% 30%, rgba(242,201,76,0.09), transparent 70%),
+              radial-gradient(50% 60% at 80% 20%, rgba(160,124,240,0.08), transparent 70%);
+  pointer-events: none;
+}
+.hero-text { position: relative; display: grid; gap: 22px; max-width: 760px; }
+.eyebrow {
+  font-family: var(--mono); font-size: var(--step--1); color: var(--dim);
+  letter-spacing: 0.02em; display: flex; flex-wrap: wrap; gap: 8px 14px; align-items: center;
+}
+.pill {
+  display: inline-flex; align-items: center; gap: 7px;
+  padding: 3px 10px; border-radius: 999px;
+  border: 1px solid var(--edge); background: var(--recess); color: var(--text);
+}
+.pill i { width: 7px; height: 7px; border-radius: 50%; background: var(--teal); box-shadow: 0 0 8px var(--teal); }
+.hero h1 { font-size: var(--step-4); line-height: 1.05; letter-spacing: -0.035em; }
+.hero h1 em { font-style: normal; color: var(--yellow); }
+.lede { font-size: var(--step-1); color: #c9c8c4; max-width: 62ch; line-height: 1.55; }
+.cta-row { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+.cta-note { font-size: var(--step--1); color: var(--dim); }
+
+.graph-frame {
+  position: relative; margin-top: 48px;
+  border: 1px solid var(--edge); border-bottom: 0;
+  border-radius: 14px 14px 0 0;
+  background: linear-gradient(180deg, #1b1d22, var(--recess));
+  box-shadow: 0 -30px 80px rgba(0,0,0,0.35), inset 0 1px 0 rgba(255,255,255,0.05);
+  overflow: hidden;
+}
+.graph-bar {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; border-bottom: 1px solid var(--edge);
+  font-size: 0.8125rem; color: var(--dim);
+}
+.graph-bar b { font-family: var(--display); font-weight: 600; color: var(--text); font-size: 0.9375rem; }
+.graph-bar b span { color: var(--yellow); font-weight: 400; }
+.chip {
+  padding: 4px 10px; border-radius: 6px; background: var(--recess);
+  border: 1px solid #000; color: var(--text); font-size: 0.8125rem;
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.6);
+}
+.chip.on { background: linear-gradient(180deg, #d4ac36, #f0cc5a); color: var(--ink-on-accent); font-weight: 600; box-shadow: inset 0 1px 0 rgba(0,0,0,0.25); }
+.graph-bar .spacer { flex: 1; }
+.readout { font-family: var(--mono); color: var(--text); font-variant-numeric: tabular-nums; }
+#eq { display: block; width: 100%; height: clamp(260px, 38vw, 420px); cursor: crosshair; touch-action: pan-y; }
+.graph-hint { position: absolute; right: 14px; bottom: 44px; font-size: 0.75rem; color: var(--dim); background: rgba(18,20,23,0.8); padding: 4px 8px; border-radius: 6px; pointer-events: none; }
+@media (max-width: 560px) { .graph-hint { display: none; } .graph-bar .hide-sm { display: none; } }
+
+/* ---------- Plugin index strip ---------- */
+.index { border-top: 1px solid var(--edge); border-bottom: 1px solid var(--edge); background: var(--panel); }
+.index .wrap { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); }
+.index a {
+  display: grid; gap: 4px; padding: 22px 20px; text-decoration: none;
+  border-left: 1px solid var(--edge);
+}
+.index a:last-child { border-right: 1px solid var(--edge); }
+.index a:hover { background: var(--panel-hi); }
+.index .k { font-family: var(--display); font-weight: 600; font-size: 1rem; }
+.index .k span { color: var(--c); font-weight: 400; }
+.index .d { color: var(--dim); font-size: 0.875rem; line-height: 1.45; }
+@media (max-width: 860px) {
+  .index .wrap { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .index a:nth-child(2) { border-right: 1px solid var(--edge); }
+  .index a:nth-child(n+3) { border-top: 1px solid var(--edge); }
+}
+@media (max-width: 480px) {
+  .index .wrap { grid-template-columns: minmax(0, 1fr); }
+  .index a { border-right: 1px solid var(--edge); }
+  .index a + a { border-top: 1px solid var(--edge); }
+}
+
+/* ---------- Section heads ---------- */
+section { scroll-margin-top: 72px; }
+.section { padding-block: 96px; }
+.section-head { display: grid; gap: 14px; max-width: 680px; margin-bottom: 56px; }
+.kicker { font-family: var(--mono); font-size: var(--step--1); color: var(--yellow); letter-spacing: 0.02em; }
+.section-head h2 { font-size: var(--step-3); line-height: 1.15; }
+.section-head p { color: #c3c2be; font-size: var(--step-1); line-height: 1.55; }
+
+/* ---------- Plugins ---------- */
+.plugins { display: grid; gap: 112px; }
+.plugin {
+  display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+  gap: 56px; align-items: center;
+}
+.plugin.flip { grid-template-columns: minmax(0, 7fr) minmax(0, 5fr); }
+.plugin.flip .plugin-copy { order: 2; }
+.plugin-copy { display: grid; gap: 18px; min-width: 0; }
+.plugin-copy h3 { font-size: var(--step-3); line-height: 1.1; }
+.plugin-copy h3 .first { font-weight: 600; }
+.plugin-copy h3 .name { font-weight: 400; color: var(--c); }
+.tagline { font-size: var(--step-1); color: #d4d3cf; line-height: 1.5; }
+.features { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+.features li { display: grid; grid-template-columns: 18px minmax(0, 1fr); gap: 12px; color: #c3c2be; font-size: 0.9688rem; line-height: 1.55; }
+.features li::before {
+  content: ""; width: 10px; height: 10px; margin-top: 7px; border-radius: 50%;
+  background: var(--c); box-shadow: 0 0 0 3px color-mix(in srgb, var(--c) 18%, transparent);
+}
+.features b { color: var(--text); font-weight: 600; }
+.good-for {
+  display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  font-size: 0.8125rem; color: var(--dim);
+}
+.good-for span {
+  border: 1px solid var(--edge); border-radius: 999px; padding: 3px 10px; color: var(--text);
+  background: var(--panel);
+}
+
+.shot { margin: 0; min-width: 0; position: relative; }
+.shot::before {
+  content: ""; position: absolute; inset: 8% 6% -6%; z-index: 0;
+  background: radial-gradient(closest-side, color-mix(in srgb, var(--c) 22%, transparent), transparent);
+  filter: blur(30px);
+}
+.shot img {
+  position: relative; z-index: 1; display: block; width: 100%; height: auto; max-width: 100%;
+  border-radius: var(--radius); border: 1px solid #000;
+  box-shadow: 0 0 0 1px rgba(255,255,255,0.06), 0 30px 60px rgba(0,0,0,0.55), 0 8px 16px rgba(0,0,0,0.4);
+  background: var(--panel);
+}
+.shot figcaption { position: relative; z-index: 1; margin-top: 12px; font-size: 0.8125rem; color: var(--dim); }
+@media (max-width: 900px) {
+  .plugin, .plugin.flip { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+  .plugin.flip .plugin-copy { order: 0; }
+  .plugins { gap: 80px; }
+}
+
+/* ---------- Principles ---------- */
+.principles-band { background: var(--panel); border-block: 1px solid var(--edge); }
+.principles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--edge); border: 1px solid var(--edge); border-radius: 12px; overflow: hidden; }
+.principle { background: var(--ground); padding: 32px; display: grid; gap: 12px; align-content: start; min-width: 0; }
+.principle h3 { font-size: var(--step-2); line-height: 1.2; }
+.principle p { color: #c3c2be; max-width: 52ch; }
+.demo {
+  margin-top: 8px; display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+  font-family: var(--mono); font-size: 0.875rem;
+}
+.demo s { color: #6f706c; text-decoration-color: #c9563c; text-decoration-thickness: 2px; }
+.demo .arrow { color: var(--dim); }
+.demo .well { background: var(--recess); border: 1px solid #000; padding: 4px 10px; border-radius: 6px; color: var(--text); box-shadow: inset 0 1px 2px rgba(0,0,0,0.6); font-family: var(--body); }
+.advice {
+  margin-top: 8px; border: 1px solid var(--edge); border-radius: 8px; background: var(--panel);
+  padding: 12px 14px; font-size: 0.875rem; color: var(--text); display: grid; gap: 4px;
+}
+.advice .t { color: var(--teal); font-weight: 600; font-size: 0.8125rem; }
+.scale-demo { margin-top: 8px; display: flex; gap: 10px; align-items: flex-end; }
+.scale-demo div { border: 1px solid var(--edge); background: var(--panel); border-radius: 6px; display: grid; place-items: center; font-family: var(--mono); font-size: 0.75rem; color: var(--dim); }
+.session { margin-top: 8px; font-family: var(--mono); font-size: 0.8125rem; color: var(--dim); display: grid; gap: 6px; }
+.session div { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.session .ok { color: var(--teal); }
+@media (max-width: 760px) { .principles { grid-template-columns: minmax(0, 1fr); } .principle { padding: 24px 20px; } }
+
+/* ---------- Install ---------- */
+.install { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 56px; align-items: start; }
+.steps { list-style: none; margin: 0; padding: 0; display: grid; gap: 0; counter-reset: step; }
+.steps li { counter-increment: step; display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 16px; padding-block: 20px; border-top: 1px solid var(--edge); }
+.steps li:last-child { border-bottom: 1px solid var(--edge); }
+.steps li::before {
+  content: counter(step); width: 34px; height: 34px; border-radius: 50%;
+  display: grid; place-items: center; font-family: var(--mono); font-weight: 500; font-size: 0.875rem;
+  background: var(--recess); border: 1px solid #000; color: var(--yellow);
+  box-shadow: inset 0 1px 2px rgba(0,0,0,0.6), 0 1px 0 rgba(255,255,255,0.05);
+}
+.steps h3 { font-family: var(--body); font-size: 1.0625rem; font-weight: 600; letter-spacing: 0; margin-bottom: 4px; }
+.steps p { color: #c3c2be; font-size: 0.9375rem; }
+
+.download-card {
+  border: 1px solid var(--edge); border-radius: 14px; padding: 28px;
+  background: linear-gradient(180deg, var(--panel-hi), var(--panel));
+  box-shadow: inset 0 1px 0 rgba(255,255,255,0.05), 0 20px 50px rgba(0,0,0,0.35);
+  display: grid; gap: 20px;
+}
+.download-card h3 { font-size: var(--step-2); }
+.version-line { font-family: var(--mono); font-size: 0.875rem; color: var(--dim); font-variant-numeric: tabular-nums; }
+.dl-buttons { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
+.dl-buttons .btn { padding: 14px 16px; }
+@media (max-width: 460px) { .dl-buttons { grid-template-columns: minmax(0, 1fr); } }
+.specs { display: grid; grid-template-columns: max-content minmax(0, 1fr); gap: 8px 18px; margin: 0; font-size: 0.875rem; }
+.specs dt { color: var(--dim); }
+.specs dd { margin: 0; color: var(--text); }
+.notice { font-size: 0.8125rem; color: var(--dim); border-top: 1px solid var(--edge); padding-top: 16px; line-height: 1.55; }
+.notice a { color: var(--text); }
+@media (max-width: 900px) { .install { grid-template-columns: minmax(0, 1fr); gap: 40px; } }
+
+/* ---------- Footer ---------- */
+.site-footer { border-top: 1px solid var(--edge); background: var(--recess); }
+.site-footer .wrap { padding-block: 48px; display: grid; grid-template-columns: minmax(0, 2fr) repeat(2, minmax(0, 1fr)); gap: 32px; }
+.site-footer h4 { margin: 0 0 12px; font-size: 0.8125rem; font-weight: 600; color: var(--dim); }
+.site-footer ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; font-size: 0.9375rem; }
+.site-footer a { text-decoration: none; color: #c9c8c4; }
+.site-footer a:hover { color: var(--text); }
+.foot-brand { display: grid; gap: 14px; max-width: 46ch; }
+.foot-brand p { color: var(--dim); font-size: 0.875rem; }
+.fine { grid-column: 1 / -1; border-top: 1px solid var(--edge); padding-top: 20px; font-size: 0.8125rem; color: #7d7e7a; display: flex; flex-wrap: wrap; gap: 8px 24px; justify-content: space-between; }
+@media (max-width: 700px) { .site-footer .wrap { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } .foot-brand { grid-column: 1 / -1; } }
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <defs>
+    <linearGradient id="sg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f6d66e"/>
+      <stop offset="0.45" stop-color="#e8a33d"/>
+      <stop offset="0.55" stop-color="#8d6cf0"/>
+      <stop offset="1" stop-color="#5b8def"/>
+    </linearGradient>
+    <symbol id="mark" viewBox="0 0 64 64">
+      <g fill="#5b6aa8" opacity="0.35">
+        <rect x="23" y="22" width="1.6" height="20" rx="0.8"/><rect x="27" y="17" width="1.6" height="30" rx="0.8"/>
+        <rect x="31" y="14" width="1.6" height="36" rx="0.8"/><rect x="35" y="18" width="1.6" height="28" rx="0.8"/>
+        <rect x="39" y="23" width="1.6" height="18" rx="0.8"/>
+      </g>
+      <path d="M47 15c-5-5-22-6-27 2-4 7 4 11 12 14 9 3 17 7 13 15-4 8-22 8-29 2" fill="none" stroke="url(#sg)" stroke-width="7" stroke-linecap="round"/>
+      <path d="M5 34c10 0 16-6 27-6s17 6 27 6" fill="none" stroke="#f2c94c" stroke-width="1.6"/>
+      <circle cx="7" cy="34" r="2.6" fill="#5b8def"/>
+      <circle cx="32" cy="28" r="3.6" fill="#f2c94c" stroke="#16171b" stroke-width="1.4"/>
+      <circle cx="57" cy="34" r="2.6" fill="#3ddbc4"/>
+    </symbol>
+    <symbol id="i-win" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.5 10.5 4.5v7H3zm0 13 7.5 1v-7H3zm8.5 1.2L21 21v-8.5h-9.5zm0-15.4v7.2H21V3z"/></symbol>
+    <symbol id="i-mac" viewBox="0 0 24 24"><path fill="currentColor" d="M16.4 12.6c0-2.4 2-3.5 2-3.6-1.1-1.6-2.8-1.8-3.4-1.8-1.4-.1-2.8.9-3.5.9s-1.9-.8-3.1-.8c-1.6 0-3 .9-3.8 2.3-1.6 2.8-.4 7 1.2 9.3.8 1.1 1.7 2.4 2.9 2.3 1.2 0 1.6-.7 3-.7s1.8.7 3.1.7c1.3 0 2.1-1.1 2.8-2.3.9-1.3 1.3-2.6 1.3-2.6s-2.5-1-2.5-3.7zM14.1 5.6c.6-.8 1.1-1.8 1-2.9-.9 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1 .1 2.1-.5 2.7-1.3z"/></symbol>
+  </defs>
+</svg>
+
+<header class="site-header">
+  <div class="wrap">
+    <a class="brand" href="#top" aria-label="Songsmith Plugins, back to top">
+      <svg aria-hidden="true"><use href="#mark"/></svg>
+      <span class="brand-name">Songsmith <span>Plugins</span></span>
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#plugins">Plugins</a>
+      <a href="#approach">Our Approach</a>
+      <a href="#download">Install</a>
+      <a class="btn btn-accent btn-sm" href="#download">Download</a>
+    </nav>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero" aria-labelledby="hero-title">
+    <div class="wrap">
+      <div class="hero-text">
+        <div class="eyebrow">
+          <span class="pill"><i></i>Beta 0.5.87 is out</span>
+          <span>Windows and macOS · VST3, AU and Standalone</span>
+        </div>
+        <h1 id="hero-title">Great sound, <em>without the complicated controls.</em></h1>
+        <p class="lede">Four audio plugins for musicians who record and mix their own music. Every control is spelled out in plain words, and the advice on screen tells you when you don't need to change a thing.</p>
+        <div class="cta-row">
+          <a class="btn btn-accent" href="#download">Download the plugins</a>
+          <a class="btn btn-plain" href="#plugins">Meet the plugins</a>
+        </div>
+      </div>
+
+      <div class="graph-frame">
+        <div class="graph-bar">
+          <b>Songsmith <span>EQ</span></b>
+          <span class="chip on">Frequency Guide</span>
+          <span class="chip hide-sm">Acoustic Guitar</span>
+          <span class="spacer"></span>
+          <span class="readout" id="readout" aria-live="off">642.9 Hz · E5</span>
+        </div>
+        <canvas id="eq" role="img" aria-label="A live Songsmith EQ curve over a moving frequency analyser. Moving the pointer across it changes the frequency of the middle band, and the readout shows the frequency and the nearest musical note."></canvas>
+        <div class="graph-hint">Move across the graph to tune band 2</div>
+      </div>
+    </div>
+  </section>
+
+  <nav class="index" aria-label="The plugins">
+    <div class="wrap">
+      <a href="#eq-plugin" style="--c: var(--yellow)"><span class="k">Songsmith <span>EQ</span></span><span class="d">Shape the tone and hear what each range is called.</span></a>
+      <a href="#compressor" style="--c: var(--teal)"><span class="k">Songsmith <span>Compressor</span></span><span class="d">Even out the level and keep the tone clean.</span></a>
+      <a href="#analog-compressor" style="--c: var(--amber)"><span class="k">Songsmith <span>Analog Compressor</span></span><span class="d">Fast, punchy character for vocals and drums.</span></a>
+      <a href="#maximiser" style="--c: var(--yellow)"><span class="k">Songsmith <span>Maximiser</span></span><span class="d">Bring a finished mix up to level, safely.</span></a>
+    </div>
+  </nav>
+
+  <section class="section" id="plugins" aria-labelledby="plugins-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">The plugins</span>
+        <h2 id="plugins-title">Four tools. One look. One installer.</h2>
+        <p>Each plugin does one job well. They share the same controls, the same words and the same feel, so once you know one, you know them all.</p>
+      </div>
+
+      <div class="plugins">
+        <article class="plugin" id="eq-plugin" style="--c: var(--yellow)">
+          <div class="plugin-copy">
+            <h3><span class="first">Songsmith</span> <span class="name">EQ</span></h3>
+            <p class="tagline">Shape the tone of a sound. Raise or lower the parts you choose, with a graph that shows what you are doing as you do it.</p>
+            <ul class="features">
+              <li><span><b>Frequency Guide.</b> Choose an instrument and the graph names its ranges, such as Rumble, Thump and Air, so you know where to look before you reach for a band.</span></li>
+              <li><span><b>See the note, not only the number.</b> Every band shows its frequency and the nearest musical note, with a piano along the bottom of the graph.</span></li>
+              <li><span><b>Dynamic bands.</b> A band can act only when a range gets too loud, for harshness that comes and goes.</span></li>
+              <li><span><b>Auto Gain.</b> Keeps the level steady while you shape, so louder never fools you into thinking better.</span></li>
+            </ul>
+            <div class="good-for">Good for <span>Vocals</span><span>Acoustic guitar</span><span>Drum bus</span><span>Any instrument</span></div>
+          </div>
+          <figure class="shot">
+            <img src="images/eq.png" width="1912" height="1126" loading="lazy" alt="Songsmith EQ with the Frequency Guide on for Acoustic Guitar. Labelled ranges run across the top of the graph, a yellow curve boosts band 2 at 642.9 hertz, E5, and the band panel shows Frequency, Gain and Q knobs.">
+            <figcaption>A real screenshot. Band 2 sits at 642.9 Hz, just below E5.</figcaption>
+          </figure>
+        </article>
+
+        <article class="plugin flip" id="compressor" style="--c: var(--teal)">
+          <div class="plugin-copy">
+            <h3><span class="first">Songsmith</span> <span class="name">Compressor</span></h3>
+            <p class="tagline">Turn the louder parts of a sound down so the level stays more even. Clean by default, so it smooths a sound without changing its tone.</p>
+            <ul class="features">
+              <li><span><b>The usual controls, clearly named.</b> Threshold, Ratio, Attack, Release, Knee and Mix, each with a short tooltip that says what it does.</span></li>
+              <li><span><b>Auto Makeup.</b> Matches the level after compression, so you compare like with like.</span></li>
+              <li><span><b>Analog Warmth.</b> An optional switch that adds a little rounded colour on the loudest peaks. Leave it off and the sound stays clean.</span></li>
+              <li><span><b>No delay.</b> No look-ahead and no added latency, so it is safe while you record.</span></li>
+            </ul>
+            <div class="good-for">Starting points <span>Lead Vocal Control</span><span>Drum Bus Glue</span><span>Gentle Level Smoothing</span></div>
+          </div>
+          <figure class="shot">
+            <img src="images/compressor.png" width="900" height="400" loading="lazy" alt="Songsmith Compressor with teal knobs for Threshold, Ratio, Attack, Release, Knee, Makeup Gain and Mix, Auto Makeup switched on, and Input, Gain Reduction and Output meters on the right.">
+            <figcaption>Input, Gain Reduction and Output meters sit right beside the controls that move them.</figcaption>
+          </figure>
+        </article>
+
+        <article class="plugin" id="analog-compressor" style="--c: var(--amber)">
+          <div class="plugin-copy">
+            <h3><span class="first">Songsmith</span> <span class="name">Analog Compressor</span></h3>
+            <p class="tagline">A compressor with the fast, punchy character of a classic 1970s analogue design. A good choice for adding energy to vocals, drums and guitars.</p>
+            <ul class="features">
+              <li><span><b>Fast and characterful.</b> Turn Input up to drive it harder, and use Attack and Release to set how it grabs and lets go.</span></li>
+              <li><span><b>Five ratios, plus All.</b> From a gentle 2:1 to a firm 20:1, and the famous all-buttons-in setting for aggressive room sounds.</span></li>
+              <li><span><b>A real needle meter.</b> Watch Gain Reduction or Output on a lit, moving scale.</span></li>
+              <li><span><b>Keep the colour, skip the squeeze.</b> Gain Reduction Off lets the sound pass through the analogue stages without compressing.</span></li>
+            </ul>
+            <div class="good-for">Good for <span>Lead vocal</span><span>Bass</span><span>Drum room</span><span>Acoustic guitar</span></div>
+          </div>
+          <figure class="shot">
+            <img src="images/analog-compressor.png" width="2332" height="940" loading="lazy" alt="Songsmith Analog Compressor on a brushed dark faceplate, with Model buttons along the top, large Input and Output knobs with Set Levels and Ignore peaks below beneath them, Attack and Release knobs, ratio buttons from 20:1 to All with 4:1 lit amber, a cream needle meter reading Gain Reduction, and Gain Reduction and Output meters on the right.">
+            <figcaption>An original design, informed by the hardware's control layout rather than copied from it.</figcaption>
+          </figure>
+        </article>
+
+        <article class="plugin flip" id="maximiser" style="--c: var(--yellow)">
+          <div class="plugin-copy">
+            <h3><span class="first">Songsmith</span> <span class="name">Maximiser</span></h3>
+            <p class="tagline">Control the peaks and bring a finished mix up to level, without the final sound ever going over the ceiling you set.</p>
+            <ul class="features">
+              <li><span><b>Two faders do the work.</b> Lower Threshold to make it louder; set Output Ceiling for the highest level it may reach. Link moves them together.</span></li>
+              <li><span><b>True peak.</b> Catches the peaks that appear between samples, which can still cause distortion after your mix is converted.</span></li>
+              <li><span><b>Auto Release.</b> Lets the Maximiser choose how quickly it recovers, so busy music stays natural.</span></li>
+              <li><span><b>Honest about delay.</b> It looks about 1.8 ms ahead and tells your recording software, so everything stays in time.</span></li>
+            </ul>
+            <div class="good-for">Good for <span>Finished mixes</span><span>Demos</span><span>Stems</span></div>
+          </div>
+          <figure class="shot">
+            <img src="images/maximiser.png" width="1440" height="896" loading="lazy" alt="Songsmith Maximiser with Input and Output meters, a Threshold fader at minus 8 dB and an Output Ceiling fader at minus 1 dB joined by a Link button, a red Gain Reduction meter, and a yellow Release knob set to 3 milliseconds.">
+            <figcaption>Threshold −8.0 dB and Output Ceiling −1.0 dB: 7 dB louder, never over −1 dB.</figcaption>
+          </figure>
+        </article>
+      </div>
+    </div>
+  </section>
+
+  <section class="principles-band" id="approach" aria-labelledby="approach-title">
+    <div class="wrap section">
+      <div class="section-head">
+        <span class="kicker">Our approach</span>
+        <h2 id="approach-title">Made by musicians, for musicians.</h2>
+        <p>Recording your own music is hard enough. Your plugins shouldn't need a manual, a glossary or a second guess.</p>
+      </div>
+      <div class="principles">
+        <div class="principle">
+          <h3>Plain words on every control</h3>
+          <p>Every label, button and menu is spelled out. If a word doesn't fit, we change the layout, never the word.</p>
+          <div class="demo" aria-label="Examples: GR becomes Gain Reduction, SC becomes Side Chain">
+            <s>GR</s><span class="arrow">→</span><span class="well">Gain Reduction</span>
+            <s>SC</s><span class="arrow">→</span><span class="well">Side Chain</span>
+          </div>
+        </div>
+        <div class="principle">
+          <h3>Advice that knows when to stop</h3>
+          <p>Help appears where you need it, says what matters and why, and tells you plainly when doing nothing is the right call.</p>
+          <div class="advice">
+            <span class="t">Do you need to do anything?</span>
+            <span>Not much. Pick a preset, then move Threshold until Gain Reduction moves a little on the loud parts.</span>
+          </div>
+        </div>
+        <div class="principle">
+          <h3>Your sessions keep working</h3>
+          <p>Updates never break a saved song. Settings you saved last year open the same way today, and installing never removes your presets.</p>
+          <div class="session">
+            <div><span>Saved in 0.5.2</span><span>→</span><span>Opened in 0.5.87</span><span class="ok">Sounds the same</span></div>
+          </div>
+        </div>
+        <div class="principle">
+          <h3>Sharp at any size</h3>
+          <p>Every editor is drawn, not pasted together from pictures. Drag the corner to make it bigger and it stays crisp on any screen.</p>
+          <div class="scale-demo" aria-hidden="true">
+            <div style="width:48px;height:28px">100%</div>
+            <div style="width:72px;height:42px">150%</div>
+            <div style="width:96px;height:56px">200%</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="section" id="download" aria-labelledby="download-title">
+    <div class="wrap">
+      <div class="section-head">
+        <span class="kicker">Install</span>
+        <h2 id="download-title">One download. Pick the plugins you want.</h2>
+        <p>There is one installer for Windows and one for Mac. Every plugin has its own tick box inside, all ticked to begin with.</p>
+      </div>
+      <div class="install">
+        <ol class="steps">
+          <li><div><h3>Download the installer</h3><p>Choose Windows or Mac. You get the whole family in one file.</p></div></li>
+          <li><div><h3>Tick the plugins you want</h3><p>Untick any you don't need. You can run the installer again later to add them.</p></div></li>
+          <li><div><h3>Reopen your recording software</h3><p>It finds the new plugins on its next scan. Look for "Songsmith" in your plugin list.</p></div></li>
+        </ol>
+
+        <div class="download-card">
+          <div>
+            <h3>Songsmith Plugins</h3>
+            <p class="version-line">Beta 0.5.87 · 28 November 2026</p>
+          </div>
+          <div class="dl-buttons">
+            <a class="btn btn-accent" href="https://github.com/tonygward/audio-plugins/releases/latest" rel="noopener">
+              <svg aria-hidden="true"><use href="#i-win"/></svg>
+              <span>Download for Windows<small>Setup file, 64-bit</small></span>
+            </a>
+            <a class="btn btn-accent" href="https://github.com/tonygward/audio-plugins/releases/latest" rel="noopener">
+              <svg aria-hidden="true"><use href="#i-mac"/></svg>
+              <span>Download for macOS<small>Installer package</small></span>
+            </a>
+          </div>
+          <dl class="specs">
+            <dt>Formats</dt><dd>VST3 and Standalone on both. Audio Units on Mac too.</dd>
+            <dt>Includes</dt><dd>EQ, Compressor, Analog Compressor, Maximiser</dd>
+            <dt>Updates</dt><dd>Install over the top. Your presets and sessions are kept.</dd>
+          </dl>
+          <p class="notice">The installers aren't digitally signed yet, so Windows or macOS may ask you to confirm before opening them. That is expected. The <a href="https://github.com/tonygward/audio-plugins/blob/main/TECHNICAL.md" rel="noopener">installation guide</a> shows the one extra click on each system.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer class="site-footer">
+  <div class="wrap">
+    <div class="foot-brand">
+      <a class="brand" href="#top" aria-label="Songsmith Plugins, back to top">
+        <svg aria-hidden="true"><use href="#mark"/></svg>
+        <span class="brand-name">Songsmith <span>Plugins</span></span>
+      </a>
+      <p>A growing family of audio tools from Songsmith Studio, for musicians who record and mix their own music.</p>
+    </div>
+    <div>
+      <h4>Plugins</h4>
+      <ul>
+        <li><a href="#eq-plugin">Songsmith EQ</a></li>
+        <li><a href="#compressor">Songsmith Compressor</a></li>
+        <li><a href="#analog-compressor">Songsmith Analog Compressor</a></li>
+        <li><a href="#maximiser">Songsmith Maximiser</a></li>
+      </ul>
+    </div>
+    <div>
+      <h4>Help</h4>
+      <ul>
+        <li><a href="https://github.com/tonygward/audio-plugins/blob/main/TECHNICAL.md" rel="noopener">Installation guide</a></li>
+        <li><a href="https://github.com/tonygward/audio-plugins/blob/main/CHANGELOG.md" rel="noopener">What's new</a></li>
+        <li><a href="https://github.com/tonygward/audio-plugins/releases" rel="noopener">All releases</a></li>
+      </ul>
+    </div>
+    <div class="fine">
+      <span>© 2026 Songsmith Studio</span>
+      <span>Songsmith plugins are original designs. Names of hardware that inspired them belong to their owners.</span>
+    </div>
+  </div>
+</footer>
+
+<script>
+(function () {
+  const canvas = document.getElementById('eq');
+  const readout = document.getElementById('readout');
+  const ctx = canvas.getContext('2d');
+  const reduce = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  const C = {
+    grid: 'rgba(255,255,255,0.05)', gridStrong: 'rgba(255,255,255,0.09)', label: '#8a8b87',
+    zero: 'rgba(255,255,255,0.18)', spectrum: 'rgba(170,176,190,0.16)', spectrumLine: 'rgba(190,196,210,0.35)',
+    curve: '#f2c94c', fill: 'rgba(160,124,240,0.16)', violet: '#a07cf0', blue: '#5b8def', red: '#ec5f5f', teal: '#3ddbc4', orange: '#f0a24a',
+    ground: '#121417'
+  };
+  const FMIN = 20, FMAX = 20000, DB = 18;
+  const NOTES = ['C','C♯','D','D♯','E','F','F♯','G','G♯','A','A♯','B'];
+  const zones = [
+    { from: 20, to: 60, label: 'Rumble', col: 'rgba(232,163,61,0.10)', edge: '#e8a33d' },
+    { from: 90, to: 180, label: 'Thump', col: 'rgba(91,141,239,0.10)', edge: '#5b8def' },
+    { from: 9000, to: 20000, label: 'Air', col: 'rgba(91,141,239,0.10)', edge: '#5b8def' }
+  ];
+
+  let W = 0, H = 0, dpr = 1;
+  let target = 642.9, bellF = 642.9, userDriven = false, lastMove = 0;
+  const bins = 220;
+  const spec = new Float32Array(bins);
+  const seed = Array.from({ length: bins }, () => Math.random());
+
+  function x(f) { return (Math.log10(f) - Math.log10(FMIN)) / (Math.log10(FMAX) - Math.log10(FMIN)) * W; }
+  function fx(px) { return Math.pow(10, Math.log10(FMIN) + (px / W) * (Math.log10(FMAX) - Math.log10(FMIN))); }
+  const top = 30, pianoH = 18, axisH = 22;
+  function plotBottom() { return H - pianoH - axisH; }
+  function y(db) { const mid = (top + plotBottom()) / 2, half = (plotBottom() - top) / 2; return mid - (db / DB) * half; }
+
+  function noteOf(f) {
+    const n = 69 + 12 * Math.log2(f / 440), r = Math.round(n), cents = Math.round((n - r) * 100);
+    return { name: NOTES[((r % 12) + 12) % 12] + (Math.floor(r / 12) - 1), cents, midi: r };
+  }
+
+  function response(f, t) {
+    const gBell = 4.2 + Math.sin(t * 0.6) * 1.2;
+    const lowCut = 10 * Math.log10(1 / (1 + Math.pow(70 / f, 4)));
+    const bw = 1.05;
+    const bell = gBell * Math.exp(-Math.pow(Math.log2(f / bellF), 2) / (2 * bw * bw * 0.35));
+    const shelf = 2.2 / (1 + Math.pow(9000 / f, 2.2));
+    const air = -30 * Math.max(0, Math.log2(f / 16000)) * 1.4;
+    return lowCut + bell + shelf + air;
+  }
+
+  function resize() {
+    const r = canvas.getBoundingClientRect();
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = r.width; H = r.height;
+    canvas.width = Math.round(W * dpr); canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function updateSpectrum(t) {
+    for (let i = 0; i < bins; i++) {
+      const f = fx((i / (bins - 1)) * W || 0.0001);
+      let lvl = -38 - 9 * Math.log2(f / 200) * 0.9;
+      // harmonic peaks of a played note, about A2
+      const h = f / 110, near = Math.abs(h - Math.round(h));
+      if (h >= 1 && h < 40) lvl += Math.max(0, 16 - near * 70) * (1 - h / 50);
+      lvl += (seed[i] - 0.5) * 8 + Math.sin(t * 2.3 + i * 0.7) * 3 + Math.sin(t * 5.1 + i * 1.9) * 2;
+      if (f < 50) lvl -= (50 - f) * 0.5;
+      const target = Math.max(-60, Math.min(-6, lvl));
+      spec[i] += (target - spec[i]) * 0.18;
+    }
+  }
+
+  function draw(t) {
+    ctx.clearRect(0, 0, W, H);
+    const pb = plotBottom();
+
+    // Frequency Guide zones
+    ctx.font = '500 11px Inter, system-ui, sans-serif';
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    zones.forEach(z => {
+      const x0 = x(z.from), x1 = x(z.to);
+      ctx.fillStyle = z.col; ctx.fillRect(x0, 0, x1 - x0, pb);
+      const cx = (x0 + x1) / 2, tw = ctx.measureText(z.label).width + 16;
+      if (W < 480 && z.label === 'Thump') return;
+      ctx.fillStyle = C.ground; ctx.strokeStyle = z.edge; ctx.lineWidth = 1;
+      roundRect(cx - tw / 2, 6, tw, 18, 5); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = '#e7e6e3'; ctx.fillText(z.label, cx, 15.5);
+    });
+
+    // Grid
+    ctx.lineWidth = 1;
+    for (let dec = 10; dec <= 10000; dec *= 10) {
+      for (let k = 1; k <= 9; k++) {
+        const f = dec * k; if (f < FMIN || f > FMAX) continue;
+        const px = Math.round(x(f)) + 0.5;
+        ctx.strokeStyle = k === 1 ? C.gridStrong : C.grid;
+        ctx.beginPath(); ctx.moveTo(px, top - 4); ctx.lineTo(px, pb); ctx.stroke();
+      }
+    }
+    [-12, -6, 6, 12].forEach(d => { ctx.strokeStyle = C.grid; ctx.beginPath(); ctx.moveTo(0, Math.round(y(d)) + 0.5); ctx.lineTo(W, Math.round(y(d)) + 0.5); ctx.stroke(); });
+    ctx.strokeStyle = C.zero; ctx.beginPath(); ctx.moveTo(0, Math.round(y(0)) + 0.5); ctx.lineTo(W, Math.round(y(0)) + 0.5); ctx.stroke();
+
+    // Spectrum (analyser)
+    const sy = v => pb - ((v + 60) / 54) * (pb - top) * 0.85;
+    ctx.beginPath(); ctx.moveTo(0, pb);
+    for (let i = 0; i < bins; i++) ctx.lineTo((i / (bins - 1)) * W, sy(spec[i]));
+    ctx.lineTo(W, pb); ctx.closePath();
+    ctx.fillStyle = C.spectrum; ctx.fill();
+    ctx.strokeStyle = C.spectrumLine; ctx.lineWidth = 1; ctx.stroke();
+
+    // Curve fill and line
+    const step = 2;
+    ctx.beginPath(); ctx.moveTo(0, y(0));
+    for (let px = 0; px <= W; px += step) ctx.lineTo(px, y(Math.max(-DB - 4, response(fx(px), t))));
+    ctx.lineTo(W, y(0)); ctx.closePath();
+    ctx.fillStyle = C.fill; ctx.fill();
+
+    ctx.beginPath();
+    for (let px = 0; px <= W; px += step) { const v = y(Math.max(-DB - 4, response(fx(px), t))); px ? ctx.lineTo(px, v) : ctx.moveTo(px, v); }
+    ctx.strokeStyle = C.curve; ctx.lineWidth = 2.5; ctx.shadowColor = 'rgba(242,201,76,0.45)'; ctx.shadowBlur = 10; ctx.stroke(); ctx.shadowBlur = 0;
+
+    // Band nodes
+    const nodes = [
+      { f: 70, db: 0, n: 1, c: C.red },
+      { f: bellF, db: response(bellF, t), n: 2, c: C.violet, big: true },
+      { f: 9000, db: 0, n: 3, c: C.teal },
+      { f: 16000, db: 0, n: 4, c: C.orange }
+    ];
+    ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+    nodes.forEach(nd => {
+      const px = x(nd.f), py = y(nd.db), r = nd.big ? 11 : 9;
+      if (nd.big) { ctx.fillStyle = 'rgba(160,124,240,0.22)'; ctx.beginPath(); ctx.arc(px, py, r + 9, 0, Math.PI * 2); ctx.fill(); }
+      ctx.fillStyle = nd.c; ctx.beginPath(); ctx.arc(px, py, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = nd.big ? '#fff' : 'rgba(0,0,0,0.4)'; ctx.lineWidth = nd.big ? 2 : 1; ctx.stroke();
+      ctx.fillStyle = nd.big ? '#fff' : '#121417'; ctx.font = '600 11px Inter, system-ui, sans-serif';
+      ctx.fillText(String(nd.n), px, py + 0.5);
+    });
+
+    // dB labels on the right
+    ctx.font = '400 10.5px "IBM Plex Mono", ui-monospace, monospace';
+    ctx.fillStyle = C.label; ctx.textAlign = 'right';
+    [12, 6, 0, -6, -12].forEach(d => ctx.fillText((d > 0 ? '+' : d < 0 ? '−' : '') + Math.abs(d), W - 8, y(d) - 8));
+
+    // Piano strip
+    const py0 = pb + 2;
+    const hl = noteOf(bellF).midi;
+    for (let m = 24; m <= 127; m++) {
+      const pc = m % 12, black = [1, 3, 6, 8, 10].includes(pc);
+      if (black) continue;
+      const f0 = 440 * Math.pow(2, (m - 0.5 - 69) / 12), f1 = 440 * Math.pow(2, (m + 0.5 - 69) / 12);
+      ctx.fillStyle = m === hl ? C.violet : '#d9d8d4';
+      ctx.fillRect(x(f0) + 0.5, py0, Math.max(1, x(f1) - x(f0) - 1), pianoH);
+    }
+    for (let m = 24; m <= 127; m++) {
+      const pc = m % 12; if (![1, 3, 6, 8, 10].includes(pc)) continue;
+      const f0 = 440 * Math.pow(2, (m - 0.4 - 69) / 12), f1 = 440 * Math.pow(2, (m + 0.4 - 69) / 12);
+      ctx.fillStyle = m === hl ? C.violet : '#1b1c20';
+      ctx.fillRect(x(f0), py0, Math.max(1, x(f1) - x(f0)), pianoH * 0.6);
+    }
+    ctx.textAlign = 'left'; ctx.fillStyle = '#55565a'; ctx.font = '500 9px Inter, system-ui, sans-serif';
+    for (let o = 1; o <= 9; o++) { const f = 440 * Math.pow(2, (12 * (o + 1) - 69) / 12); if (W > 520 || o % 2) ctx.fillText('C' + o, x(f) + 3, py0 + pianoH - 5); }
+
+    // Frequency axis
+    ctx.font = '400 10.5px "IBM Plex Mono", ui-monospace, monospace';
+    ctx.fillStyle = C.label; ctx.textAlign = 'center';
+    const marks = W < 520 ? [[100, '100'], [1000, '1 kHz'], [10000, '10 kHz']] : [[50, '50'], [100, '100'], [200, '200'], [500, '500'], [1000, '1 kHz'], [2000, '2 kHz'], [5000, '5 kHz'], [10000, '10 kHz']];
+    marks.forEach(([f, l]) => ctx.fillText(l, x(f), H - axisH / 2));
+  }
+
+  function roundRect(x0, y0, w, h, r) {
+    ctx.beginPath(); ctx.moveTo(x0 + r, y0); ctx.arcTo(x0 + w, y0, x0 + w, y0 + h, r); ctx.arcTo(x0 + w, y0 + h, x0, y0 + h, r);
+    ctx.arcTo(x0, y0 + h, x0, y0, r); ctx.arcTo(x0, y0, x0 + w, y0, r); ctx.closePath();
+  }
+
+  function setReadout() {
+    const n = noteOf(bellF);
+    const fStr = bellF >= 1000 ? (bellF / 1000).toFixed(2) + ' kHz' : bellF.toFixed(1) + ' Hz';
+    const c = n.cents === 0 ? '' : ' ' + (n.cents > 0 ? '+' : '−') + Math.abs(n.cents) + '¢';
+    readout.textContent = fStr + ' · ' + n.name + c;
+  }
+
+  canvas.addEventListener('pointermove', e => {
+    const r = canvas.getBoundingClientRect();
+    target = Math.min(12000, Math.max(120, fx(e.clientX - r.left)));
+    userDriven = true; lastMove = performance.now();
+    if (reduce) { bellF = target; frame(performance.now()); }
+  });
+  canvas.addEventListener('pointerleave', () => { userDriven = false; });
+
+  let t0 = performance.now();
+  function frame(now) {
+    const t = (now - t0) / 1000;
+    if (!userDriven || now - lastMove > 2500) {
+      userDriven = false;
+      target = 642.9 * Math.pow(2, Math.sin(t * 0.25) * 0.9);
+    }
+    bellF += (target - bellF) * 0.12;
+    updateSpectrum(t);
+    draw(t);
+    setReadout();
+  }
+  function loop(now) { frame(now); requestAnimationFrame(loop); }
+
+  resize();
+  for (let i = 0; i < 30; i++) updateSpectrum(0);
+  if (window.ResizeObserver) new ResizeObserver(() => { resize(); if (reduce) frame(performance.now()); }).observe(canvas);
+  else window.addEventListener('resize', resize);
+  if (reduce) { bellF = 642.9; frame(t0); } else requestAnimationFrame(loop);
+  if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => frame(performance.now()));
+})();
+</script>
+</body>
+</html>

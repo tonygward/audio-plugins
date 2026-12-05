@@ -37,6 +37,7 @@ The plugins work in compatible recording software through VST3 (and Audio Units 
 
 ## Want to know more?
 
+- [Public website](website/README.md)
 - [Technical guide, installation details and troubleshooting](TECHNICAL.md)
 - [Product roadmap](eq/ROADMAP.md)
 - [Songsmith EQ details](TECHNICAL.md#songsmith-eq)

@@ -43,7 +43,7 @@ on:
       - '!**/docs/**'
       - '!**/.gitignore'
   # Every pull request gets a run, so the merge gate and Matrix always have a result to wait for. A pull request that changes only docs,
-  # prompts, READMEs or screenshots builds nothing: the "Choose what to build" job finds no source change and every build job is skipped.
+  # prompts, READMEs, screenshots or the public website (website/) builds nothing: the "Choose what to build" job finds no source change and every build job is skipped.
   pull_request:
   workflow_dispatch:
 
@@ -103,7 +103,7 @@ jobs:
           elif [ "$EVENT" != "pull_request" ]; then
             all=true   # manual runs build everything
           else
-            files=$(git diff --name-only "$BASE...$HEAD" | grep -v -E '\.md$|\.png$|/prompts/|/docs/|\.gitignore$' || true)
+            files=$(git diff --name-only "$BASE...$HEAD" | grep -v -E '\.md$|\.png$|/prompts/|/docs/|\.gitignore$|^website/' || true)
             echo "Changed source files:"; echo "$files"
             if echo "$files" | grep -q -E '^(shared/|installer/|\.github/|\.gitattributes$|VERSION$)'; then all=true; fi
             if echo "$files" | grep -q '^eq/'; then eq=true; fi
